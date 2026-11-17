@@ -459,5 +459,45 @@ class DossierWithoutLLM(unittest.TestCase):
         self.assertEqual(self._dossier({"id": "a/e", "scores": {"overall": 20}})[0]["verdict"], "SKIP")
 
 
+class ZiggyPorts(unittest.TestCase):
+    """Fixes first made in Ziggy's store (July 2026), ported to RepoHunter."""
+
+    def _tmp_store(self, repos):
+        import json, tempfile
+        d = tempfile.mkdtemp()
+        self._old = rh.OUT, rh.STORE_LOCK
+        rh.OUT = os.path.join(d, "store.json")
+        rh.STORE_LOCK = rh.OUT + ".lock"
+        json.dump({"repos": repos}, open(rh.OUT, "w"))
+        self.addCleanup(lambda: setattr(rh, "OUT", self._old[0]) or setattr(rh, "STORE_LOCK", self._old[1]))
+
+    def test_reevaluate_keeps_provenance(self):
+        old = {"id": "a/b", "category": "From a video", "why": "Recommended in: X",
+               "sources": [{"id": "yt1"}], "integration": {"status": "approved"}}
+        new = {"id": "a/b", "category": "Dropped-in", "why": "", "status": "candidate"}
+        rh._carry_over(old, new)
+        self.assertEqual(new["category"], "From a video")
+        self.assertEqual(new["sources"], [{"id": "yt1"}])
+        self.assertEqual(new["integration"], {"status": "approved"})
+
+    def test_dropped_in_category_does_not_stick(self):
+        new = {"id": "a/b", "category": "Candidate"}
+        rh._carry_over({"id": "a/b", "category": "Dropped-in"}, new)
+        self.assertEqual(new["category"], "Candidate")
+
+    def test_plan_failure_is_recorded_not_stuck(self):
+        import json
+        self._tmp_store([{"id": "a/b", "scores": {"overall": 1}}])
+        orig = rh.make_plan
+        def boom(*a, **k):
+            raise RuntimeError("llm down")
+        rh.make_plan = boom
+        self.addCleanup(lambda: setattr(rh, "make_plan", orig))
+        self.assertEqual(rh.plan_mode("a/b"), 1)
+        ig = json.load(open(rh.OUT))["repos"][0]["integration"]
+        self.assertEqual(ig["status"], "error")
+        self.assertIn("llm down", ig["error"])
+
+
 if __name__ == "__main__":
     unittest.main()
