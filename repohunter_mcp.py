@@ -12,6 +12,8 @@ Skills:
 
 MIT (c) 2026 Brian Gorzelic.
 """
+__version__ = "0.3.0"  # keep in step with pyproject.toml (test_versions_match)
+
 import json
 import math
 import os
@@ -474,7 +476,7 @@ def main():
             continue
         method, mid = msg.get("method"), msg.get("id")
         if method == "initialize":
-            _send(mid, {"protocolVersion": "2024-11-05", "serverInfo": {"name": "repohunter", "version": "0.1.0"},
+            _send(mid, {"protocolVersion": "2024-11-05", "serverInfo": {"name": "repohunter", "version": __version__},
                         "capabilities": {"tools": {}}})
         elif method == "notifications/initialized":
             continue
