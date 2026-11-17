@@ -927,6 +927,9 @@ def evaluate(slug):
     if not r:
         print("could not resolve %s" % slug); return 1
     with store_txn(specs) as store:
+        # Keep what a fresh fetch cannot know (category, why, video sources, Gate-1
+        # integration state) instead of wholesale-replacing the record. Ported from Ziggy.
+        _carry_over(_find(store, r["id"]), r)
         store["repos"] = [x for x in store["repos"] if x.get("id") != r["id"]] + [r]
     d, lic, sc = r.get("dossier") or {}, r.get("commercial") or {}, r.get("scores") or {}
     safety, fit = r.get("safety") or {}, r.get("resource_fit") or {}
@@ -943,6 +946,16 @@ def evaluate(slug):
     return 0
 
 
+def _carry_over(old, new):
+    """Copy provenance from an existing store record onto a re-evaluated one."""
+    if not old:
+        return new
+    for k in ("category", "why", "sources", "integration"):
+        if old.get(k) and not (k == "category" and old[k] == "Dropped-in"):
+            new[k] = old[k]
+    return new
+
+
 def plan_mode(slug):
     rid = re.sub(r".*github\.com/", "", slug).replace(".git", "").strip("/")
     with store_txn() as store:
@@ -954,7 +967,14 @@ def plan_mode(slug):
         snapshot = dict(repo)
     # make_plan calls an LLM — minutes, sometimes. Do it OUTSIDE the lock, then
     # re-open the store to write the result.
-    plan = make_plan(snapshot, specs)
+    try:
+        plan = make_plan(snapshot, specs)
+    except Exception as e:   # never leave the store (and the UI) stuck on 'planning'
+        with store_txn() as store:
+            repo = _find(store, rid)
+            if repo is not None:
+                repo["integration"] = {"status": "error", "error": str(e)[:200], "updated": NOW}
+        print("plan error %s: %s" % (rid, e)); return 1
     with store_txn() as store:
         repo = _find(store, rid)
         if repo is None:
