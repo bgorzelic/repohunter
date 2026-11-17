@@ -5,30 +5,14 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
-### Added
-- Local `repohunter explore`: orbitable 3-D file map, Python AST import/definition evidence,
-  searchable file list, flat view, snapshot hashes, guided self-inspection, and static demo export.
-  Runs on loopback without repository code execution, external renderer, telemetry, or models.
-- Optional local TypeScript/JavaScript compiler-AST mapping, conservative relative import resolution,
-  and prominent source-scope/parse/unresolved warnings. Includes TSX/JSX/MJS and source-linked re-exports.
-
-### Fixed
-- Make the map explanation work with the currently loaded repository, including non-RepoHunter
-  and empty snapshots. Add clearer control labels/help, keyboard navigation and context restoration;
-  keep detailed parser evidence optional without hiding the partial-map warning.
-- Size explorer districts from file counts, fit their initial framing, and make Flat map truly
-  axis-aligned orthographic with orbit disabled. Show one selected-file canvas label and reset
-  inspector scrolling when following an import.
-
 ## [0.3.0] - 2026-11-17
 ### Fixed
 - The MCP server and A2A agent card report the real package version (they said 0.1.0).
 - Every install command (site, plugin, README, MCP-INSTALL, skills, llms.txt) now pins v0.3.0, so
   installs get the November MCP fixes below instead of the October v0.2.1.
 - Store: re-evaluating a repo keeps its category, video sources and Gate-1 plan; a failed plan
-  shows an error instead of hanging on "planning"; the UI waits for slow plans.
+  shows an error instead of hanging on "planning"; the UI waits for slow plans (ported from Ziggy).
 
->>>>>>> 91f7d34 (feat: add local code explorer and repository-aware map guide)
 ### Added
 - MCP `evaluate_repo` now returns `signals`: a keyword scan of release notes from the last 90 days
   and published security advisories from the last 180 days. A privacy or security incident (data
