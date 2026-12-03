@@ -94,7 +94,12 @@ def _load_config():
         "github_token_env": "GITHUB_TOKEN",
         "seed": [], "output": "data/repostore.json", "port": 8130,
     }
-    path = "config.json" if os.path.exists("config.json") else os.path.join(HERE, "config.json")
+    # Lookup order: ./config.json, $REPOHUNTER_CONFIG, ~/.config/repohunter/config.json, next to the module.
+    # Without this, a tool-installed copy run from any other directory silently fell back to the
+    # ollama/qwen2.5:7b default (model not installed -> HTTP 404 -> heuristics-only verdict).
+    cands = ["config.json", os.environ.get("REPOHUNTER_CONFIG", ""),
+             os.path.expanduser("~/.config/repohunter/config.json"), os.path.join(HERE, "config.json")]
+    path = next((c for c in cands if c and os.path.exists(c)), os.path.join(HERE, "config.json"))
     if os.path.exists(path):
         try:
             user = json.load(open(path))
@@ -741,7 +746,10 @@ def make_dossier(meta, specs):
     cp = _cache(meta["id"], "dossier")
     if os.path.exists(cp) and os.path.getsize(cp) > 0:
         try:
-            return json.load(open(cp))
+            cached = json.load(open(cp))
+            # Older versions cached the no-LLM placeholder; never serve it as a real dossier.
+            if not (cached.get("scores_only") or "No LLM configured" in str(cached.get("recommendation", ""))):
+                return cached
         except Exception:
             pass
     q = ("PROJECT: %s\n\nHARDWARE: %s, %s cores, %s GB RAM, %s free, %s.\n\nREPO: %s\n%s\n"
