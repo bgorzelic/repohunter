@@ -4,7 +4,7 @@
   "owner": { "name": "Brian Gorzelic", "url": "https://repohunter.dev" },
   "description": "The reuse-first gate: check a repo before you adopt it.",
   "homepage": "https://repohunter.dev",
-  "repository": "https://github.com/meetziggy/repohunter",
+  "repository": "https://github.com/bgorzelic/repohunter",
   "license": "MIT",
   "plugins": [
     {
@@ -14,7 +14,7 @@
       "version": "0.3.0",
       "source": "./",
       "author": { "name": "Brian Gorzelic", "url": "https://repohunter.dev" },
-      "repository": "https://github.com/meetziggy/repohunter",
+      "repository": "https://github.com/bgorzelic/repohunter",
       "homepage": "https://repohunter.dev",
       "license": "MIT",
       "keywords": ["code-reuse", "security", "supply-chain", "github"]

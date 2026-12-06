@@ -4,7 +4,7 @@
 FROM python:3.12-slim
 LABEL org.opencontainers.image.title="RepoHunter MCP" \
       org.opencontainers.image.description="Reuse-decision skill layer for AI coding agents (MCP server)." \
-      org.opencontainers.image.source="https://github.com/meetziggy/repohunter" \
+      org.opencontainers.image.source="https://github.com/bgorzelic/repohunter" \
       org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 COPY repohunter.py repohunter_mcp.py ./

@@ -5,13 +5,20 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+- Bind plans and approvals to evaluated evidence and the project profile. Re-evaluation and refresh
+  invalidate changed or legacy unbound plans; stale plans require regeneration and renewed approval.
+- Reject approval without a current plan and discard planner results superseded during generation.
+- Store and display only a fixed safe planner error code/message, never raw exception details.
+- Correct public ownership, package authorship, and repository references to Brian Gorzelic / bgorzelic.
+
 ## [0.3.0] - 2026-11-17
 ### Fixed
 - The MCP server and A2A agent card report the real package version (they said 0.1.0).
 - Every install command (site, plugin, README, MCP-INSTALL, skills, llms.txt) now pins v0.3.0, so
   installs get the November MCP fixes below instead of the October v0.2.1.
 - Store: re-evaluating a repo keeps its category, video sources and Gate-1 plan; a failed plan
-  shows an error instead of hanging on "planning"; the UI waits for slow plans (ported from Ziggy).
+  shows an error instead of hanging on "planning"; the UI waits for slow plans.
 
 ### Added
 - MCP `evaluate_repo` now returns `signals`: a keyword scan of release notes from the last 90 days

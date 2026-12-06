@@ -9,7 +9,7 @@
  *
  * Scores are a transparent heuristic over live GitHub data — guidance, not a guarantee, and NOT a
  * safety/security claim (that layer ships only after validation). No fabricated numbers. No verdict
- * on people. Optional GITHUB_TOKEN secret raises the rate limit. MIT (c) 2026 Chris Gorzelic.
+ * on people. Optional GITHUB_TOKEN secret raises the rate limit. MIT (c) 2026 Brian Gorzelic.
  */
 const GREEN = "#34d399", AMBER = "#fbbf24", RED = "#fb7185", DARK = "#0b1220", LIME = "#b8ff3c",
       CYAN = "#38bdf8", LINE = "#22304a", TEXT = "#e6edf7", MUTED = "#8fa0bd";
