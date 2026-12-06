@@ -30,7 +30,7 @@
   .drop{display:flex;gap:10px;margin:20px 0 6px;flex-wrap:wrap}
   .drop input{flex:1;min-width:240px;background:var(--card2);border:1px solid var(--line);
     border-radius:12px;color:var(--text);padding:12px 16px;font:inherit}
-  .drop input::placeholder{color:#5f7095}
+  .drop input::placeholder{color:var(--muted)}
   .btn{background:var(--violet);color:#0a0f1e;border:0;border-radius:12px;padding:12px 20px;
     font:inherit;font-weight:700;cursor:pointer;transition:filter .15s}
   .btn:hover{filter:brightness(1.1)}
@@ -43,6 +43,7 @@
     border-radius:999px;padding:7px 15px;font-size:13px;cursor:pointer;transition:.15s}
   .chip.on{background:var(--violet);color:#0a0f1e;border-color:var(--violet);font-weight:700}
   .chip:hover{color:var(--text)}
+  .chip.on:hover{color:#0a0f1e}
   .search{margin-left:auto;background:var(--card2);border:1px solid var(--line);border-radius:999px;
     color:var(--text);padding:7px 15px;font:inherit;min-width:200px}
 
@@ -277,9 +278,12 @@ function integrationSection(r){
       A big repo can take 2–3 minutes. This box keeps refreshing.</p></div>`;
   }
   if(st==='error') return `<div class="intbox"><h4>Integration plan</h4>
-    <p class="note" style="color:var(--rose,#fb7185)">The planner hit an error: ${esc(ig.error||'unknown')}.</p>
+    <p class="note" style="color:var(--rose,#fb7185)">Planner failed. Check the local model configuration and retry.</p>
     <div class="integrate"><button class="btn" onclick="integrate('${esc(r.id)}')">Try again</button></div>
     <div class="note">Or run it in a terminal: <code>repohunter plan ${esc(r.id)}</code></div></div>`;
+  if(st==='stale') return `<div class="intbox"><h4>Plan needs review</h4>
+    <p class="note">Evidence changed or this plan predates evidence binding. The old approval is no longer valid.</p>
+    <button class="btn" onclick="integrate('${esc(r.id)}')">Generate a new plan</button></div>`;
   if(st==='planned'){ const pv=(ig.plan||{}).verdict||'MAYBE', pvc=['GO','MAYBE','SKIP','HOLD'].includes(pv)?pv:'MAYBE';
   return `<div class="intbox"><h4>Integration plan · Gate 1 — your call</h4>
     <span class="verdict v-${pvc}">${esc(pv)}</span>
@@ -349,18 +353,19 @@ async function integrate(id){
   catch(e){ toast('Run: repohunter plan '+id); return; }
   pollPlan(id, Date.now());
 }
-// Poll until the plan lands. The planner can take ~200s on a big repo (ported from Ziggy).
+// Poll until the plan lands. The planner can take ~200s on a big repo.
 async function pollPlan(id, startedAt){
   await load();
   if(el('drawer').classList.contains('on')) openDrawer(id);
   const r=(STORE.repos||[]).find(x=>x.id===id), st=((r||{}).integration||{}).status;
   if(st==='planned'||st==='approved'){ toast('Integration plan ready'); return; }
   if(st==='error'){ toast('Planner error, see the drawer'); return; }
+  if(st==='stale'){ toast('Evidence changed. Generate a new plan.'); return; }
   if(Date.now()-startedAt > 255000){ toast('Still working. If it stalls, run: repohunter plan '+id); return; }
   setTimeout(()=>pollPlan(id,startedAt), 4000);
 }
 async function planDecide(id,decision){
-  toast(decision==='approve'?'Plan approved — ready for the builder.':'Plan rejected.');
+  toast(decision==='approve'?'Approval requested — checking current evidence.':'Rejection requested.');
   try{ await fetch(APP+'/api/repo/plan-decision',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({id,decision})}); }catch(e){}
   setTimeout(async()=>{ await load(); if(el('drawer').classList.contains('on')) openDrawer(id); },2500);

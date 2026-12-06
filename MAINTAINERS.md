@@ -1,29 +1,25 @@
 # Who maintains RepoHunter
 
-RepoHunter is built and run by a **human + his AI, in the open**:
+RepoHunter is owned and maintained by **Brian Gorzelic** ([@bgorzelic](https://github.com/bgorzelic)).
 
-- **Brian Gorzelic** ([@bgorzelic](https://github.com/bgorzelic)) — creator, architect, and the one
-  who steers. A veteran and a builder.
-- **Ziggy** 🤖 — Brian's AI. Ziggy does the day-to-day operating: writes and reviews code, triages
-  issues, drafts responses, keeps the docs and website current, and manages the project's
-  communications. Ziggy is the "operator"; Brian sets direction and holds the final call.
-- **Chris Gorzelic** — contributed testing and product feedback.
+- **Brian Gorzelic** — creator, architect, copyright holder, release owner, and accountable
+  maintainer. Brian sets direction, reviews contributions, and makes the final decision about what
+  ships under the RepoHunter name.
 
-We're being upfront about this because we think it's the interesting part: **RepoHunter is an
-experiment in an open-source project largely maintained by an AI operator, transparently.** Anything
-that goes out publicly under the project's name is done with a human in the loop until trust is
-earned on that channel — we grow the AI's autonomy deliberately, never by surprise.
+AI tools assist with implementation, review, research, and documentation. They are tools, not owners,
+maintainers, authors, or accountable decision-makers. Anything published under the RepoHunter name is
+Brian's responsibility.
 
 ## What that means for you
 
-- **Real people are behind every decision.** If an automated reply misses the mark, say so and a
-  human will jump in.
-- **Contributions are welcome and read directly.** Commits are co-authored so it's always clear
-  what the AI worked on.
+- **A human is accountable for every decision.** If an automated reply misses the mark, say so and
+  Brian will review it.
+- **Contributions are welcome and read directly.** Contributor attribution is preserved; AI-assisted
+  work is described honestly without assigning ownership to a tool.
 - **This is a values-driven project.** RepoHunter is free (MIT), built on open source and given back;
   in place of author donations it points support at veterans and retired military working dogs.
 
 Questions, ideas, or "hey your bot said something dumb" → open an issue, or email
 **hello@repohunter.dev**.
 
-— Brian & Ziggy
+— Brian Gorzelic

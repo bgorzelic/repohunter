@@ -56,13 +56,14 @@ unseen and unthanked.
 
 ## Who's behind it
 
-Built by a **veteran and his AI, in the open** — a guy who fell in love with open source by watching it,
-and the AI that helps him build. It's free forever (MIT), built *on* open source and given back, and in
-place of donations to us, it points support at those who served on four legs and two.
+Created by **Brian Gorzelic, in the open** — a veteran and builder who fell in love with open source by
+watching it, studying it, and putting it to work. AI tools help with implementation, but Brian owns the
+project and is accountable for what it publishes. It's free forever (MIT), built *on* open source and
+given back, and in place of donations it points support at those who served on four legs and two.
 
 We don't know if it goes viral. We know it's the right thing to build.
 
 **Great code deserves to be found. The people who give it away deserve to be thanked.
 Let's keep the commons alive.**
 
-— Chris & Ziggy 🤖
+— Brian Gorzelic

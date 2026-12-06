@@ -25,7 +25,7 @@ import sys
 
 SERVER = os.environ.get(
     "REPOHUNTER_MCP",
-    "uvx --from git+https://github.com/meetziggy/repohunter@v0.3.0 repohunter-mcp")
+    "uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter-mcp")
 RANK = {"GO": 0, "MAYBE": 1, "SKIP": 2}
 
 
