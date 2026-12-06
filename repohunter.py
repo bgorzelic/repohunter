@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import hashlib
 import json
 import math
 import os
@@ -29,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 import urllib.request
 import urllib.error
 import urllib.parse
@@ -182,47 +184,51 @@ def _first_line(text, fallback):
     return lines[0] if lines else fallback
 
 
-def _llm_fail(backend, detail):
+def _llm_fail(backend, detail, safe_errors=False):
     """Stderr diagnostic for a failed LLM backend call. Never raises — callers still get ""
     on any failure, same contract as before; this only makes the reason visible instead of
     silently indistinguishable (bad key, dead model ID, network down, and a rate limit all
     used to look identical: nothing)."""
-    sys.stderr.write("llm[%s] failed: %s\n" % (backend, detail))
+    if safe_errors:
+        sys.stderr.write("planner backend failed: PLANNER_FAILED\n")
+    else:
+        sys.stderr.write("llm[%s] failed: %s\n" % (backend, detail))
 
 
 # ── Pluggable LLM (OpenAI-compatible; local Ollama by default) ────────────────
 _LLM_HINTED = False
 
 
-def llm(system, prompt, timeout=180):
+def llm(system, prompt, timeout=180, safe_errors=False):
     """One chat completion → text. Tries llm.backend, then llm.fallback if configured and
     the first attempt came back empty. Never raises."""
     global _LLM_HINTED
     b = CFG["llm"]
-    out = _llm_once((b.get("backend") or "ollama").lower(), b, system, prompt, timeout)
+    options = {"safe_errors": True} if safe_errors else {}
+    out = _llm_once((b.get("backend") or "ollama").lower(), b, system, prompt, timeout, **options)
     fb = (b.get("fallback") or "").lower()
     if not out and fb:
         # A subscription-backed CLI can go quiet on a usage cap. Don't let that turn into a
         # silently empty dossier — fall through to the backup backend instead.
-        out = _llm_once(fb, b, system, prompt, timeout)
+        out = _llm_once(fb, b, system, prompt, timeout, **options)
     if not out and not _LLM_HINTED:
         _LLM_HINTED = True
         sys.stderr.write("  (The AI write-up is optional and was skipped. Scores, license and the "
                          "safety scan don't need it. To enable it, set \"llm\" in config.json: "
-                         "https://github.com/meetziggy/repohunter#quickstart)\n")
+                         "https://github.com/bgorzelic/repohunter#quickstart)\n")
     return out
 
 
-def _llm_once(backend, b, system, prompt, timeout):
+def _llm_once(backend, b, system, prompt, timeout, safe_errors=False):
     if backend == "claude-cli":
         try:
             r = subprocess.run(["claude", "-p", "--append-system-prompt", system, prompt],
                                capture_output=True, text=True, timeout=timeout)
             if r.returncode != 0:
-                _llm_fail(backend, "exit %d: %s" % (r.returncode, _first_line(r.stderr, "no stderr")))
+                _llm_fail(backend, "exit %d: %s" % (r.returncode, _first_line(r.stderr, "no stderr")), safe_errors)
             return (r.stdout or "").strip()
         except Exception as e:
-            _llm_fail(backend, "%s: %s" % (type(e).__name__, e))
+            _llm_fail(backend, "%s: %s" % (type(e).__name__, e), safe_errors)
             return ""
     base = (b.get("base_url") or "http://localhost:11434/v1").rstrip("/")
     key = os.environ.get(b.get("api_key_env") or "", "")
@@ -239,10 +245,10 @@ def _llm_once(backend, b, system, prompt, timeout):
             d = json.loads(r.read().decode("utf-8", "ignore"))
         return (d["choices"][0]["message"]["content"] or "").strip()
     except urllib.error.HTTPError as e:
-        _llm_fail(backend, "HTTP %d: %s" % (e.code, e.reason))
+        _llm_fail(backend, "HTTP %d: %s" % (e.code, e.reason), safe_errors)
         return ""
     except Exception as e:
-        _llm_fail(backend, "%s: %s" % (type(e).__name__, e))
+        _llm_fail(backend, "%s: %s" % (type(e).__name__, e), safe_errors)
         return ""
 
 
@@ -786,7 +792,7 @@ def make_plan(meta, specs):
          "Write the integration plan as JSON." % (
              PROFILE, specs["chip"], specs["ram_gb"], specs["os"], meta["id"],
              meta.get("desc", ""), meta.get("license", ""), meta.get("language", "")))
-    plan = _json_from(llm(PLAN_SYSTEM, q, timeout=200)) or \
+    plan = _json_from(llm(PLAN_SYSTEM, q, timeout=200, safe_errors=True)) or \
         {"summary": "No LLM configured — set one in config.json.", "verdict": "HOLD", "steps": []}
     # Honesty guard: "avoid curl|bash" is a request to the model, not a guarantee. Verify it and
     # downgrade to HOLD if a piped-shell install slipped through, so we never present it as safe.
@@ -905,8 +911,6 @@ def build_one(entry, specs, deep=False):
 
 def refresh():
     specs = machine_specs()
-    prior = {r["id"].lower(): r.get("integration")
-             for r in _load_store().get("repos", []) if r.get("integration")}
     seen, repos = set(), []
     for e in list(CFG.get("seed", [])):
         slug = (e.get("slug") if isinstance(e, dict) else e) or ""
@@ -915,12 +919,14 @@ def refresh():
         seen.add(slug.lower())
         r = build_one(e, specs)
         if r:
-            if prior.get(r["id"].lower()):
-                r["integration"] = prior[r["id"].lower()]
             repos.append(r)
             print("  ✓ %-38s overall=%d %s" % (r["id"], r["scores"]["overall"],
                                                "· dossier" if "dossier" in r else ""))
-    _save_store({"repos": repos}, specs)
+    # Merge workflow state under the lock after fetching, not from a stale pre-fetch snapshot.
+    with store_txn(specs) as store:
+        for r in repos:
+            _carry_over(_find(store, r["id"]), r)
+        store["repos"] = repos
     if not repos:
         print("\n⚠  Your store is EMPTY — config.json 'seed' is missing or still the placeholder.")
         print("   Add real repos and re-run, e.g.:  \"seed\": [{\"slug\": \"owner/name\"}]")
@@ -935,8 +941,7 @@ def evaluate(slug):
     if not r:
         print("could not resolve %s" % slug); return 1
     with store_txn(specs) as store:
-        # Keep what a fresh fetch cannot know (category, why, video sources, Gate-1
-        # integration state) instead of wholesale-replacing the record. Ported from Ziggy.
+        # Preserve discovery provenance, but bind approval to current evidence.
         _carry_over(_find(store, r["id"]), r)
         store["repos"] = [x for x in store["repos"] if x.get("id") != r["id"]] + [r]
     d, lic, sc = r.get("dossier") or {}, r.get("commercial") or {}, r.get("scores") or {}
@@ -954,13 +959,32 @@ def evaluate(slug):
     return 0
 
 
+def _evidence_fingerprint(repo):
+    """Conservative evidence identity; discovery/workflow metadata is not evidence."""
+    excluded = {"integration", "category", "why", "sources", "status", "featured"}
+    evidence = {k: v for k, v in repo.items() if k not in excluded}
+    payload = json.dumps({"schema": 1, "repo": evidence, "project": PROFILE},
+                         sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def _stale_integration(ig):
+    return {"status": "stale", "plan": ig.get("plan"),
+            "reason": "Evidence changed or the old plan has no evidence binding. Generate a new plan.",
+            "updated": int(time.time())}
+
+
 def _carry_over(old, new):
     """Copy provenance from an existing store record onto a re-evaluated one."""
     if not old:
         return new
-    for k in ("category", "why", "sources", "integration"):
+    for k in ("category", "why", "sources"):
         if old.get(k) and not (k == "category" and old[k] == "Dropped-in"):
             new[k] = old[k]
+    ig = old.get("integration") or {}
+    if ig:
+        new["integration"] = (dict(ig) if ig.get("evidence_fingerprint") ==
+                              _evidence_fingerprint(new) else _stale_integration(ig))
     return new
 
 
@@ -971,23 +995,35 @@ def plan_mode(slug):
         if not repo:
             print("not in store: %s" % rid); return 1
         specs = store.get("machine") or machine_specs()
-        repo["integration"] = {"status": "planning", "updated": NOW}
+        fingerprint = _evidence_fingerprint(repo)
+        request_id = uuid.uuid4().hex
+        repo["integration"] = {"status": "planning", "updated": int(time.time()),
+                               "evidence_fingerprint": fingerprint, "request_id": request_id}
         snapshot = dict(repo)
     # make_plan calls an LLM — minutes, sometimes. Do it OUTSIDE the lock, then
     # re-open the store to write the result.
     try:
         plan = make_plan(snapshot, specs)
-    except Exception as e:   # never leave the store (and the UI) stuck on 'planning'
+    except Exception:   # Exceptions may contain request bodies or credentials: never persist them.
         with store_txn() as store:
             repo = _find(store, rid)
-            if repo is not None:
-                repo["integration"] = {"status": "error", "error": str(e)[:200], "updated": NOW}
-        print("plan error %s: %s" % (rid, e)); return 1
+            if repo is not None and (repo.get("integration") or {}).get("request_id") == request_id:
+                repo["integration"] = {"status": "error", "error_code": "PLANNER_FAILED",
+                                       "error": "Planner failed. Check the local model configuration and retry.",
+                                       "updated": int(time.time())}
+        print("plan error: PLANNER_FAILED. Check the local model configuration and retry."); return 1
     with store_txn() as store:
         repo = _find(store, rid)
         if repo is None:
             print("not in store: %s" % rid); return 1
-        repo["integration"] = {"status": "planned", "plan": plan, "updated": NOW}
+        ig = repo.get("integration") or {}
+        if ig.get("request_id") != request_id:
+            print("plan superseded; generate or review the current plan"); return 1
+        if _evidence_fingerprint(repo) != fingerprint:
+            repo["integration"] = _stale_integration(ig)
+            print("plan stale: evidence changed; generate a new plan"); return 1
+        repo["integration"] = {"status": "planned", "plan": plan,
+                               "evidence_fingerprint": fingerprint, "updated": int(time.time())}
     print("planned %s" % rid); return 0
 
 
@@ -1008,14 +1044,22 @@ def scan_mode(slug, as_json=False):
 
 
 def decide_mode(slug, decision):
+    if decision not in ("approve", "reject"):
+        print("decision must be approve or reject"); return 1
     rid = re.sub(r".*github\.com/", "", slug).replace(".git", "").strip("/")
     with store_txn() as store:
         repo = _find(store, rid)
         if not repo:
             print("not in store: %s" % rid); return 1
         ig = repo.get("integration") or {}
+        if decision == "approve" and (ig.get("status") not in ("planned", "approved")
+                                      or not ig.get("plan")
+                                      or ig.get("evidence_fingerprint") != _evidence_fingerprint(repo)):
+            repo["integration"] = _stale_integration(ig)
+            print("approval refused: generate and review a current plan"); return 1
         repo["integration"] = {"status": "approved" if decision == "approve" else "evaluated",
-                               "plan": ig.get("plan"), "updated": NOW}
+                               "plan": ig.get("plan"), "updated": int(time.time()),
+                               "evidence_fingerprint": ig.get("evidence_fingerprint")}
         status = repo["integration"]["status"]
     print("%s -> %s" % (rid, status)); return 0
 
