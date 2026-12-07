@@ -38,7 +38,7 @@ def _token():
         return ""
 
 
-GHTOK = _token()
+GHTOK = "" if os.environ.get("REPOHUNTER_SNAPSHOT") else _token()
 NOW = int(time.time())
 NOTE_SCORE = ("Scores are RepoHunter's transparent heuristic over public GitHub data — guidance, not a "
               "guarantee. Verify (especially security + license) before adopting.")
@@ -470,6 +470,16 @@ def _send(mid, result=None, error=None):
 
 
 def main():
+    skills = SKILLS
+    local_mode = bool(os.environ.get("REPOHUNTER_SNAPSHOT"))
+    if local_mode:
+        from repohunter_explorer.mcp_tools import local_skills
+        skills = local_skills(os.environ["REPOHUNTER_SNAPSHOT"])
+    def local_problem(code):
+        provenance = skills["get_snapshot_gaps"][0]({})["provenance"]
+        _send(mid, {"content": [{"type": "text", "text": json.dumps({
+            "error": code, "message": "Local tool request could not be completed; no target action was taken.",
+            "provenance": provenance})}], "isError": True})
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -478,6 +488,8 @@ def main():
             msg = json.loads(line)
         except Exception:
             continue
+        if not isinstance(msg, dict):
+            continue
         method, mid = msg.get("method"), msg.get("id")
         if method == "initialize":
             _send(mid, {"protocolVersion": "2024-11-05", "serverInfo": {"name": "repohunter", "version": __version__},
@@ -485,18 +497,32 @@ def main():
         elif method == "notifications/initialized":
             continue
         elif method == "tools/list":
-            _send(mid, {"tools": [{"name": n, "description": d, "inputSchema": s} for n, (f, d, s) in SKILLS.items()]})
+            _send(mid, {"tools": [{"name": n, "description": d, "inputSchema": s} for n, (f, d, s) in skills.items()]})
         elif method == "tools/call":
             p = msg.get("params", {}) or {}
-            sk = SKILLS.get(p.get("name"))
+            if not isinstance(p, dict):
+                if local_mode:
+                    local_problem("invalid_arguments")
+                else:
+                    _send(mid, error={"code": -32602, "message": "invalid tool parameters"})
+                continue
+            sk = skills.get(p.get("name")) if isinstance(p.get("name"), str) else None
             if not sk:
-                _send(mid, error={"code": -32602, "message": "unknown tool: %s" % p.get("name")})
+                if local_mode:
+                    local_problem("unknown_tool")
+                else:
+                    _send(mid, error={"code": -32602, "message": "unknown tool"})
                 continue
             try:
-                out = sk[0](p.get("arguments", {}) or {})
-                _send(mid, {"content": [{"type": "text", "text": json.dumps(out, indent=2)}]})
+                args = p.get("arguments", {})
+                out = sk[0](args if local_mode else args or {})
+                _send(mid, {"content": [{"type": "text", "text": json.dumps(out, indent=2)}],
+                            **({"isError": True} if local_mode and out.get("error") else {})})
             except Exception as e:
-                _send(mid, {"content": [{"type": "text", "text": "error: %s" % str(e)[:200]}], "isError": True})
+                if local_mode:
+                    local_problem("tool_failed")
+                else:
+                    _send(mid, {"content": [{"type": "text", "text": "error: %s" % str(e)[:200]}], "isError": True})
         elif mid is not None:
             _send(mid, error={"code": -32601, "message": "method not found"})
 

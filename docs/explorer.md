@@ -1,0 +1,289 @@
+# Repository anatomy: the local 3-D explorer
+
+Owner: Brian Gorzelic / bgorzelic. Status: local implementation, not published or deployed.
+Last verified: 2026-12-06. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+
+## Run RepoHunter on itself
+
+From a source checkout:
+
+```sh
+python3 repohunter.py explore --repo . --port 8768
+```
+
+Open `http://127.0.0.1:8768`. Alternatively run `python3 -m repohunter_explorer`.
+The installed `repohunter explore` command works when the updated package has been installed.
+The viewer and Python analysis need no Node runtime, CDN, third-party renderer, API credential, model,
+telemetry or internet access. TypeScript/JavaScript AST analysis optionally uses an already installed
+Node runtime and TypeScript compiler. No packages are installed automatically. The server reads the
+snapshot once at startup; restart it to refresh after source changes.
+Stop it with Ctrl-C. It binds only to loopback and exposes no repository-file reader or write API.
+
+## Start here: an explanation for project owners
+
+Choose **Explain this map**. The guide uses the repository currently loaded—not a fixed list of
+RepoHunter files. It explains the picture, then selects existing documentation, main-code,
+interface and test files when available. Back/Next, Finish, Close and Escape work with keyboard
+focus. The panel opens above the map, and the guide remains available when mobile options are
+collapsed. Closing restores the previous search, selection and display settings. Empty snapshots
+still get an explanation without invented files.
+
+Each building is a file, not an application screen. A taller building has more lines, not better
+code. A line means one file names another in its source; it is not recorded live activity. The map
+helps owners locate connected parts and ask a developer what to inspect before a change. It does
+not explain the complete product, determine its architecture, judge code quality or certify it for
+adoption. Those need a separate verified inspection. The new guide must not be marketed as that report.
+
+**Which files?** filters categories. **What do you want to see?** controls highlights: grouped files
+(technical name: File roles), connected files (Blast radius), changed files (Working-tree diff), or
+files to review for testing (Untested hotspots). **Draw linking lines** controls only the lines.
+Each control has a linked explanation. The larger-file option is a review prompt, not proof of
+missing tests. Detailed parser limitations and provenance remain in **Technical evidence**, closed
+by default; the main warning still states that the picture is partial and names missing code types.
+
+## What the view means
+
+- Each building is one included file; eligible untracked paths are metadata-only and explicitly
+  labelled not inspected. For inspected files, height is a bounded square-root scaling of physical line
+  count, not a measure of complexity, quality, risk, value, or test coverage.
+- Groups classify files by path/extension into engine, tests, interface, documentation, tools, and
+  configuration. These are presentation categories, not architectural facts inferred by a model.
+- Connections are observed internal Python `import` / `from` declarations found by `ast.parse`, or
+  TypeScript/JavaScript import and re-export declarations from the local compiler AST, with
+  a file and line reference. Imports inside conditional blocks/functions remain declarations, not
+  evidence that they ran. The map does not infer call graphs, live traffic, or coverage.
+- The inspector lists top-level definitions and direct class methods with source line numbers.
+  It does not transmit source bodies. Source references identify locations in your local checkout.
+- The MCP module contains its own scoring functions; the graph does not invent an import from it
+  to the CLI. The walkthrough describes source inspection, not a recorded execution of RepoHunter.
+
+Drag to orbit, scroll or use the buttons to zoom, and reset the camera at any time. Keyboard arrows
+orbit, plus/minus zoom, and Home resets when the canvas is focused. Flat map is an axis-aligned x/z
+orthographic projection, ignores height and cannot be rotated. Districts grow with their file counts;
+initial/reset framing fits the visible layout. Search and role changes repack visible files and reset
+zoom, so a filtered district does not stay stranded in the bounds of the full repository.
+Parent-folder neighborhoods separate files within each district; these are literal folder groupings,
+not inferred subsystems. Overview labels favor larger neighborhoods (at most 12 on wide maps, five on
+narrow maps), fall back to leaf folder names, and suppress collisions. The selected file and district
+labels take precedence. Search and the file list retain every included folder/file, whether labelled
+on the canvas or not. Labels and selected connection overlays draw above buildings for legibility;
+arcs are evidence overlays, not physical cables with real-world occlusion. Walls paint far-to-near,
+with darker/lighter sides retained in every lens. This is a Canvas painter, not a depth-buffered model.
+Building floor ticks are presentation aids, not measured functions, execution or architectural layers.
+Only the selected building gets a floating file label.
+The searchable native-button file list provides equivalent selection without operating the canvas.
+Search and role filters apply to both views. Select an import neighbor to follow the evidence.
+Export evidence downloads the same JSON manifest rendered by the viewer.
+
+### Readable connections and decision lenses
+
+**Connections** defaults to **Selected file**. Only declarations touching the selection and with both
+endpoints visible are drawn. The caption reports the count of distinct selected neighbors outside
+the filter, so hidden connections are not mistaken for missing evidence. **All declarations** draws all visible declarations; **Hide connections**
+removes arcs without removing evidence. The declaration count refers to the visible graph, not how many
+arcs the chosen connection mode draws. Filtering can hide neighbors; inspect their complete direct lists
+in the inspector or clear filters. Changing the lens does not broaden file access.
+The caption reports selected-file neighbors outside the current filter in every connection mode, and
+says when the selected file itself is filtered out. Labels whose anchor leaves the canvas are hidden.
+
+- **File roles:** presentation grouping and role colors.
+- **Blast radius:** selected file, amber direct importers, cyan direct dependencies, violet both;
+  unrelated buildings recede. This is one-hop static evidence, not runtime callers or transitive impact.
+- **Working-tree diff:** changed files and their direct importers. Raw Git XY is retained; staged and
+  unstaged changes are summarized as Modified. Eligible untracked paths are metadata-only; deleted paths
+  remain excluded. A clean snapshot legitimately has no changed buildings.
+- **Untested hotspots:** known-AST Engine/Interface/Tools files with at least one incoming import and
+  no incoming test-role import. Unknown analysis stays unknown. This does not establish test coverage.
+  A test counts as a direct test only if it has a runtime-visible import of the file and declares no
+  `vi.mock`/`jest.mock` for it. Tests that mock the file are listed separately in the inspector; a mock
+  may be partial, so read the test before relying on either list.
+- **Large files** checkbox: known-AST Engine/Interface/Tools files over 100 physical lines and without
+  a direct test import, regardless of incoming imports. It temporarily overrides and disables the lens.
+
+**Inspect gaps** groups recorded excluded paths by actual exclusion reason. It cannot enumerate ignored
+files, automatically include new folders, or certify that the remaining map contains no secrets.
+
+### Copy Agent Scope and Export Worktree Brief
+
+Both exports bind the selected file and direct neighbors to the loaded snapshot and observed hashes.
+For an analyzed, hashed selection, exact writable paths are the selection plus hashed direct test
+importers. Other direct neighbors are read-only. The explicit exception order precedes a deny-all
+fallback. Unknown or unread selections receive no automatic writable paths.
+Tests that mock the selection or import only its types are read-only neighbors, never writable and
+never part of the suggested test command. Literal `import("…")` callers count as importers and are
+labelled dynamic; declaration-level `import type` / `export type` rows are labelled type-only. Computed imports and `require()` stay unmapped.
+
+These are **advisory documents**, not a sandbox, agent permission configuration, or authority to edit.
+The brief does not create a branch/worktree or execute anything. Revalidate HEAD, snapshot identity and
+file hashes before acting; review aliases, dynamic imports and unsupported wiring separately. Clipboard
+failure leaves a visible textarea for manual copying. Paths and identifiers can themselves be sensitive.
+
+On mobile, Search and the 3-D / Flat switch stay outside the collapsible **Map options · lenses and
+connections** section. Open that section for role filters, lenses, connections and additional controls.
+The language/evidence warning remains visible. Zoom controls use at least 44px targets and sit below
+the caption. Scope and brief buttons sit side-by-side in the inspector.
+
+Test suggestions are emitted only when the mapper observed a supported `vitest run` package script
+and direct test imports in that package. Suggested argv is not executed or represented as having passed.
+
+### Example: Spooky's intelligence service
+
+From the RepoHunter source checkout, using Spooky's already-installed trusted compiler:
+
+```sh
+REPOHUNTER_TYPESCRIPT=/Users/bgorzelic/dev/projects/spookyjuice.ai/intelligence/node_modules/typescript/lib/typescript.js \
+  python3 -m repohunter_explorer --repo /Users/bgorzelic/dev/projects/spookyjuice.ai --port 8770
+```
+
+Open `http://127.0.0.1:8770/`, search `intelligence/src`, and select `chat-engine.ts` from the file list.
+Choose Blast radius and leave Connections on Selected file. Switch to Flat map to compare grouping
+without perspective. This command inspects source; it does not start Spooky's intelligence application.
+The path is machine-specific and requires that compiler already to exist; nothing installs itself.
+
+The December 6 local demonstration uses a frozen Spooky snapshot at HEAD `8feb183fd`. Rebuilt with
+digest version 2, its map digest prefix is `f451f3630`. In that snapshot, chat-engine has 15 direct
+importers (one a literal dynamic import), 26 direct dependencies, one direct test importer and eight
+tests that mock it. A map built before mock and dynamic-import evidence existed reports 14, 26 and
+three for the same HEAD; it carries the version 1 digest prefix `0a3022e79`, so a pin taken from the
+rebuilt map is rejected against it. Those are dated observations, not permanent facts about the
+repository, and the digest prefix changes whenever the explorer's own parser code changes.
+
+## Evidence and exclusions
+
+The manifest records HEAD, per-file SHA-256, a deterministic map digest, its `digest_version`,
+observation time, and whether included files differ from HEAD. It reads the working tree, not a Git
+commit archive: a dirty map must not be presented as the exact published commit. Hashes identify bytes;
+they are not signatures or safety certificates. The snapshot is not transactionally locked against
+concurrent writers; generate it when the checkout is stable for a recorded demonstration.
+
+Digest version 2 covers each included file's path, content hash and analysis status, every edge (kind,
+line, evidence and type-only flag), the TypeScript compiler version and a hash of the explorer's own
+parser sources, in sorted order. Observation time and Git status are left out, so the same evidence
+gives the same digest. The decision rules are not covered: each process applies its own when it loads a map.
+
+By default the mapper inspects allowlisted UTF-8 files in the Git index. Before the feature is committed,
+its explicitly named new explorer files/tests/docs are also included so it can map itself. Other ignored
+files are never ingested. Eligible untracked paths may appear with status and path only: their bodies
+are not read, their hashes are absent and their line counts are unknown. Private/configuration filename patterns, generated/runtime
+directories, symlinks, binaries, files above 512 KB, and files beyond the 2,000-file cap are excluded.
+Excluded paths/reasons are recorded. This scope is conservative, not a general secret detector: even
+paths or identifiers may be sensitive. Review the manifest before sharing or publishing it.
+
+HTML/CSS/shell/docs appear as structural nodes only. Dynamic imports, aliases resolved at runtime,
+package search-path overrides, external packages, and unsupported languages are not analyzed.
+Unresolved module names are metadata, not verified installed dependencies. Parse errors are
+explicit and produce no import evidence for that file. No repository code is imported or executed.
+
+### TypeScript and JavaScript
+
+Includes `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`. The optional Node helper receives
+only already-filtered text over stdin. It calls the TypeScript compiler's syntax parser, never loads
+project tsconfig/plugins or target application modules, and returns identifiers and declarations only.
+Compiler discovery uses the installed `tsc` location, or an explicitly configured trusted compiler:
+
+```sh
+REPOHUNTER_TYPESCRIPT=/absolute/path/to/typescript/lib/typescript.js \
+  python3 -m repohunter_explorer --repo /absolute/path/to/project --port 8770
+```
+
+This path is executable tooling: choose a compiler installation you trust, not a file from an unknown
+repository. Node and compiler packages must already be installed; no network or model is used.
+The helper has a 30-second timeout and 16 MB aggregate source-input budget. Without a working parser,
+script nodes still appear as structure-only and the warning explains the gap.
+
+Resolution only links unambiguous included relative paths, including NodeNext `.js` → `.ts`/`.tsx`,
+`.mjs` → `.mts`, `.cjs` → `.cts`, extensionless and directory-index candidates. Ambiguous paths remain
+unresolved rather than guessing compiler precedence. It does not load tsconfig aliases, package
+exports or node_modules. `require()` calls and `import()` expressions are not resolved. Re-export
+arcs are labelled separately; type-only imports are static declarations, not runtime usage.
+
+Manifest additions: `scope` records omitted source-type counts, structural files, parse failures,
+script-parser gaps, compiler version and unresolved-relative count; `unresolved_imports` records
+source/specifier/line/reason. The warning above the controls displays these limits even on filtered
+views. Counts concern indexed scope plus eligible untracked metadata: ignored files are not inventoried. Exclusion
+does not necessarily mean missing language support; privacy, symlink and size rules also apply.
+
+## Prepare a static demo without publishing
+
+```sh
+python3 -m repohunter_explorer --repo . --export /absolute/path/to/new-demo-directory
+```
+
+The command refuses an existing directory. It writes the viewer assets, `api/map.json` (plus a legacy
+`api/map` alias), and a Cloudflare-style
+`_headers` file. This is an immutable evidence demo, not a public repository-scanning service. All URLs
+are relative and same-origin, allowing subdirectory hosting. The JSON extension supplies a portable
+MIME type even when the host does not apply `_headers`. For a local static smoke check:
+
+```sh
+python3 -m http.server 8769 --bind 127.0.0.1 --directory /absolute/path/to/new-demo-directory
+```
+
+Open `http://127.0.0.1:8769`. Python's static server does not apply `_headers`; it is only a local preview.
+A real host must apply the bundled CSP/content-type rules and should use HTTPS. Review the exported
+metadata and source snapshot before upload. Deploying, configuring a domain, or uploading artifacts
+requires explicit approval. Rollback is replacing the published bundle with the prior reviewed bundle;
+there is no database or runtime state in this demo. The existing root Dockerfile still serves MCP only.
+
+The proposed Cloudflare Worker/D1/R2 email/video gate is separate, user-reported, and not verified or
+deployed by this work. No email collection, consent storage, R2 upload, cookie, or resource creation was
+added. Do not confuse fake-binding tests with real Cloudflare integration verification.
+
+## Checks and troubleshooting
+
+```sh
+python3 -m unittest test_explorer -v
+python3 -m unittest discover -v
+node --check repohunter_explorer/static/app.js
+git diff --check
+```
+
+Frontend geometry/lens/city regression tests need only Node:
+
+```sh
+node --test tests/test_map_geometry.cjs tests/test_decision_lenses.cjs tests/test_city.cjs
+```
+
+Opt-in real Chromium checks use an existing Playwright installation and a running Spooky map:
+
+```sh
+REPOHUNTER_TEST_URL=http://127.0.0.1:8770/ \
+REPOHUNTER_PLAYWRIGHT=/absolute/path/to/playwright-core/index.mjs \
+REPOHUNTER_SCREENSHOTS=/absolute/path/to/new-review-directory \
+  node --test tests/test_explorer_browser.mjs tests/test_decision_browser.mjs tests/test_guide_browser.mjs
+```
+
+Set `CHROME` if Chromium is not at the macOS Google Chrome default path. Without opt-in environment
+variables, browser tests skip; that is not browser verification. These tests block requests outside
+the preview origin and check real AST selection, city neighborhoods, connection modes, all lenses,
+scope clipboard/fallback, Flat axes, mobile overflow and browser errors.
+
+### Local snapshot MCP mode
+
+First export a reviewed map into a new directory, then start the stdio server against its manifest:
+
+```sh
+REPOHUNTER_SNAPSHOT=/absolute/path/to/new-demo-directory/api/map.json python3 repohunter_mcp.py
+```
+
+This mode exposes only `get_blast_radius`, `list_untested_buildings`, `get_snapshot_gaps` and
+`export_worktree_brief`; it does not expose remote repository-evaluation tools or discover GitHub
+credentials. The snapshot is loaded once, validated and normalized. Optional `expected_head` and
+`expected_digest` reject mismatches with the loaded snapshot, not drift in a live checkout. Maps
+without `digest_version` still load as version 1; every answer reports `map_hash_version` and warns
+that a version 1 digest covers file bytes only. Blast
+traversal supports bounded depths 1–3; the viewer lens remains direct-only. Errors are sanitized.
+No MCP client configuration, agent permissions or A2A deployment is installed by starting this mode.
+See `repohunter_mcp_schemas.json` for the tool schemas. A snapshot is not signed or inherently safe
+to share; review it before exposing it even to another local agent.
+
+- Cannot start: confirm Git can read the checkout and choose an unused loopback port.
+- Empty map: inspect the JSON exclusions; do not loosen private-file exclusions without review.
+- Missing connection: only supported static declarations and unambiguous included targets resolve.
+- Browser cannot load map: use the HTTP URL, not `file://`, and check that the server is running.
+- Stale evidence: stop/restart, then verify the new digest. Refreshing the browser alone does not rescan.
+- No canvas support: the file list/inspector are the intended fallback; report rendering problems to
+  the project owner. Cross-browser and assistive-technology validation remains incomplete.
+
+For the first recorded demonstration, show the snapshot identity, select the MCP module, follow an
+observed incoming import, inspect a test file without claiming coverage, and end at the explicit limits.

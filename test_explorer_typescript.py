@@ -1,0 +1,135 @@
+"""Regression fixtures for source-only TypeScript mapping; no target execution."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from repohunter_explorer import build_map, _typescript
+
+HAS_COMPILER = _typescript([]) is not None
+
+
+class TypeScriptMap(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.write('src/value.ts', 'export function value() { return 1; }\n')
+        self.write('src/index.ts', 'import { value } from "./value.js";\nexport { value };\n')
+        self.write('README.md', '# Synthetic\n')
+        self.git('init', '-q')
+        self.git('add', '.')
+        self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                 '-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture')
+
+    def git(self, *args):
+        return subprocess.check_output(['git', '-C', str(self.root), *args], stderr=subprocess.DEVNULL)
+
+    def write(self, path, text):
+        p = self.root / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+
+    def test_typescript_files_are_included_and_classified(self):
+        graph = build_map(self.root)
+        nodes = {n['id']: n for n in graph['nodes']}
+        self.assertIn('src/index.ts', nodes)
+        self.assertEqual('engine', nodes['src/index.ts']['role'])
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_ast_resolves_nodenext_without_executing_code(self):
+        self.write('src/index.ts', 'throw new Error("NEVER EXECUTE");\nimport { value } from "./value.js";\n')
+        graph = build_map(self.root)
+        self.assertIn({'source': 'src/index.ts', 'target': 'src/value.ts', 'line': 2,
+                       'kind': 'import', 'evidence': 'typescript-ast'}, graph['edges'])
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_tsx_multiline_types_reexports_and_no_comment_edges(self):
+        self.write('src/ui.tsx', '// import "./fake";\nconst s = `import "./fake"`;\n'
+                   'import type {\n Value\n} from "./value.js";\nexport * from "./value.js";\n'
+                   'import "./value.js";\nexport const View = () => <div>hello</div>;\n')
+        self.git('add', 'src/ui.tsx')
+        graph = build_map(self.root)
+        edges = [e for e in graph['edges'] if e['source'] == 'src/ui.tsx']
+        self.assertEqual([3, 6, 7], [e['line'] for e in edges])
+        node = next(n for n in graph['nodes'] if n['id'] == 'src/ui.tsx')
+        self.assertEqual('interface', node['role'])
+        self.assertTrue(any(s['name'] == 'View' for s in node['symbols']))
+
+    def test_omitted_languages_are_counted_not_hidden(self):
+        self.write('src/kernel.rs', 'fn main() {}\n')
+        self.git('add', 'src/kernel.rs')
+        graph = build_map(self.root)
+        self.assertEqual(1, graph.get('scope', {}).get('omitted_source_types', {}).get('.rs'))
+
+    def test_missing_compiler_preserves_structural_nodes_and_reports_gap(self):
+        with patch.dict('os.environ', {'REPOHUNTER_TYPESCRIPT': str(self.root / 'not-installed.cjs')}):
+            graph = build_map(self.root)
+        self.assertEqual(2, graph.get('scope', {}).get('script_structure_only'))
+        self.assertIsNone(graph['scope']['typescript_version'])
+        self.assertEqual([], graph['edges'])
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_private_and_symlink_targets_cannot_be_resolved(self):
+        self.write('src/credential.ts', 'export const fake = "synthetic";')
+        self.write('src/index.ts', 'import "./credential.js";\nimport "./linked.js";\n')
+        (self.root / 'src/linked.ts').symlink_to(self.root / 'src/value.ts')
+        self.git('add', 'src')
+        graph = build_map(self.root)
+        self.assertEqual([], graph['edges'])
+        self.assertNotIn('src/credential.ts', {n['id'] for n in graph['nodes']})
+        self.assertNotIn('src/linked.ts', {n['id'] for n in graph['nodes']})
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_parse_errors_emit_no_partial_import_evidence(self):
+        self.write('src/index.ts', 'import "./value.js";\nexport const broken = ;\n')
+        graph = build_map(self.root)
+        node = next(n for n in graph['nodes'] if n['id'] == 'src/index.ts')
+        self.assertEqual('parse-error', node['analysis'])
+        self.assertEqual([], graph['edges'])
+        self.assertEqual(1, graph['scope']['parse_errors'])
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_unresolved_and_ambiguous_imports_do_not_invent_edges(self):
+        self.write('src/index.ts', 'import "@/alias";\nimport "./missing.js";\nimport "./ambiguous";\n')
+        self.write('src/ambiguous.ts', 'export {};')
+        self.write('src/ambiguous.tsx', 'export {};')
+        self.git('add', 'src')
+        graph = build_map(self.root)
+        self.assertEqual([], graph['edges'])
+        unresolved = graph.get('unresolved_imports', [])
+        self.assertEqual({'@/alias', './missing.js', './ambiguous'}, {x['specifier'] for x in unresolved})
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_dynamic_mock_and_type_only_declarations_are_distinguished(self):
+        self.write('src/types.ts', 'export type T = number;\nexport const v = 1;\n')
+        self.write('src/lazy.ts', '// import("./value.js")\nexport async function load(name: string) {\n'
+                   '  await import(name);\n  return import("./value.js");\n}\n'
+                   'import type { T } from "./types.js";\nimport { type T as U } from "./types.js";\n'
+                   'import { v, type T as W } from "./types.js";\nexport type { T } from "./types.js";\n')
+        self.write('src/value.test.ts', 'import { vi } from "vitest";\nvi.mock("./value.js", () => ({}));\n'
+                   'vi.doMock("./types.js");\nimport { value } from "./value.js";\n')
+        self.git('add', 'src')
+        graph = build_map(self.root)
+        lazy = [(e['line'], e['kind'], e['target'], e.get('type_only', False))
+                for e in graph['edges'] if e['source'] == 'src/lazy.ts']
+        self.assertEqual([(4, 'dynamic-import', 'src/value.ts', False),
+                          (6, 'import', 'src/types.ts', True), (7, 'import', 'src/types.ts', False),
+                          (8, 'import', 'src/types.ts', False), (9, 're-export', 'src/types.ts', True)],
+                         sorted(lazy))
+        test = sorted((e['line'], e['kind'], e['target']) for e in graph['edges']
+                      if e['source'] == 'src/value.test.ts')
+        self.assertEqual([(2, 'mock', 'src/value.ts'), (3, 'mock', 'src/types.ts'),
+                          (4, 'import', 'src/value.ts')], test)
+        value = next(n for n in graph['nodes'] if n['id'] == 'src/value.ts')['decisions']
+        self.assertEqual(['src/value.test.ts'], value['mocking_tests'])
+        self.assertEqual([], value['direct_tests'])
+        self.assertEqual(['src/lazy.ts'], value['dynamic_importers'])
+        self.assertIn('src/lazy.ts', value['importers'])
+        self.assertNotIn('src/value.test.ts', graph['agent_scopes']['src/value.ts']['allowed_paths'])
+        self.assertIn('src/value.test.ts', graph['agent_scopes']['src/value.ts']['read_only_paths'])
+
+
+if __name__ == '__main__':
+    unittest.main()
