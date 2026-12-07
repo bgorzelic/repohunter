@@ -76,9 +76,13 @@ function element(tag, text, className) {
 function visible(node) {
   return (
     (role === "all" || node.role === role) &&
-    node.id.toLowerCase().includes(filter)
+    node.id.toLowerCase().includes(filter) &&
+    (!focusSet || focusSet.has(node.id))
   );
 }
+
+// Declared after visible() so the Node tests that slice this region carry it along.
+let focusSet = null; // null, or the ids of one file and its direct neighbors
 
 function layout() {
   points = [];
@@ -689,20 +693,77 @@ function resize() {
   draw();
 }
 
+function neighborhood(id) {
+  const ids = new Set([id]);
+  graph.edges.forEach((e) => {
+    if (e.source === id) ids.add(e.target);
+    if (e.target === id) ids.add(e.source);
+  });
+  return ids;
+}
+
+function setFocus(on) {
+  focusSet = on && selected ? neighborhood(selected) : null;
+  zoom = 1;
+  layout();
+  renderFiles();
+  if (selected) selectFile(selected, false);
+}
+
+const countFiles = (n) => n + (n === 1 ? " file" : " files");
+
+function summaryLine(node, incoming, outgoing, evidence) {
+  if (!node.analysis.endsWith("-ast"))
+    return "Connections were not analyzed for this file.";
+  const tests = evidence?.analysis_known
+    ? countFiles(evidence.direct_tests.length).replace("file", "direct test file")
+    : "tests unknown";
+  return `Imported by ${countFiles(incoming.length)} · imports ${countFiles(outgoing.length)} · ${tests}`;
+}
+
 function selectFile(id, announce = true) {
-  selected = id;
   const node = graph.nodes.find((n) => n.id === id);
   if (!node) return;
+  selected = id;
+  if (focusSet && !focusSet.has(id)) {
+    // Following a connection out of the pinned neighborhood re-centers it on the new file.
+    focusSet = neighborhood(id);
+    layout();
+    renderFiles();
+  }
   const box = $("detail");
   box.replaceChildren();
   box.closest(".inspector").scrollTop = 0;
+  const outgoing = preferredEdges(
+      graph.edges.filter((e) => e.source === id),
+      "target",
+    ),
+    incoming = preferredEdges(
+      graph.edges.filter((e) => e.target === id),
+      "source",
+    );
+  const evidence = node.decisions;
   box.append(
     element("span", names[node.role], "role-label"),
     element("h2", node.name),
     element("code", node.id),
+    element("p", summaryLine(node, incoming, outgoing, evidence), "summary"),
   );
+  const focus = element(
+    "button",
+    focusSet ? "Show whole map" : "Focus 1-hop neighborhood",
+    "focus-toggle",
+  );
+  focus.type = "button";
+  focus.id = "focus-toggle";
+  focus.setAttribute("aria-pressed", String(Boolean(focusSet)));
+  focus.title = focusSet
+    ? "Bring back every file that matches the filters"
+    : "Show only this file and the files directly connected to it";
+  focus.onclick = () => setFocus(!focusSet);
+  box.append(focus);
   const facts = element("dl", undefined, "facts");
-  const entries = [
+  [
     [
       "Lines",
       node.analysis === "untracked-metadata"
@@ -720,18 +781,33 @@ function selectFile(id, announce = true) {
             : "Structure only",
     ],
     ["Working tree", node.git_status || (node.modified ? "Modified" : "Clean")],
-    ["Git XY", node.git_xy || "  "],
-  ];
-  entries.forEach(([k, v]) => facts.append(element("dt", k), element("dd", v)));
-  box.append(
-    facts,
-    element("h3", "Source fingerprint"),
-    element(
-      "code",
-      node.sha256 ? node.sha256.slice(0, 20) + "…" : "Not read — metadata only",
-    ),
-  );
-  const evidence = node.decisions;
+  ].forEach(([k, v]) => facts.append(element("dt", k), element("dd", v)));
+  box.append(facts);
+  for (const [label, edges, direction] of [
+    ["Direct importers", incoming, "source"],
+    ["Direct imports", outgoing, "target"],
+  ]) {
+    box.append(element("h3", label + " · " + edges.length));
+    const list = element("ul", undefined, "evidence-list");
+    edges.forEach((e) => {
+      const li = element("li"),
+        button = element("button", e[direction]);
+      button.type = "button";
+      button.onclick = () => selectFile(e[direction]);
+      li.append(button, element("small", edgeNote(e)));
+      list.append(li);
+    });
+    if (!edges.length)
+      list.append(
+        element(
+          "li",
+          node.analysis.endsWith("-ast")
+            ? "No internal declarations found."
+            : "Not analyzed for this file type.",
+        ),
+      );
+    box.append(list);
+  }
   if (evidence) {
     box.append(
       element("h3", "Direct test imports · " + evidence.direct_tests.length),
@@ -787,45 +863,6 @@ function selectFile(id, announce = true) {
       );
     }
   }
-  $("copy-scope").disabled = !graph.agent_scopes?.[id];
-  $("copy-brief").disabled = !graph.agent_scopes?.[id];
-  $("scope-output").hidden = true;
-  $("scope-output").value = "";
-  $("scope-status").textContent =
-    "Advisory only · revalidate evidence before editing.";
-  const outgoing = preferredEdges(
-      graph.edges.filter((e) => e.source === id),
-      "target",
-    ),
-    incoming = preferredEdges(
-      graph.edges.filter((e) => e.target === id),
-      "source",
-    );
-  for (const [label, edges, direction] of [
-    ["Direct imports", outgoing, "target"],
-    ["Direct importers", incoming, "source"],
-  ]) {
-    box.append(element("h3", label + " · " + edges.length));
-    const list = element("ul", undefined, "evidence-list");
-    edges.forEach((e) => {
-      const li = element("li"),
-        button = element("button", e[direction]);
-      button.type = "button";
-      button.onclick = () => selectFile(e[direction]);
-      li.append(button, element("small", edgeNote(e)));
-      list.append(li);
-    });
-    if (!edges.length)
-      list.append(
-        element(
-          "li",
-          node.analysis.endsWith("-ast")
-            ? "No internal declarations found."
-            : "Not analyzed for this file type.",
-        ),
-      );
-    box.append(list);
-  }
   if (node.symbols.length) {
     box.append(element("h3", "Declared here · " + node.symbols.length));
     const list = element("ul", undefined, "evidence-list");
@@ -854,6 +891,23 @@ function selectFile(id, announce = true) {
         "Test file present. No coverage or test-pass claim is made by this map.",
       ),
     );
+  const technical = element("dl", undefined, "facts");
+  technical.append(
+    element("dt", "Git XY"),
+    element("dd", node.git_xy || "  "),
+    element("dt", "Source fingerprint"),
+    element(
+      "dd",
+      node.sha256 ? node.sha256.slice(0, 20) + "…" : "Not read — metadata only",
+    ),
+  );
+  box.append(technical);
+  $("copy-scope").disabled = !graph.agent_scopes?.[id];
+  $("copy-brief").disabled = !graph.agent_scopes?.[id];
+  $("scope-output").hidden = true;
+  $("scope-output").value = "";
+  $("scope-status").textContent =
+    "Advisory only · revalidate evidence before editing.";
   $("selection-number").textContent = String(
     graph.nodes.findIndex((n) => n.id === id) + 1,
   ).padStart(3, "0");
@@ -864,6 +918,29 @@ function selectFile(id, announce = true) {
       el.setAttribute("aria-pressed", String(el.dataset.id === id)),
     );
   draw();
+}
+
+function stepSelection(direction) {
+  const files = graph.nodes.filter(visible);
+  if (!files.length) return;
+  const at = files.findIndex((n) => n.id === selected);
+  const next =
+    at < 0
+      ? direction > 0
+        ? 0
+        : files.length - 1
+      : (at + direction + files.length) % files.length;
+  selectFile(files[next].id);
+}
+
+function toggleBlast() {
+  // An explicit choice of this lens wins over the larger-files override.
+  largeUntested = false;
+  $("large-untested").checked = false;
+  $("lens").disabled = false;
+  lens = lens === "blast" ? "roles" : "blast";
+  $("lens").value = lens;
+  renderFiles();
 }
 
 function renderFiles() {
@@ -925,6 +1002,7 @@ function closeTour() {
     $("connections").value = connections;
     $("large-untested").checked = largeUntested;
     $("lens").disabled = largeUntested;
+    focusSet = null;
     layout();
     renderFiles();
     if (selected) selectFile(selected, false);
@@ -943,6 +1021,7 @@ function tour(direction = 1) {
   lens = "roles";
   connections = "selected";
   largeUntested = false;
+  focusSet = null;
   zoom = 1;
   $("role").value = "all";
   $("search").value = "";
@@ -953,6 +1032,7 @@ function tour(direction = 1) {
   layout();
   renderFiles();
   if (id) selectFile(id);
+  else if (selected) selectFile(selected, false); // refresh the focus button after focus was cleared
   $("tour-panel").hidden = false;
   $("tour").setAttribute("aria-expanded", "true");
   $("tour-title").textContent =
@@ -980,16 +1060,25 @@ canvas.addEventListener("pointermove", (e) => {
   pointer = { x: e.clientX, y: e.clientY };
   draw();
 });
-canvas.addEventListener("pointerup", (e) => {
-  pointer = null;
-  if (dragged) return;
+function hitAt(e) {
   const rect = canvas.getBoundingClientRect(),
     x = e.clientX - rect.left,
     y = e.clientY - rect.top;
-  const hit = [...projected]
+  return [...projected]
     .reverse()
     .find((p) => p.polygons.some((face) => contains(face, x, y)));
+}
+canvas.addEventListener("pointerup", (e) => {
+  pointer = null;
+  if (dragged) return;
+  const hit = hitAt(e);
   if (hit) selectFile(hit.node.id);
+});
+canvas.addEventListener("dblclick", (e) => {
+  const hit = hitAt(e);
+  if (!hit) return;
+  selectFile(hit.node.id);
+  toggleBlast();
 });
 canvas.addEventListener("pointercancel", () => {
   pointer = null;
@@ -1004,6 +1093,16 @@ canvas.addEventListener(
   { passive: false },
 );
 canvas.addEventListener("keydown", (e) => {
+  if (graph && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === "[" || e.key === "]") {
+      e.preventDefault();
+      return stepSelection(e.key === "]" ? 1 : -1);
+    }
+    if ((e.key === "b" || e.key === "B") && selected) {
+      e.preventDefault();
+      return toggleBlast();
+    }
+  }
   if (
     ![
       "ArrowLeft",
@@ -1052,6 +1151,17 @@ $("connections").onchange = (e) => {
   connections = e.target.value;
   draw();
 };
+const controlHint = $("control-hint");
+const defaultHint = controlHint.textContent;
+document.querySelectorAll(".secondary-controls label").forEach((label) => {
+  const control = label.querySelector("[aria-describedby]");
+  const help = control && $(control.getAttribute("aria-describedby"));
+  if (!help) return;
+  const show = () => (controlHint.textContent = help.textContent);
+  label.addEventListener("focusin", show);
+  label.addEventListener("mouseenter", show);
+  label.addEventListener("mouseleave", () => (controlHint.textContent = defaultHint));
+});
 const mobileControls = window.matchMedia("(max-width: 700px)");
 function adaptControls() {
   $("map-options").open = !mobileControls.matches;
@@ -1205,6 +1315,7 @@ async function boot() {
     } else
       warning.textContent =
         "Older snapshot: language omissions were not counted. This is an incomplete Python-only map; regenerate to analyze TypeScript.";
+    warning.title = warning.textContent;
     $("download").disabled = false;
     layout();
     renderFiles();

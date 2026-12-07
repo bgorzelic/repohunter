@@ -8,11 +8,19 @@ Last verified: 2026-12-06. Requires Python 3.9+, Git, and a browser with Canvas 
 From a source checkout:
 
 ```sh
-python3 repohunter.py explore --repo . --port 8768
+python3 repohunter.py explore
 ```
 
-Open `http://127.0.0.1:8768`. Alternatively run `python3 -m repohunter_explorer`.
+With no arguments it maps the current directory, serves on `http://127.0.0.1:8768` (or any free
+loopback port if that one is busy) and opens your browser when run from a terminal. Add `--no-open`
+to skip the browser, `--port N` to insist on a port (it fails rather than falling back), and
+`--repo PATH` to map another checkout. `python3 -m repohunter_explorer` is equivalent.
 The installed `repohunter explore` command works when the updated package has been installed.
+
+TypeScript/JavaScript connections need a trusted compiler (`tsc` on PATH or `REPOHUNTER_TYPESCRIPT`).
+If none is installed but the repo has its own `node_modules/typescript` (searched three folders deep),
+the explorer says so and does not run it: that compiler is code from the repository being mapped.
+Pass `--trust-repo-typescript` to use it anyway.
 The viewer and Python analysis need no Node runtime, CDN, third-party renderer, API credential, model,
 telemetry or internet access. TypeScript/JavaScript AST analysis optionally uses an already installed
 Node runtime and TypeScript compiler. No packages are installed automatically. The server reads the
@@ -54,11 +62,18 @@ by default; the main warning still states that the picture is partial and names 
   evidence that they ran. The map does not infer call graphs, live traffic, or coverage.
 - The inspector lists top-level definitions and direct class methods with source line numbers.
   It does not transmit source bodies. Source references identify locations in your local checkout.
+- The inspector opens with a one-line count (imported by N files, imports M files, K direct test files)
+  and a **Focus 1-hop neighborhood** toggle that shows only the selection and its direct neighbors.
+  Filters still apply on top; following a connection out of the neighborhood re-centers it.
+  Git XY and the source fingerprint sit below the connections, and the Agent Scope / Worktree Brief
+  buttons sit under the inspector. The header is one compact bar with the partial-map warning and
+  **Inspect gaps**; option explanations appear on hover or focus.
 - The MCP module contains its own scoring functions; the graph does not invent an import from it
   to the CLI. The walkthrough describes source inspection, not a recorded execution of RepoHunter.
 
 Drag to orbit, scroll or use the buttons to zoom, and reset the camera at any time. Keyboard arrows
-orbit, plus/minus zoom, and Home resets when the canvas is focused. Flat map is an axis-aligned x/z
+orbit, plus/minus zoom, and Home resets when the canvas is focused. `[` and `]` step through the visible files (wrapping), and `B`
+or a double-click on a building toggles the Blast radius view for it. Flat map is an axis-aligned x/z
 orthographic projection, ignores height and cannot be rotated. Districts grow with their file counts;
 initial/reset framing fits the visible layout. Search and role changes repack visible files and reset
 zoom, so a filtered district does not stay stranded in the bounds of the full repository.
