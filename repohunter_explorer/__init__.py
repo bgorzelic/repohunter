@@ -430,7 +430,10 @@ def main(argv=None):
     parser.add_argument('--json', action='store_true', help='Print the evidence manifest instead of serving')
     parser.add_argument('--export', type=Path, help='Write a new static demo directory; never publish')
     args = parser.parse_args(argv)
-    if not os.environ.get('REPOHUNTER_TYPESCRIPT') and not shutil.which('tsc') and shutil.which('node'):
+    # An explicit opt-in wins even if some tsc is on PATH (it may be broken); the hint only fires
+    # when nothing trusted is configured.
+    wants_local = args.trust_repo_typescript or not shutil.which('tsc')
+    if not os.environ.get('REPOHUNTER_TYPESCRIPT') and wants_local and shutil.which('node'):
         local = find_repo_typescript(args.repo) if args.repo.is_dir() else None
         if local and args.trust_repo_typescript:
             os.environ['REPOHUNTER_TYPESCRIPT'] = str(local)
