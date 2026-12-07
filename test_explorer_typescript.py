@@ -57,11 +57,13 @@ class TypeScriptMap(unittest.TestCase):
         self.assertEqual('interface', node['role'])
         self.assertTrue(any(s['name'] == 'View' for s in node['symbols']))
 
-    def test_omitted_languages_are_counted_not_hidden(self):
+    def test_unparsed_languages_are_shown_as_structure_only_not_hidden(self):
         self.write('src/kernel.rs', 'fn main() {}\n')
         self.git('add', 'src/kernel.rs')
         graph = build_map(self.root)
-        self.assertEqual(1, graph.get('scope', {}).get('omitted_source_types', {}).get('.rs'))
+        node = next(n for n in graph['nodes'] if n['id'] == 'src/kernel.rs')
+        self.assertEqual(('structure-only', 'engine'), (node['analysis'], node['role']))
+        self.assertIsNone(graph['scope']['omitted_source_types'].get('.rs'))
 
     def test_missing_compiler_preserves_structural_nodes_and_reports_gap(self):
         with patch.dict('os.environ', {'REPOHUNTER_TYPESCRIPT': str(self.root / 'not-installed.cjs')}):

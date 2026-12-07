@@ -310,6 +310,20 @@ function lensStyle(node) {
       label: "Not flagged by direct-import heuristic",
     };
   }
+  if (lens === "authorship") {
+    const a = node.authorship,
+      known = a ? a.ai + a.human + a.unmarked : 0;
+    if (!known)
+      return { color: "#8293a6", alpha: 0.25, label: "No authorship evidence" };
+    const counts = `${a.ai} AI-marked · ${a.unmarked} unmarked · ${a.human} before AI markers`;
+    if (a.ai === 0 && a.unmarked === 0)
+      return { color: "#55d5ee", alpha: 1, label: `Human era only · ${counts}` };
+    if (a.ai === 0)
+      return { color: "#6f8294", alpha: 0.7, label: `Unmarked, not proven human · ${counts}` };
+    return a.ai * 2 >= known
+      ? { color: "#c4a6ff", alpha: 1, label: `Mostly AI-marked · ${counts}` }
+      : { color: "#f1bd57", alpha: 1, label: `Some AI-marked · ${counts}` };
+  }
   return { color: colors[node.role], alpha: 1, label: names[node.role] };
 }
 
@@ -675,10 +689,26 @@ function draw() {
     blast: `Pick a building to see its directly connected files. Amber: files that name it (${d?.importers.length || 0}). Blue: files it names (${d?.dependencies.length || 0}). Purple: both. This suggests where to inspect, not what will definitely break.`,
     diff: `${graph.nodes.filter((n) => n.decisions?.changed).length} files had Git changes when this picture was saved. Coral: edited files. Green: new files. Amber: files that name a changed file. Deleted files are not shown. This is not a live view.`,
     hotspots: `${graph.nodes.filter((n) => n.decisions?.untested_hotspot === true).length} files need a closer look at testing: other code names them, but no test file directly names them in the relationships we found. Pink highlights these files; gray means we could not check. This does not mean they have no tests.`,
+    authorship: authorshipStatus(),
   };
   $("lens-status").textContent = largeUntested
     ? `Review ${graph.nodes.filter((n) => n.decisions?.analysis_known && ["engine", "interface", "tools"].includes(n.role) && n.lines > 100 && n.decisions.direct_tests.length === 0).length} analyzed files over 100 lines without a direct link from a test file. This takes priority over the selected highlight view; it is not proof of missing tests.`
     : status[lens];
+}
+
+function authorshipStatus() {
+  const meta = graph.scope?.authorship;
+  if (!meta?.available)
+    return "No Git history was readable, so there is no authorship evidence.";
+  const n = (test) => graph.nodes.filter((x) => x.authorship && test(x.authorship)).length,
+    mostly = n((a) => a.ai > 0 && a.ai * 2 >= a.ai + a.human + a.unmarked),
+    some = n((a) => a.ai > 0) - mostly,
+    unmarked = n((a) => a.ai === 0 && a.unmarked > 0),
+    human = n((a) => a.ai === 0 && a.unmarked === 0 && a.human > 0);
+  const era = meta.era_start
+    ? ` AI markers first appear ${meta.era_start}; since then only ${Math.round((meta.era_marker_rate ?? 0) * 100)}% of commits carry one, so unmarked code is not proven human.`
+    : " No commit carries an AI marker, so this shows no evidence either way.";
+  return `Purple: ${mostly} files mostly in AI-marked commits. Amber: ${some} with some. Slate: ${unmarked} with no marker but written after markers began. Blue: ${human} written before any marker. ${meta.ai_commits} of ${meta.commits_scanned} commits are marked (author or Co-authored-by line naming an AI tool).${era}${meta.shallow ? " Shallow clone: older lines are unknown." : ""}`;
 }
 
 function resize() {

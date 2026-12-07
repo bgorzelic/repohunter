@@ -20,6 +20,49 @@ def _init_repo(root):
 
 
 class BuildMapTests(unittest.TestCase):
+    def test_authorship_splits_lines_by_commit_markers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _init_repo(root)
+            (root / 'a.py').write_text('x = 1\ny = 2\n', encoding='utf-8')
+            _git(root, 'add', '.')
+            _git(root, 'commit', '--date=2026-01-01T00:00:00', '-m', 'human work')
+            with (root / 'a.py').open('a', encoding='utf-8') as f:
+                f.write('z = 3\n')
+            _git(root, 'commit', '--date=2026-01-02T00:00:00', '-am',
+                 'ai work\n\nCo-authored-by: Claude <noreply@anthropic.com>')
+            with (root / 'a.py').open('a', encoding='utf-8') as f:
+                f.write('w = 4\n')
+            _git(root, 'commit', '--date=2026-01-03T00:00:00', '-am', 'later, unmarked')
+            with (root / 'a.py').open('a', encoding='utf-8') as f:
+                f.write('v = 5\n')  # uncommitted
+
+            graph = build_map(root)
+            node = next(n for n in graph['nodes'] if n['id'] == 'a.py')
+            self.assertEqual(node['authorship'],
+                             {'ai': 1, 'human': 2, 'unmarked': 1, 'bot': 0, 'unknown': 1})
+            meta = graph['scope']['authorship']
+            self.assertEqual((meta['ai_commits'], meta['era_start'], meta['era_marker_rate']),
+                             (1, '2026-01-02', 0.5))
+            self.assertNotIn('anthropic', json.dumps(graph))
+
+    def test_authorship_does_not_mistake_people_or_bots_for_ai(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _init_repo(root)
+            (root / 'a.py').write_text('x = 1\n', encoding='utf-8')
+            _git(root, 'add', '.')
+            _git(root, 'commit', '-m', 'pair\n\nCo-authored-by: Devin Smith <devin@example.com>')
+            (root / 'b.py').write_text('y = 2\n', encoding='utf-8')
+            _git(root, 'add', '.')
+            _git(root, 'commit', '--author=dependabot[bot] <bot@example.com>', '-m', 'bump')
+
+            graph = build_map(root)
+            by_id = {n['id']: n['authorship'] for n in graph['nodes']}
+            self.assertEqual(by_id['a.py'], {'ai': 0, 'human': 1, 'unmarked': 0, 'bot': 0, 'unknown': 0})
+            self.assertEqual(by_id['b.py'], {'ai': 0, 'human': 0, 'unmarked': 0, 'bot': 1, 'unknown': 0})
+            self.assertIsNone(graph['scope']['authorship']['era_start'])
+
     def test_maps_python_symbols_imports_and_exclusions(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -25,7 +25,7 @@ Pass `--trust-repo-typescript` to use it anyway.
 Reading a checkout runs git, and a repository's own config can name commands git would run
 (fsmonitor, hooks, external diff, clean/smudge/process filters). The explorer switches off the first
 four and refuses to map a repository whose local or worktree config (including included files)
-defines a filter command, with a message naming the entry. Filters from your own global or system
+defines a filter or diff textconv/command driver (blame runs textconv), with a message naming the entry. Filters from your own global or system
 config, such as git-lfs, are allowed.
 The viewer and Python analysis need no Node runtime, CDN, third-party renderer, API credential, model,
 telemetry or internet access. TypeScript/JavaScript AST analysis optionally uses an already installed
@@ -118,6 +118,17 @@ says when the selected file itself is filtered out. Labels whose anchor leaves t
   A test counts as a direct test only if it has a runtime-visible import of the file and declares no
   `vi.mock`/`jest.mock` for it. Tests that mock the file are listed separately in the inspector; a mock
   may be partial, so read the test before relying on either list.
+- **Human vs AI-marked code:** per-file line counts from `git blame -w -M` of the working copy (honoring
+  `.git-blame-ignore-revs`), joined to commit metadata. A commit is *AI-marked* when its author,
+  `Co-authored-by:` or `Generated with` line names a known AI tool (see `AI_MARKER`). Lines are `ai`
+  (marked commit), `human` (commit before the repo's first marker), `unmarked` (no marker, but made after
+  markers began, so not proven human), `bot` or `unknown` (uncommitted, shallow-clone boundary, beyond
+  the 50,000-commit cap). Purple: at least half of attributed lines AI-marked; amber: some; slate:
+  unmarked after markers began; blue: human era only; gray: no evidence. Only counts and the first-marker
+  date are exported, never author names or emails.
+  This is commit-metadata evidence, not detection. It can undercount (AI code committed without a marker)
+  and overcount (a marked commit may contain human edits). Blame is capped at 60 seconds (remaining
+  files get no evidence).
 - **Large files** checkbox: known-AST Engine/Interface/Tools files over 100 physical lines and without
   a direct test import, regardless of incoming imports. It temporarily overrides and disables the lens.
 

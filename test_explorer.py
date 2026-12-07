@@ -91,6 +91,13 @@ class Explorer(unittest.TestCase):
             self.explorer.build_map(self.root)
         self.assertFalse(marker.exists(), 'a repo-configured filter or diff driver was executed')
 
+    def test_repo_textconv_driver_is_refused_before_blame_can_run_it(self):
+        marker = self._filter_marker()
+        self.git('config', 'diff.evil.textconv', 'touch "%s"; cat' % marker)
+        with self.assertRaises(self.explorer.RepoCommandConfig):
+            self.explorer.build_map(self.root)
+        self.assertFalse(marker.exists(), 'a repo-configured textconv driver was executed')
+
     def test_filter_drivers_from_included_and_worktree_config_are_refused(self):
         marker = self._filter_marker()
         include = self.root.parent / (self.root.name + '-include.cfg')

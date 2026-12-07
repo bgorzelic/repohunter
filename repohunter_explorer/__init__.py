@@ -2,6 +2,7 @@
 import argparse
 import ast
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,17 +11,19 @@ import json
 import os
 from pathlib import Path
 import posixpath
+import re
 import shutil
 import subprocess
 import sys
+import time
 import webbrowser
 from .decisions import annotate, agent_scope
 
 MAX_BYTES = 512_000
-MAX_FILES = 2000
+MAX_FILES = 4000
 SCRIPT_EXTENSIONS = {'.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts'}
-EXTENSIONS = {'.py', '.html', '.css', '.md', '.toml', '.yml', '.yaml', '.sh'} | SCRIPT_EXTENSIONS
-SOURCE_EXTENSIONS = SCRIPT_EXTENSIONS | {'.py', '.rs', '.go', '.java', '.swift', '.rb', '.php', '.c', '.cpp', '.h', '.vue', '.svelte'}
+SOURCE_EXTENSIONS = SCRIPT_EXTENSIONS | {'.py', '.rs', '.go', '.java', '.kt', '.swift', '.rb', '.php', '.c', '.cpp', '.h', '.vue', '.svelte'}
+EXTENSIONS = {'.py', '.html', '.css', '.md', '.toml', '.yml', '.yaml', '.sh'} | SOURCE_EXTENSIONS  # non-Python, non-script sources are structure-only
 SPECIAL = {'LICENSE', 'Dockerfile', 'MANIFEST.in'}
 PRIVATE = {'data', '.cache', '.git', '.claude', '.agents', 'node_modules', 'build', 'dist'}
 FEATURE_FILES = ('repohunter_explorer/__init__.py', 'repohunter_explorer/__main__.py',
@@ -33,6 +36,16 @@ FEATURE_FILES += ('repohunter_explorer/decisions.py', 'test_explorer_decisions.p
                   'repohunter_explorer/mcp_tools.py', 'test_explorer_mcp.py',
                   'tests/test_decision_lenses.cjs', 'tests/test_decision_browser.mjs')
 
+
+# Commit-metadata markers only. Word-bounded so a person named Devin or Gemini is not an AI tool.
+AI_MARKER = re.compile(r'\bclaude\b|anthropic\.com|\bcopilot\b|\bcodex\b|openai|chatgpt|cursoragent|'
+                       r'cursor agent|\baider\b|devin-ai|devin\[bot\]|windsurf|\bgemini\b|\bjules\b',
+                       re.IGNORECASE)
+BOT_AUTHOR = re.compile(r'\[bot\]|dependabot|renovate|github-actions', re.IGNORECASE)
+BLAME_BUDGET_SECONDS = 60
+BLAME_WORKERS = 8
+MAX_COMMITS = 50_000
+BLAME_HEADER = re.compile(r'^([0-9a-f]{40}) \d+ \d+ (\d+)$')
 
 DIGEST_VERSION = 2  # 1 hashed (path, sha256) pairs only, so a parser change kept the same digest.
 
@@ -81,10 +94,12 @@ def refuse_repo_filters(root):
         .decode(errors='replace').split('\0')
     for scope, key in zip(fields[0::2], fields[1::2]):
         lowered = key.lower()
-        if scope in _REPO_SCOPES and lowered.startswith('filter.') and \
-                lowered.rsplit('.', 1)[-1] in ('clean', 'smudge', 'process'):
+        last = lowered.rsplit('.', 1)[-1]
+        # git blame runs diff textconv drivers and cannot be told not to, so those are refused too.
+        if scope in _REPO_SCOPES and ((lowered.startswith('filter.') and last in ('clean', 'smudge', 'process'))
+                                      or (lowered.startswith('diff.') and last in ('textconv', 'command'))):
             raise RepoCommandConfig(
-                'This repository\'s own git config defines a filter command (%s config: %s). '
+                'This repository\'s own git config defines a filter or diff command (%s config: %s). '
                 'Git could run it while reading the checkout, so the explorer will not map it. '
                 'Remove that entry or map a clean checkout.' % (scope, key))
 
@@ -123,6 +138,95 @@ def _test_runners(root, tracked):
     return runners
 
 
+def _classify_commits(root):
+    """Classify every commit: ai (marked), bot, human (before any AI marker existed here) or unmarked.
+
+    'unmarked' means no marker, but made on/after the repo's first marked commit, so it cannot be
+    called human. Author names are matched, never kept.
+    """
+    raw = _git(root, 'log', f'--max-count={MAX_COMMITS}', '--format=%x1e%H%x1f%at%x1f%an <%ae>%x1f%B').decode(
+        'utf-8', 'replace')
+    parsed = []
+    for record in raw.split('\x1e'):
+        if not record.strip():
+            continue
+        sha, when, author, body = record.split('\x1f', 3)
+        marked = [line for line in body.splitlines()
+                  if line.lower().startswith('co-authored-by:') or 'generated with' in line.lower()]
+        is_ai = bool(AI_MARKER.search(author) or any(AI_MARKER.search(line) for line in marked))
+        parsed.append((sha.strip(), int(when), is_ai, bool(BOT_AUTHOR.search(author)) and not is_ai))
+    era_start = min((when for _, when, is_ai, _ in parsed if is_ai), default=None)
+    classes = {}
+    for sha, when, is_ai, is_bot in parsed:
+        classes[sha] = ('ai' if is_ai else 'bot' if is_bot
+                        else 'unmarked' if era_start is not None and when >= era_start else 'human')
+    return classes, era_start
+
+
+def _blame_counts(root, path):
+    """Lines per commit for one file's working copy, plus the shas that are shallow-clone boundaries."""
+    flags = ['-w', '-M']  # ignore whitespace and in-file moves so a reformat does not take the credit
+    if (root / '.git-blame-ignore-revs').is_file():
+        flags.append('--ignore-revs-file=.git-blame-ignore-revs')
+    out = _git_timeout(root, 10, 'blame', '--porcelain', *flags, '--', path).decode('utf-8', 'replace')
+    counts, boundary = Counter(), set()
+    sha = None
+    for line in out.splitlines():
+        match = BLAME_HEADER.match(line)
+        if match:
+            sha = match.group(1)
+            counts[sha] += int(match.group(2))
+        elif line == 'boundary' and sha:
+            boundary.add(sha)
+    return counts, boundary
+
+
+def _git_timeout(root, seconds, *args):
+    return subprocess.check_output(['git', *_GIT_NO_EXEC, '-C', str(root), *args],
+                                   stderr=subprocess.DEVNULL, env=_git_env(), timeout=seconds)
+
+
+def _authorship(root, nodes):
+    """Add per-file line counts: ai, human, unmarked, bot, unknown. Counts only; no identities leave Git."""
+    try:
+        classes, era_start = _classify_commits(root)
+        shallow = _git(root, 'rev-parse', '--is-shallow-repository').decode().strip() == 'true'
+    except (subprocess.CalledProcessError, OSError):
+        return {'available': False, 'ai_commits': 0, 'commits_scanned': 0, 'shallow': False,
+                'unattributed_files': 0, 'era_start': None, 'era_marker_rate': None}
+    deadline = time.monotonic() + BLAME_BUDGET_SECONDS
+    targets = [n for n in nodes if n.setdefault('authorship', None) is None
+               and n.get('git_status') != 'Untracked' and n.get('sha256')]
+
+    def blame(node):
+        if time.monotonic() > deadline:
+            return None
+        try:
+            return _blame_counts(root, node['id'])
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+            return None
+
+    unattributed = 0
+    with ThreadPoolExecutor(max_workers=BLAME_WORKERS) as pool:  # git blame is a subprocess: threads suffice
+        for node, result in zip(targets, pool.map(blame, targets)):
+            if result is None:
+                unattributed += 1
+                continue
+            counts, boundary = result
+            lines = dict.fromkeys(('ai', 'human', 'unmarked', 'bot', 'unknown'), 0)
+            for sha, n in counts.items():
+                kind = classes.get(sha)  # None: uncommitted or beyond the commit cap
+                lines['unknown' if kind is None or (shallow and sha in boundary) else kind] += n
+            node['authorship'] = lines
+    ai = sum(k == 'ai' for k in classes.values())
+    in_era = ai + sum(k == 'unmarked' for k in classes.values())
+    return {'available': True, 'ai_commits': ai, 'commits_scanned': len(classes), 'shallow': shallow,
+            'unattributed_files': unattributed,
+            'era_start': datetime.fromtimestamp(era_start, timezone.utc).date().isoformat()
+            if era_start is not None else None,
+            'era_marker_rate': round(ai / in_era, 3) if in_era else None}
+
+
 def _role(path):
     parts = Path(path).parts
     if (Path(path).name.startswith('test_') or set(parts) & {'tests', '__tests__'}
@@ -136,7 +240,7 @@ def _role(path):
         return 'tools'
     if Path(path).suffix == '.md' or Path(path).name == 'LICENSE':
         return 'docs'
-    if Path(path).suffix == '.py' or Path(path).suffix in SCRIPT_EXTENSIONS:
+    if Path(path).suffix in SOURCE_EXTENSIONS:
         return 'engine'
     return 'config'
 
@@ -336,10 +440,12 @@ def build_map(root):
                 'Layout groups are presentation rules; building height is line count, not code quality.',
                 'Only allowlisted Git-indexed text plus explicit new explorer files are read; eligible untracked paths are metadata-only.',
                 'File paths, identifiers and hashes are exported; source bodies and exception text are not.',
+                'Authorship is commit-metadata evidence, not detection: ai = lines last changed by a commit whose author or Co-authored-by/Generated-with line names an AI tool (a marked commit may contain human edits). human = commits before the repo\'s first marker; unmarked = no marker, but made after markers began, so not proven human. Squashed history, bots and shallow clones are unknown.',
                 'This is a startup snapshot. Restart to refresh. No security certification is implied.']}
     graph['test_runners'] = _test_runners(root, tracked)
     graph['scope']['untracked_metadata'] = sum(n['analysis'] == 'untracked-metadata' for n in nodes)
     graph['scope']['deleted_paths'] = sum('D' in xy for xy in statuses.values())
+    graph['scope']['authorship'] = _authorship(root, nodes)
     annotate(graph)
     graph['agent_scopes'] = {}
     for node in nodes:
