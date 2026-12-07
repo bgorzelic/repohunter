@@ -181,3 +181,37 @@ test("labels with off-canvas anchors are dropped instead of clamped", () => {
     [true, false, false],
   );
 });
+
+test("1-hop focus keeps only the selection and its direct neighbors, and clearing it restores the rest", () => {
+  const context = vm.createContext({});
+  vm.runInContext(
+    source.slice(
+      source.indexOf("function visible("),
+      source.indexOf("function polygon("),
+    ) +
+      source.slice(
+        source.indexOf("function neighborhood("),
+        source.indexOf("function setFocus("),
+      ),
+    context,
+  );
+  const out = JSON.parse(
+    vm.runInContext(
+      `roles=['engine'];role='all';filter='';
+      graph={nodes:['a','b','c','d'].map((id)=>({id,role:'engine',lines:10})),
+             edges:[{source:'a',target:'b'},{source:'c',target:'a'},{source:'c',target:'d'}]};
+      const all=graph.nodes.filter(visible).map((n)=>n.id);
+      focusSet=neighborhood('a');
+      const focused=graph.nodes.filter(visible).map((n)=>n.id);
+      filter='b';
+      const focusedAndSearched=graph.nodes.filter(visible).map((n)=>n.id);
+      filter=''; focusSet=null;
+      JSON.stringify({all,focused,focusedAndSearched,restored:graph.nodes.filter(visible).map((n)=>n.id)})`,
+      context,
+    ),
+  );
+  assert.deepEqual(out.all, ["a", "b", "c", "d"]);
+  assert.deepEqual(out.focused, ["a", "b", "c"], "d is two hops away");
+  assert.deepEqual(out.focusedAndSearched, ["b"], "search still narrows a focused map");
+  assert.deepEqual(out.restored, ["a", "b", "c", "d"]);
+});

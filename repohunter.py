@@ -1256,7 +1256,8 @@ USAGE = """RepoHunter — reuse, don't reinvent.
   repohunter scan <owner/repo> [--json]  safety scan only: prompt-injection, hidden
                                          text, piped installs, leaked secrets
   repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
-  repohunter explore [--repo PATH]       local 3-D map of file and import evidence
+  repohunter explore [--repo PATH] [--no-open] [--port N] [--trust-repo-typescript]
+                                         local 3-D map of file and import evidence
   repohunter profiles                    list the project lenses in your config
 
 Global:

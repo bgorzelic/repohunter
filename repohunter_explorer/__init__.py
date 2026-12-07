@@ -12,6 +12,8 @@ from pathlib import Path
 import posixpath
 import shutil
 import subprocess
+import sys
+import webbrowser
 from .decisions import annotate, agent_scope
 
 MAX_BYTES = 512_000
@@ -381,13 +383,62 @@ def make_server(graph, port=0):
     return ThreadingHTTPServer(('127.0.0.1', port), Handler)
 
 
+DEFAULT_PORT = 8768
+_TS_SKIP = {'.git', 'node_modules', 'build', 'dist', '.next', '__pycache__', '.venv', 'venv'}
+
+
+def find_repo_typescript(root, max_depth=3):
+    """Locate a ``node_modules/typescript/lib/typescript.js`` inside the target repository.
+
+    Discovery only. That compiler is code from the repository being mapped, so it is never
+    run unless the user opts in (``--trust-repo-typescript``). The shallowest match wins;
+    symlinks and anything resolving outside the repository are ignored.
+    """
+    root = Path(root).resolve()
+    found = []
+    for dirpath, dirnames, _ in os.walk(root):
+        here = Path(dirpath)
+        depth = len(here.relative_to(root).parts)
+        candidate = here / 'node_modules' / 'typescript' / 'lib' / 'typescript.js'
+        links = any(p.is_symlink() for p in (candidate, *candidate.parents) if root in p.parents)
+        if candidate.is_file() and not links and root in candidate.resolve().parents:
+            found.append((depth, str(candidate.resolve())))
+        dirnames[:] = sorted(d for d in dirnames if d not in _TS_SKIP and not (here / d).is_symlink()) \
+            if depth < max_depth else []
+    return Path(min(found)[1]) if found else None
+
+
+def bind_server(graph, port=None):
+    """Serve on the requested port. With no explicit port, prefer 8768 and fall back to any free one."""
+    if port is not None:
+        return make_server(graph, port)
+    try:
+        return make_server(graph, DEFAULT_PORT)
+    except OSError:
+        return make_server(graph, 0)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Explore a local Git repository in 3-D. Read-only.')
-    parser.add_argument('--repo', type=Path, default=Path.cwd())
-    parser.add_argument('--port', type=int, default=8768)
+    parser.add_argument('--repo', type=Path, default=Path.cwd(), help='Repository to map (default: current directory)')
+    parser.add_argument('--port', type=int, default=None,
+                        help='Port to serve on (default: %d, or any free port if that one is busy)' % DEFAULT_PORT)
+    parser.add_argument('--no-open', action='store_true', help='Do not open the browser automatically')
+    parser.add_argument('--trust-repo-typescript', action='store_true',
+                        help="Use the TypeScript compiler found in the target repo's node_modules. "
+                             'That is code from the repo being mapped, so it is off by default.')
     parser.add_argument('--json', action='store_true', help='Print the evidence manifest instead of serving')
     parser.add_argument('--export', type=Path, help='Write a new static demo directory; never publish')
     args = parser.parse_args(argv)
+    if not os.environ.get('REPOHUNTER_TYPESCRIPT') and not shutil.which('tsc') and shutil.which('node'):
+        local = find_repo_typescript(args.repo) if args.repo.is_dir() else None
+        if local and args.trust_repo_typescript:
+            os.environ['REPOHUNTER_TYPESCRIPT'] = str(local)
+            print('Using the repo-local TypeScript compiler: %s' % local, file=sys.stderr)
+        elif local:
+            print('TypeScript/JavaScript connections are not analyzed: no trusted compiler is installed.\n'
+                  'A compiler exists inside the repo (%s), but it is code from that repo, so it was not run.\n'
+                  'Re-run with --trust-repo-typescript to use it.' % local, file=sys.stderr)
     try:
         graph = build_map(args.repo)
         if args.export:
@@ -397,13 +448,19 @@ def main(argv=None):
         if args.json:
             print(json.dumps(graph, indent=2))
             return 0
-        server = make_server(graph, args.port)
+        server = bind_server(graph, args.port)
     except (OSError, subprocess.SubprocessError):
         parser.exit(1, 'Cannot open repository or local port. Check the Git checkout and port availability.\n')
-    print('RepoHunter explorer: http://127.0.0.1:%d' % server.server_port, flush=True)
+    url = 'http://127.0.0.1:%d' % server.server_port
+    print('RepoHunter explorer: ' + url, flush=True)
     print('%d files · %d static import declarations · snapshot %s' %
           (len(graph['nodes']), sum(e['kind'] != 'mock' for e in graph['edges']),
            graph['snapshot']['digest'][:12]), flush=True)
+    if not args.no_open and sys.stdout.isatty():
+        try:
+            webbrowser.open(url)
+        except webbrowser.Error:
+            pass
     try:
         server.serve_forever()
     except KeyboardInterrupt:

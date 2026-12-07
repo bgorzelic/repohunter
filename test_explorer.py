@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 
@@ -179,6 +180,61 @@ class Explorer(unittest.TestCase):
         self.assertIn("script-src 'self'", (destination / '_headers').read_text())
         with self.assertRaises(FileExistsError):
             self.explorer.export_map(graph, destination)
+
+    def test_repo_typescript_is_found_but_only_shallowest_real_file_counts(self):
+        compiler = 'node_modules/typescript/lib/typescript.js'
+        self.write('web/' + compiler, '// fixture\n')
+        self.write('web/deep/er/est/' + compiler, '// too deep\n')
+        self.write('web/node_modules/other/' + compiler, '// inside node_modules is not searched\n')
+        found = self.explorer.find_repo_typescript(self.root)
+        self.assertEqual((self.root / 'web' / compiler).resolve(), found)
+        self.write(compiler, '// root-level wins\n')
+        self.assertEqual((self.root / compiler).resolve(), self.explorer.find_repo_typescript(self.root))
+
+    def test_repo_typescript_ignores_symlinks_and_absence(self):
+        self.assertIsNone(self.explorer.find_repo_typescript(self.root))
+        outside = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__('shutil').rmtree(outside, ignore_errors=True))
+        (outside / 'typescript.js').write_text('// elsewhere\n')
+        lib = self.root / 'pkg' / 'node_modules' / 'typescript' / 'lib'
+        lib.mkdir(parents=True)
+        (lib / 'typescript.js').symlink_to(outside / 'typescript.js')
+        self.assertIsNone(self.explorer.find_repo_typescript(self.root))
+
+    def test_repo_typescript_is_only_run_with_explicit_trust(self):
+        import contextlib, io, os
+        compiler = self.root / 'web' / 'node_modules' / 'typescript' / 'lib' / 'typescript.js'
+        compiler.parent.mkdir(parents=True)
+        compiler.write_text('// fixture\n')
+
+        def run(*flags):
+            err = io.StringIO()
+            with unittest.mock.patch.dict(os.environ, clear=False), \
+                    unittest.mock.patch.object(self.explorer.shutil, 'which',
+                                               lambda name: '/usr/bin/node' if name == 'node' else None), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                os.environ.pop('REPOHUNTER_TYPESCRIPT', None)
+                self.explorer.main(['--repo', str(self.root), '--json', *flags])
+                return os.environ.get('REPOHUNTER_TYPESCRIPT'), err.getvalue()
+
+        configured, message = run()
+        self.assertIsNone(configured)
+        self.assertIn('--trust-repo-typescript', message)
+        configured, message = run('--trust-repo-typescript')
+        self.assertEqual(str(compiler.resolve()), configured)
+
+    def test_default_port_falls_back_when_busy_but_explicit_port_does_not(self):
+        graph = self.graph()
+        # Use a throwaway "default" so the test does not depend on 8768 being free on this machine.
+        blocker = self.explorer.make_server(graph, port=0)
+        self.addCleanup(blocker.server_close)
+        busy = blocker.server_port
+        with unittest.mock.patch.object(self.explorer, 'DEFAULT_PORT', busy):
+            fallback = self.explorer.bind_server(graph)
+            self.addCleanup(fallback.server_close)
+            self.assertNotEqual(busy, fallback.server_port)
+            with self.assertRaises(OSError):
+                self.explorer.bind_server(graph, busy)
 
     def test_class_methods_are_source_evidence_not_runtime_calls(self):
         self.write('pkg/b.py', 'class Tool:\n    def run(self):\n        pass\n')

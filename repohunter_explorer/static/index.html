@@ -36,22 +36,20 @@
           ><span id="snapshot-state"></span>
         </div>
       </section>
-      <p class="map-purpose">
-        Buildings are files—not screens. This picture does not tell you whether
-        the software works well.
-      </p>
-      <p id="scope-warning" class="scope-warning" role="status">
-        Checking language support and analysis limits…
-      </p>
-      <details id="gaps" class="gaps">
-        <summary id="gap-summary">Inspect gaps</summary>
-        <p>
-          Reasons describe indexed scope rules, not a security scan. Gitignored
-          files are not enumerated. This drawer cannot broaden access or include
-          files automatically.
+      <div class="status-bar">
+        <p id="scope-warning" class="scope-warning" role="status">
+          Checking language support and analysis limits…
         </p>
-        <div id="gap-list"></div>
-      </details>
+        <details id="gaps" class="gaps">
+          <summary id="gap-summary">Inspect gaps</summary>
+          <p>
+            Reasons describe indexed scope rules, not a security scan.
+            Gitignored files are not enumerated. This drawer cannot broaden
+            access or include files automatically.
+          </p>
+          <div id="gap-list"></div>
+        </details>
+      </div>
       <div class="toolbar" aria-label="Explorer controls">
         <label class="search"
           >Find a file
@@ -105,6 +103,7 @@
               ><input type="checkbox" id="large-untested" aria-describedby="large-help" /> Review larger files for test links</label
             >
             <small id="large-help" class="control-help large-help">Files over 100 lines without a direct link from a test file. They may still be tested. Overrides the color view.</small>
+            <small id="control-hint" class="control-hint">Hover or focus a control to see what it does.</small>
           </div>
         </details>
       </div>
@@ -130,21 +129,28 @@
             id="map"
             tabindex="0"
             role="img"
-            aria-label="3-D file map. Drag to orbit, scroll to zoom. Arrow keys orbit, plus and minus zoom. Use the file list for accessible selection."
+            aria-label="3-D file map. Drag to orbit, scroll to zoom. Arrow keys orbit, plus and minus zoom. Left and right square brackets step through files, B toggles the connected-files view for the selection, double-click a building to do the same. Use the file list for accessible selection."
           ></canvas>
           <div class="map-tools" aria-label="Camera controls">
             <button id="zoom-in" aria-label="Zoom in">+</button
             ><button id="zoom-out" aria-label="Zoom out">−</button>
           </div>
           <div class="map-bottom">
-            <span>Drag to orbit · scroll to zoom · select a building</span
-            ><span>Height = lines of code, not quality</span>
+            <span>Drag to orbit · scroll to zoom · [ ] step through files · double-click for blast radius</span
+            ><span>Buildings are files, not screens · height = lines of code, not quality</span>
           </div>
           <div id="map-status" role="status">Reading the local snapshot…</div>
         </section>
         <aside class="inspector" aria-label="Selected file evidence">
           <div class="inspector-header">
             <span>File Inspector</span><span id="selection-number">—</span>
+          </div>
+          <div id="detail">
+            <h2>Start anywhere.</h2>
+            <p>
+              Select a building or choose a file below. Every connection has a
+              source line; every limitation stays visible.
+            </p>
           </div>
           <div class="scope-tools">
             <button id="copy-scope" disabled>Copy Agent Scope</button>
@@ -158,13 +164,6 @@
               readonly
               hidden
             ></textarea>
-          </div>
-          <div id="detail">
-            <h2>Start anywhere.</h2>
-            <p>
-              Select a building or choose a file below. Every connection has a
-              source line; every limitation stays visible.
-            </p>
           </div>
         </aside>
       </div>
