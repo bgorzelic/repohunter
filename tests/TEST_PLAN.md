@@ -21,6 +21,7 @@ tools and the miniature city. Their executable gates are listed below; none impl
 | Deduplicated direct blast radius, unknown analysis, Git status, advisory scope rules | test_explorer_decisions.py |
 | Frozen MCP snapshot, strict inputs, stale pins, bounded traversal, sanitized errors | test_explorer_mcp.py |
 | Spooky chat-engine selection, folder neighborhoods, connections, lenses, clipboard/fallback | tests/test_decision_browser.mjs |
+| Map above the fold at 1440x900, compact status bar, hover/focus option hint, inspector summary and order, 1-hop focus, `[` `]` stepping, `B`/double-click blast radius | tests/test_ux_browser.mjs |
 
 The 2026-12-06 miniature-city browser run used the actual local Spooky frozen map with 411
 `intelligence/src` files and 1,062 internal declarations in that filtered view. The same snapshot's

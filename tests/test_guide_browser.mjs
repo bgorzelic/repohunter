@@ -54,6 +54,7 @@ test('guide explains the loaded repo, stays visible and restores the user contex
         'desktop controls must share a row, not leave a large blank column');
       assert.equal(await page.locator('#technical-evidence').getAttribute('open'), null);
       await page.setViewportSize({width: 390, height: 844});
+      await page.waitForFunction(() => !document.querySelector('#map-options').open); // media-query handler is async
       assert.equal(await page.locator('#map-options').getAttribute('open'), null);
       assert.ok(await page.locator('#tour').isVisible(), 'guide must be available outside collapsed options');
       await page.locator('#tour').click();
