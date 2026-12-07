@@ -137,6 +137,31 @@ Add `--profile <name>` to any command to evaluate against a different configured
 [`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/meetziggy/repohunter@v0.2.1 repohunter-mcp`, or `/plugin install repohunter` in
 Claude Code. Same engine, wired into your agent instead of your terminal.
 
+## Explore RepoHunter in 3-D locally
+
+```sh
+python3 repohunter.py explore --repo . --port 8768
+```
+
+Open `http://127.0.0.1:8768/` in a browser—not the HTML file directly. The local server provides the
+map API. This source-checkout feature has not been published in a new release.
+
+The miniature city groups files into role districts and parent-folder neighborhoods. Search reframes
+the visible city; selecting a building focuses its static import connections. Choose **For every visible
+file** for the full visible graph or **Hide the lines** for the skyline. Flat map is truly top-down.
+
+Start with **Explain this map**, a repository-aware guide for project owners. The highlight views
+cover connected files (Blast radius), changed files (Working-tree diff), and files to review for
+testing (Untested hotspots). The File Inspector shows source locations, hashes, Git status, importers,
+dependencies and direct test imports. **Copy Agent Scope** and **Export Worktree Brief** produce
+snapshot-bound advisory scopes; they do not enforce permissions or create worktrees.
+
+Python analysis needs no dependencies. TypeScript/JavaScript analysis optionally uses an existing,
+trusted local TypeScript compiler. No target application code is executed. Building height represents
+scaled physical line count—not quality, complexity or security. Missing test-import links are not
+proof of absent tests. [Read the explorer guide](docs/explorer.md) for setup, limits and static export,
+or the [verification matrix](tests/TEST_PLAN.md). Nothing is published by these commands.
+
 ## Roadmap
 
 - Multi-source providers beyond GitHub (GitLab, package registries)

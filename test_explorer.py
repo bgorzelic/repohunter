@@ -1,0 +1,206 @@
+"""Exercise source-derived graph evidence and its read-only transport."""
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+
+
+class Explorer(unittest.TestCase):
+    def setUp(self):
+        self.assertIsNotNone(importlib.util.find_spec('repohunter_explorer'),
+                             'The local explorer package must exist')
+        import repohunter_explorer as explorer
+        self.explorer = explorer
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.git('init', '-q')
+        self.write('engine.py', 'def evaluate():\n    return 1\n')
+        self.write('test_engine.py', 'import engine\nfrom engine import evaluate\n')
+        self.write('pkg/__init__.py', '')
+        self.write('pkg/a.py', 'from . import b\n')
+        self.write('pkg/b.py', 'class Tool:\n    pass\n')
+        self.write('README.md', '# Example\n')
+        self.write('config.json', '{"private": "not for the manifest"}')
+        self.write('.gitignore', 'ignored.py\n')
+        self.git('add', '.')
+        self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                 'commit', '-qm', 'fixture')
+
+    def git(self, *args):
+        return subprocess.check_output(['git', '-C', str(self.root), *args], text=True).strip()
+
+    def write(self, path, text):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+
+    def graph(self):
+        return self.explorer.build_map(self.root)
+
+    def test_observed_imports_have_exact_source_lines(self):
+        graph = self.graph()
+        edges = {(e['source'], e['target'], e['line']) for e in graph['edges']}
+        self.assertIn(('test_engine.py', 'engine.py', 1), edges)
+        self.assertIn(('test_engine.py', 'engine.py', 2), edges)
+        self.assertIn(('pkg/a.py', 'pkg/b.py', 1), edges)
+        node = next(n for n in graph['nodes'] if n['id'] == 'engine.py')
+        self.assertEqual([{'name': 'evaluate', 'kind': 'function', 'line': 1}], node['symbols'])
+        self.assertEqual('clean', graph['snapshot']['state'])
+
+    def test_manifest_does_not_copy_source_or_private_untracked_files(self):
+        self.write('ignored.py', 'PRIVATE_IGNORED = True')
+        self.write('untracked.py', 'PRIVATE_UNTRACKED = True')
+        graph = self.graph()
+        ids = {n['id'] for n in graph['nodes']}
+        self.assertFalse({'config.json', 'ignored.py'} & ids)
+        untracked = next(n for n in graph['nodes'] if n['id'] == 'untracked.py')
+        self.assertEqual('untracked-metadata', untracked['analysis'])
+        self.assertIsNone(untracked['sha256'])
+        self.assertNotIn('not for the manifest', json.dumps(graph))
+        self.assertNotIn('return 1', json.dumps(graph))
+
+    def test_symlink_and_deleted_files_are_not_followed(self):
+        (self.root / 'engine.py').unlink()
+        (self.root / 'engine.py').symlink_to('/etc/hosts')
+        (self.root / 'README.md').unlink()
+        graph = self.graph()
+        ids = {n['id'] for n in graph['nodes']}
+        self.assertNotIn('engine.py', ids)
+        self.assertNotIn('README.md', ids)
+        self.assertIn('symlink', {x['reason'] for x in graph['excluded']})
+
+    def test_digest_is_repeatable_and_changes_with_content(self):
+        before = self.graph()
+        self.assertEqual(before['snapshot']['digest'], self.graph()['snapshot']['digest'])
+        self.write('engine.py', 'def evaluate():\n    return 2\n')
+        after = self.graph()
+        self.assertNotEqual(before['snapshot']['digest'], after['snapshot']['digest'])
+        self.assertEqual('modified', after['snapshot']['state'])
+        self.assertTrue(next(n for n in after['nodes'] if n['id'] == 'engine.py')['modified'])
+
+    def test_digest_covers_edges_parser_and_analysis_but_not_order(self):
+        digest = self.explorer.map_digest
+        nodes = [{'id': 'a.ts', 'sha256': 'a' * 64, 'analysis': 'typescript-ast'},
+                 {'id': 'b.ts', 'sha256': None, 'analysis': 'untracked-metadata'}]
+        edges = [{'source': 'a.ts', 'target': 'b.ts', 'line': 1, 'kind': 'import', 'evidence': 'typescript-ast'},
+                 {'source': 'b.ts', 'target': 'a.ts', 'line': 2, 'kind': 'import', 'evidence': 'typescript-ast'}]
+        base = digest(nodes, edges, 'p' * 64, '5.9.3')
+        self.assertRegex(base, '^[0-9a-f]{64}$')
+        self.assertEqual(base, digest(nodes[::-1], edges[::-1], 'p' * 64, '5.9.3'))
+        self.assertEqual(base, digest(nodes, [dict(edges[0], type_only=False), edges[1]], 'p' * 64, '5.9.3'))
+        changed = [
+            digest(nodes, [dict(edges[0], kind='mock'), edges[1]], 'p' * 64, '5.9.3'),
+            digest(nodes, [dict(edges[0], type_only=True), edges[1]], 'p' * 64, '5.9.3'),
+            digest(nodes, edges[:1], 'p' * 64, '5.9.3'),
+            digest([dict(nodes[0], analysis='parse-error'), nodes[1]], edges, 'p' * 64, '5.9.3'),
+            digest(nodes, edges, 'q' * 64, '5.9.3'),  # parser edited, compiler unchanged
+            digest(nodes, edges, 'p' * 64, None),  # compiler unavailable
+            digest(nodes, edges, 'p' * 64, '6.0.0')]
+        self.assertEqual(len(changed) + 1, len({base, *changed}))
+
+    def test_parser_change_alone_makes_an_older_map_reject_the_new_pin(self):
+        from unittest import mock
+        from repohunter_explorer import mcp_tools
+        old = self.graph()
+        self.assertEqual(2, old['snapshot']['digest_version'])
+        self.assertEqual(self.explorer._analyzer_id(), old['snapshot']['analyzer'])
+        with mock.patch.object(self.explorer, '_analyzer_id', return_value='f' * 64):
+            new = self.graph()  # same file bytes, different extraction code
+        self.assertEqual([n['sha256'] for n in old['nodes']], [n['sha256'] for n in new['nodes']])
+        self.assertNotEqual(old['snapshot']['digest'], new['snapshot']['digest'])
+        path = self.root / 'old-map.json'
+        path.write_text(json.dumps(old))
+        blast = mcp_tools.local_skills(path)['get_blast_radius'][0]
+        stale = blast({'file_path': 'engine.py', 'expected_digest': new['snapshot']['digest']})
+        self.assertEqual('stale_snapshot', stale['error'])
+        current = blast({'file_path': 'engine.py', 'expected_digest': old['snapshot']['digest']})
+        self.assertNotIn('error', current)
+        self.assertEqual(2, current['provenance']['map_hash_version'])
+
+    def test_broken_and_oversize_files_are_explicit(self):
+        self.write('engine.py', 'def invalid(\n')
+        self.write('README.md', 'x' * (self.explorer.MAX_BYTES + 1))
+        graph = self.graph()
+        node = next(n for n in graph['nodes'] if n['id'] == 'engine.py')
+        self.assertEqual('parse-error', node['analysis'])
+        self.assertIn('size-limit', {x['reason'] for x in graph['excluded']})
+
+    def test_server_is_read_only_and_does_not_serve_repo_files(self):
+        server = self.explorer.make_server(self.graph(), port=0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%d' % server.server_port
+        with urllib.request.urlopen(base + '/api/map') as response:
+            self.assertEqual('repohunter.map.v1', json.load(response)['schema'])
+            self.assertIn("default-src 'self'", response.headers['Content-Security-Policy'])
+        for path in ('/engine.py', '/../../config.json', '/api/map?path=/etc/hosts'):
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(base + path)
+            self.assertEqual(404, error.exception.code)
+            error.exception.close()
+        request = urllib.request.Request(base + '/api/map', data=b'{}')
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(request)
+        self.assertEqual(405, error.exception.code)
+        error.exception.close()
+        request = urllib.request.Request(base + '/api/map', headers={'Host': 'attacker.invalid'})
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(request)
+        self.assertEqual(403, error.exception.code)
+        error.exception.close()
+
+    def test_viewer_assets_are_packaged_and_available(self):
+        server = self.explorer.make_server(self.graph(), port=0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        for path, content_type in (('/', 'text/html'), ('/app.js', 'text/javascript'),
+                                   ('/style.css', 'text/css')):
+            with urllib.request.urlopen('http://127.0.0.1:%d%s' % (server.server_port, path)) as response:
+                self.assertTrue(response.headers['Content-Type'].startswith(content_type))
+                self.assertGreater(len(response.read()), 100)
+
+    def test_static_export_matches_evidence_and_refuses_overwrite(self):
+        graph = self.graph()
+        destination = self.root / 'demo-output'
+        self.explorer.export_map(graph, destination)
+        self.assertEqual(graph, json.loads((destination / 'api/map').read_text()))
+        assets = Path(self.explorer.__file__).parent / 'static'
+        for name in ('index.html', 'app.js', 'style.css'):
+            self.assertEqual((assets / name).read_bytes(), (destination / name).read_bytes())
+        self.assertIn("script-src 'self'", (destination / '_headers').read_text())
+        with self.assertRaises(FileExistsError):
+            self.explorer.export_map(graph, destination)
+
+    def test_class_methods_are_source_evidence_not_runtime_calls(self):
+        self.write('pkg/b.py', 'class Tool:\n    def run(self):\n        pass\n')
+        node = next(n for n in self.graph()['nodes'] if n['id'] == 'pkg/b.py')
+        self.assertIn({'name': 'Tool.run', 'kind': 'method', 'line': 2}, node['symbols'])
+
+    def test_overdeep_relative_import_does_not_invent_internal_edge(self):
+        self.write('pkg/a.py', 'from ...engine import evaluate\n')
+        graph = self.graph()
+        self.assertFalse([e for e in graph['edges'] if e['source'] == 'pkg/a.py'])
+
+    def test_static_json_route_has_portable_content_type(self):
+        from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+        from functools import partial
+        graph = self.graph()
+        destination = self.root / 'static-output'
+        self.explorer.export_map(graph, destination)
+        server = ThreadingHTTPServer(('127.0.0.1', 0),
+                                     partial(SimpleHTTPRequestHandler, directory=str(destination)))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with urllib.request.urlopen('http://127.0.0.1:%d/api/map.json' % server.server_port) as response:
+            self.assertIn('application/json', response.headers['Content-Type'])
+            self.assertEqual(graph, json.load(response))
