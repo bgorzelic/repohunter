@@ -53,19 +53,40 @@ def map_digest(nodes, edges, analyzer, typescript_version):
     return hashlib.sha256(json.dumps(payload, separators=(',', ':'), sort_keys=True).encode()).hexdigest()
 
 
-# Repo-local git config can name commands (fsmonitor, external diff, pager) that git would run for us.
+# Repo-local git config can name commands that git would run for us: fsmonitor, hooks, pager, and
+# per-driver clean/smudge/process filters or diff drivers selected by the repo's .gitattributes.
+# A fixed denylist is not enough, so the drivers the repo defines are enumerated and blanked too.
 _GIT_NO_EXEC = ('-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null',
                 '-c', 'diff.external=', '-c', 'core.pager=cat')
 
 
+def _git_env():
+    return dict(os.environ, GIT_OPTIONAL_LOCKS='0')
+
+
+def _git_overrides(root):
+    """Blank every repo-defined filter/diff driver command; `git config --list` runs nothing."""
+    listing = subprocess.check_output(
+        ['git', *_GIT_NO_EXEC, '-C', str(root), 'config', '--local', '--name-only', '--list', '-z'],
+        stderr=subprocess.DEVNULL, env=_git_env()).decode(errors='replace')
+    flags = []
+    for key in filter(None, listing.split('\0')):
+        kind, _, rest = key.partition('.')
+        driver, _, name = rest.rpartition('.')
+        if kind.lower() == 'filter' and name.lower() in ('clean', 'smudge', 'process'):
+            flags += ['-c', '%s.%s.%s=' % (kind, driver, name)]
+        elif kind.lower() == 'diff' and name.lower() in ('command', 'textconv'):
+            flags += ['-c', '%s.%s.%s=' % (kind, driver, name)]
+    return flags
+
+
 def _git(root, *args):
-    env = dict(os.environ, GIT_OPTIONAL_LOCKS='0')
-    return subprocess.check_output(['git', *_GIT_NO_EXEC, '-C', str(root), *args],
-                                   stderr=subprocess.DEVNULL, env=env)
+    return subprocess.check_output(['git', *_GIT_NO_EXEC, *_git_overrides(root), '-C', str(root), *args],
+                                   stderr=subprocess.DEVNULL, env=_git_env())
 
 
 def _statuses(root):
-    entries = iter(_git(root, 'status', '--porcelain=v1', '-z', '--untracked-files=all').decode().split('\0'))
+    entries = iter(_git(root, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=all').decode().split('\0'))
     result = {}
     for entry in entries:
         if not entry:
@@ -163,7 +184,7 @@ def build_map(root):
     head = _git(root, 'rev-parse', 'HEAD').decode().strip()
     tracked = _git(root, 'ls-files', '-z').decode().split('\0')
     statuses = _statuses(root)
-    changed = set(_git(root, 'diff', 'HEAD', '--name-only', '-z').decode().split('\0'))
+    changed = set(_git(root, 'diff', 'HEAD', '--name-only', '-z', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all').decode().split('\0'))
     paths = sorted(set(filter(None, tracked)) | {p for p, xy in statuses.items() if xy == '??'} |
                    {p for p in FEATURE_FILES if (root / p).is_file()})
     nodes, excluded, trees, scripts = [], [], {}, []

@@ -76,6 +76,18 @@ class Explorer(unittest.TestCase):
         self.explorer.build_map(self.root)
         self.assertFalse(marker.exists(), 'a repo-configured fsmonitor command was executed')
 
+    def test_repo_filter_drivers_cannot_run_commands_during_mapping(self):
+        marker = self.root.parent / (self.root.name + '-filter-ran')
+        self.addCleanup(lambda: marker.unlink(missing_ok=True))
+        self.write('.gitattributes', '*.py filter=evil diff=evil\n')
+        self.git('config', 'filter.evil.clean', 'touch "%s"; cat' % marker)
+        self.git('config', 'filter.evil.process', 'touch "%s"' % marker)
+        self.git('config', 'diff.evil.textconv', 'touch "%s"; cat' % marker)
+        self.git('config', 'diff.evil.command', 'touch "%s"' % marker)
+        self.write('engine.py', 'def evaluate():\n    return 2  # changed so git must re-read it\n')
+        self.explorer.build_map(self.root)
+        self.assertFalse(marker.exists(), 'a repo-configured filter or diff driver was executed')
+
     def test_symlink_and_deleted_files_are_not_followed(self):
         (self.root / 'engine.py').unlink()
         (self.root / 'engine.py').symlink_to('/etc/hosts')
