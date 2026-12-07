@@ -66,6 +66,16 @@ class Explorer(unittest.TestCase):
         self.assertNotIn('not for the manifest', json.dumps(graph))
         self.assertNotIn('return 1', json.dumps(graph))
 
+    def test_repo_config_cannot_run_commands_during_mapping(self):
+        marker = self.root.parent / (self.root.name + '-fsmonitor-ran')
+        hook = self.root.parent / (self.root.name + '-fsmonitor.sh')
+        hook.write_text('#!/bin/sh\ntouch "%s"\nprintf "\\0"\n' % marker)
+        hook.chmod(0o755)
+        self.addCleanup(lambda: [f.unlink(missing_ok=True) for f in (hook, marker)])
+        self.git('config', 'core.fsmonitor', str(hook))
+        self.explorer.build_map(self.root)
+        self.assertFalse(marker.exists(), 'a repo-configured fsmonitor command was executed')
+
     def test_symlink_and_deleted_files_are_not_followed(self):
         (self.root / 'engine.py').unlink()
         (self.root / 'engine.py').symlink_to('/etc/hosts')

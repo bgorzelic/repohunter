@@ -53,8 +53,15 @@ def map_digest(nodes, edges, analyzer, typescript_version):
     return hashlib.sha256(json.dumps(payload, separators=(',', ':'), sort_keys=True).encode()).hexdigest()
 
 
+# Repo-local git config can name commands (fsmonitor, external diff, pager) that git would run for us.
+_GIT_NO_EXEC = ('-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null',
+                '-c', 'diff.external=', '-c', 'core.pager=cat')
+
+
 def _git(root, *args):
-    return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.DEVNULL)
+    env = dict(os.environ, GIT_OPTIONAL_LOCKS='0')
+    return subprocess.check_output(['git', *_GIT_NO_EXEC, '-C', str(root), *args],
+                                   stderr=subprocess.DEVNULL, env=env)
 
 
 def _statuses(root):
