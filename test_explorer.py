@@ -223,6 +223,15 @@ class Explorer(unittest.TestCase):
         configured, message = run('--trust-repo-typescript')
         self.assertEqual(str(compiler.resolve()), configured)
 
+        # A tsc on PATH (possibly broken) must not swallow an explicit opt-in.
+        with unittest.mock.patch.object(self.explorer.shutil, 'which', lambda name: '/usr/bin/' + name):
+            err = io.StringIO()
+            with unittest.mock.patch.dict(os.environ, clear=False), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                os.environ.pop('REPOHUNTER_TYPESCRIPT', None)
+                self.explorer.main(['--repo', str(self.root), '--json', '--trust-repo-typescript'])
+                self.assertEqual(str(compiler.resolve()), os.environ.get('REPOHUNTER_TYPESCRIPT'))
+
     def test_default_port_falls_back_when_busy_but_explicit_port_does_not(self):
         graph = self.graph()
         # Use a throwaway "default" so the test does not depend on 8768 being free on this machine.
