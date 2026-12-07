@@ -53,36 +53,40 @@ def map_digest(nodes, edges, analyzer, typescript_version):
     return hashlib.sha256(json.dumps(payload, separators=(',', ':'), sort_keys=True).encode()).hexdigest()
 
 
-# Repo-local git config can name commands that git would run for us: fsmonitor, hooks, pager, and
-# per-driver clean/smudge/process filters or diff drivers selected by the repo's .gitattributes.
-# A fixed denylist is not enough, so the drivers the repo defines are enumerated and blanked too.
+# Repo-local git config can name commands that git would run for us. fsmonitor, hooks, external diff
+# and the pager are switched off for every scope. Clean/smudge/process filters cannot be switched off
+# without enumerating them, so a repo whose own (local or worktree) config defines one is refused;
+# drivers from the user's global/system config, such as git-lfs, are theirs and stay allowed.
 _GIT_NO_EXEC = ('-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null',
                 '-c', 'diff.external=', '-c', 'core.pager=cat')
+_REPO_SCOPES = ('local', 'worktree')
+
+
+class RepoCommandConfig(OSError):
+    """The repository's own git config defines a command git would run while mapping it."""
 
 
 def _git_env():
     return dict(os.environ, GIT_OPTIONAL_LOCKS='0')
 
 
-def _git_overrides(root):
-    """Blank every repo-defined filter/diff driver command; `git config --list` runs nothing."""
-    listing = subprocess.check_output(
-        ['git', *_GIT_NO_EXEC, '-C', str(root), 'config', '--local', '--name-only', '--list', '-z'],
-        stderr=subprocess.DEVNULL, env=_git_env()).decode(errors='replace')
-    flags = []
-    for key in filter(None, listing.split('\0')):
-        kind, _, rest = key.partition('.')
-        driver, _, name = rest.rpartition('.')
-        if kind.lower() == 'filter' and name.lower() in ('clean', 'smudge', 'process'):
-            flags += ['-c', '%s.%s.%s=' % (kind, driver, name)]
-        elif kind.lower() == 'diff' and name.lower() in ('command', 'textconv'):
-            flags += ['-c', '%s.%s.%s=' % (kind, driver, name)]
-    return flags
-
-
 def _git(root, *args):
-    return subprocess.check_output(['git', *_GIT_NO_EXEC, *_git_overrides(root), '-C', str(root), *args],
+    return subprocess.check_output(['git', *_GIT_NO_EXEC, '-C', str(root), *args],
                                    stderr=subprocess.DEVNULL, env=_git_env())
+
+
+def refuse_repo_filters(root):
+    """Fail closed on repo-defined filter drivers; reading config runs nothing."""
+    fields = _git(root, 'config', '--list', '--includes', '--show-scope', '--name-only', '-z') \
+        .decode(errors='replace').split('\0')
+    for scope, key in zip(fields[0::2], fields[1::2]):
+        lowered = key.lower()
+        if scope in _REPO_SCOPES and lowered.startswith('filter.') and \
+                lowered.rsplit('.', 1)[-1] in ('clean', 'smudge', 'process'):
+            raise RepoCommandConfig(
+                'This repository\'s own git config defines a filter command (%s config: %s). '
+                'Git could run it while reading the checkout, so the explorer will not map it. '
+                'Remove that entry or map a clean checkout.' % (scope, key))
 
 
 def _statuses(root):
@@ -181,6 +185,7 @@ def _script_target(source, specifier, included):
 def build_map(root):
     """Map current working files, recording hashes rather than exporting file contents."""
     root = Path(root).resolve()
+    refuse_repo_filters(root)
     head = _git(root, 'rev-parse', 'HEAD').decode().strip()
     tracked = _git(root, 'ls-files', '-z').decode().split('\0')
     statuses = _statuses(root)
@@ -480,6 +485,8 @@ def main(argv=None):
             print(json.dumps(graph, indent=2))
             return 0
         server = bind_server(graph, args.port)
+    except RepoCommandConfig as error:
+        parser.exit(1, '%s\n' % error)
     except (OSError, subprocess.SubprocessError):
         parser.exit(1, 'Cannot open repository or local port. Check the Git checkout and port availability.\n')
     url = 'http://127.0.0.1:%d' % server.server_port

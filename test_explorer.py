@@ -76,17 +76,43 @@ class Explorer(unittest.TestCase):
         self.explorer.build_map(self.root)
         self.assertFalse(marker.exists(), 'a repo-configured fsmonitor command was executed')
 
-    def test_repo_filter_drivers_cannot_run_commands_during_mapping(self):
+    def _filter_marker(self):
         marker = self.root.parent / (self.root.name + '-filter-ran')
         self.addCleanup(lambda: marker.unlink(missing_ok=True))
         self.write('.gitattributes', '*.py filter=evil diff=evil\n')
-        self.git('config', 'filter.evil.clean', 'touch "%s"; cat' % marker)
-        self.git('config', 'filter.evil.process', 'touch "%s"' % marker)
-        self.git('config', 'diff.evil.textconv', 'touch "%s"; cat' % marker)
-        self.git('config', 'diff.evil.command', 'touch "%s"' % marker)
         self.write('engine.py', 'def evaluate():\n    return 2  # changed so git must re-read it\n')
-        self.explorer.build_map(self.root)
+        return marker
+
+    def test_repo_filter_drivers_are_refused_not_run(self):
+        marker = self._filter_marker()
+        self.git('config', 'filter.evil.clean', 'touch "%s"; cat' % marker)
+        self.git('config', 'diff.evil.textconv', 'touch "%s"; cat' % marker)
+        with self.assertRaises(self.explorer.RepoCommandConfig):
+            self.explorer.build_map(self.root)
         self.assertFalse(marker.exists(), 'a repo-configured filter or diff driver was executed')
+
+    def test_filter_drivers_from_included_and_worktree_config_are_refused(self):
+        marker = self._filter_marker()
+        include = self.root.parent / (self.root.name + '-include.cfg')
+        include.write_text('[filter "a=b.c"]\n\tclean = touch "%s"; cat\n' % marker)
+        self.addCleanup(lambda: include.unlink(missing_ok=True))
+        self.git('config', 'include.path', str(include))
+        with self.assertRaises(self.explorer.RepoCommandConfig):
+            self.explorer.build_map(self.root)
+        self.git('config', '--unset', 'include.path')
+        self.git('config', 'extensions.worktreeConfig', 'true')
+        self.git('config', '--worktree', 'filter.w.smudge', 'touch "%s"' % marker)
+        with self.assertRaises(self.explorer.RepoCommandConfig):
+            self.explorer.build_map(self.root)
+        self.assertFalse(marker.exists(), 'a repo-configured filter was executed')
+
+    def test_users_own_global_filter_driver_such_as_lfs_is_not_refused(self):
+        global_config = self.root.parent / (self.root.name + '-global.cfg')
+        global_config.write_text('[filter "lfs"]\n\tclean = cat\n\tsmudge = cat\n\tprocess = cat\n')
+        self.addCleanup(lambda: global_config.unlink(missing_ok=True))
+        with unittest.mock.patch.dict('os.environ', {'GIT_CONFIG_GLOBAL': str(global_config)}):
+            self.assertEqual(self.explorer.build_map(self.root)['snapshot']['head'],
+                             self.git('rev-parse', 'HEAD'))
 
     def test_symlink_and_deleted_files_are_not_followed(self):
         (self.root / 'engine.py').unlink()

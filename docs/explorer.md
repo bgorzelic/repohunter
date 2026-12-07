@@ -21,6 +21,12 @@ TypeScript/JavaScript connections need a trusted compiler (`tsc` on PATH or `REP
 If none is installed but the repo has its own `node_modules/typescript` (searched three folders deep),
 the explorer says so and does not run it: that compiler is code from the repository being mapped.
 Pass `--trust-repo-typescript` to use it anyway.
+
+Reading a checkout runs git, and a repository's own config can name commands git would run
+(fsmonitor, hooks, external diff, clean/smudge/process filters). The explorer switches off the first
+four and refuses to map a repository whose local or worktree config (including included files)
+defines a filter command, with a message naming the entry. Filters from your own global or system
+config, such as git-lfs, are allowed.
 The viewer and Python analysis need no Node runtime, CDN, third-party renderer, API credential, model,
 telemetry or internet access. TypeScript/JavaScript AST analysis optionally uses an already installed
 Node runtime and TypeScript compiler. No packages are installed automatically. The server reads the
