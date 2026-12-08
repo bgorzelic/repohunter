@@ -26,6 +26,7 @@ dependencies = []  # stdlib only — no install step
 Homepage = "https://repohunter.dev"
 Repository = "https://github.com/bgorzelic/repohunter"
 Changelog = "https://github.com/bgorzelic/repohunter/blob/main/CHANGELOG.md"
+Issues = "https://github.com/bgorzelic/repohunter/issues"
 
 [project.scripts]
 repohunter = "repohunter:main"

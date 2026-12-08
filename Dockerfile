@@ -1,5 +1,5 @@
 # RepoHunter MCP server — for the Docker MCP Catalog / container-isolated runs.
-# NOTE: RepoHunter is zero-dependency stdlib Python; `uvx repohunter-mcp` is the simpler path for
+# NOTE: RepoHunter is zero-dependency stdlib Python; `uvx --from repohunter repohunter-mcp` is the simpler path for
 # most people. This image exists for users who prefer container isolation or discover it via Docker.
 FROM python:3.12-slim
 LABEL org.opencontainers.image.title="RepoHunter MCP" \
