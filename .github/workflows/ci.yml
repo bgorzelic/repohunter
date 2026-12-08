@@ -98,8 +98,9 @@ jobs:
             sleep 1
           done
           curl -fsS -o /dev/null "${REPOHUNTER_TEST_URL}api/map.json" || { cat "$RUNNER_TEMP/explorer.log"; exit 1; }
-          node --test tests/test_ux_browser.mjs tests/test_guide_browser.mjs | tee "$RUNNER_TEMP/browser.log"
+          # Piped output is TAP, so the summary lines below start with '#'.
+          node --test --test-reporter=tap tests/test_ux_browser.mjs tests/test_guide_browser.mjs | tee "$RUNNER_TEMP/browser.log"
           # These suites skip themselves when the URL or driver is missing; a skip must not read as a pass.
-          grep -qx 'ℹ skipped 0' "$RUNNER_TEMP/browser.log"
-          grep -qx 'ℹ tests 4' "$RUNNER_TEMP/browser.log"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/browser.log"
+          grep -qx '# tests 4' "$RUNNER_TEMP/browser.log"
 
