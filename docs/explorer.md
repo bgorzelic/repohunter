@@ -194,6 +194,10 @@ use the bundled action, which reads the scope from the base commit:
     scope: agent_scope.json
 ```
 
+Submodule pointer changes count as changed paths. Working-tree mode cannot see files that Git ignores;
+it flags an untracked `.gitignore` and reports how many ignored paths it skipped. The commit comparison
+is the gate, because an ignored file only reaches a commit once it is tracked.
+
 This checks which paths changed, not what the change does: a pass is not a review, and it is not a
 sandbox. It reads Git objects only and runs no repository code.
 

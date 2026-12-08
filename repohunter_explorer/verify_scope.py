@@ -17,12 +17,16 @@ SCOPE_SCHEMA = 'repohunter.agent-scope.v1'
 REPORT_SCHEMA = 'repohunter.scope-verification.v1'
 _SHA = re.compile(r'[0-9a-f]{40}([0-9a-f]{24})?\Z')
 _SHA256 = re.compile(r'[0-9a-f]{64}\Z')
-_DIFF = ('--name-status', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all')
+# Submodule pointer changes must stay visible, so they are never ignored. 'dirty' only stops git from
+# inspecting a submodule's own working tree; it still reports a changed pointer.
+_DIFF = ('--name-status', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty')
 LIMITS = [
     'Checks which paths changed, not what the change does. A pass is not a review.',
     'Paths are matched as exact strings. A rename counts as deleting the old path and adding the new one.',
     'Staleness compares the committed content at the diff start with the recorded hashes. Line-ending '
     'conversion can make a committed file differ from the working copy the scope was built from.',
+    'Working-tree mode cannot see files that Git ignores, apart from flagging an untracked .gitignore. '
+    'Commit mode (--head) is the gate; ignored files only reach a commit once they are tracked.',
     'A scope file that the change itself can edit is not a gate. Read it from the base commit '
     '(--scope-at-base) or keep it outside the repository.',
 ]
@@ -92,7 +96,9 @@ def verify(root, scope, base, head=None, scope_path=None):
         changed = _changes(root, start, tip)  # tree to tree: no working files read, no filters run
     else:
         refuse_repo_filters(root)  # comparing working files can run repo-configured filter commands
-        changed = _changes(root, start)
+        # Committed, staged and working-file changes are collected separately: an unpopulated submodule
+        # or a staged-then-removed file can be missing from any one of them.
+        changed = {**_changes(root, start, tip), **_changes(root, '--cached', start), **_changes(root, start)}
         untracked = _git(root, 'ls-files', '-z', '--others', '--exclude-standard').decode('utf-8', 'surrogateescape')
         for path in filter(None, untracked.split('\0')):
             if path == scope_path:
@@ -100,6 +106,16 @@ def verify(root, scope, base, head=None, scope_path=None):
                              'from the change it gates.')
             else:
                 changed[path] = '??'
+        ignored = _git(root, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory') \
+            .decode('utf-8', 'surrogateescape')
+        ignored = [path for path in ignored.split('\0') if path and path != scope_path]
+        for path in ignored:
+            if path.rsplit('/', 1)[-1] == '.gitignore':  # an ignore file that hides itself and its siblings
+                changed[path] = '!!'
+        if ignored:
+            notes.append('%d untracked path%s ignored by Git %s not checked. Ignored files are invisible to '
+                         'this check until they are committed.' % (
+                             len(ignored), '' if len(ignored) == 1 else 's', 'was' if len(ignored) == 1 else 'were'))
     if start != scope['head']:
         notes.append('The scope was built at %s but the change starts at %s.' % (scope['head'][:12], start[:12]))
     violations = [{'path': path, 'status': status, 'kind': 'read_only' if path in scope['read_only'] else 'forbidden'}

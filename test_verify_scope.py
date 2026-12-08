@@ -73,6 +73,24 @@ class VerifyScope(unittest.TestCase):
         self.assertEqual(sorted((v['path'], v['kind']) for v in report['violations']),
                          [('brand_new.py', 'forbidden'), ('cli.py', 'read_only'), ('other.py', 'forbidden')])
 
+    def test_submodule_pointer_changes_are_violations_in_both_modes(self):
+        self.git('update-index', '--add', '--cacheinfo', '160000,%s,vendor/lib' % self.base)
+        code, report, _ = self.run_cli()                         # staged only
+        self.assertEqual((code, [v['path'] for v in report['violations']]), (1, ['vendor/lib']))
+        self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'gitlink')
+        head = self.git('rev-parse', 'HEAD')
+        for args in ((), ('--base', self.base, '--head', head)):
+            code, report, _ = self.run_cli(*args)
+            self.assertEqual((code, [v['path'] for v in report['violations']]), (1, ['vendor/lib']), args)
+
+    def test_self_hiding_gitignore_is_flagged_and_ignored_files_are_counted(self):
+        self.write('hidden/.gitignore', '*\n')                   # ignores itself and everything beside it
+        self.write('hidden/payload.py', 'x = 1\n')
+        code, report, _ = self.run_cli()
+        self.assertEqual((code, [(v['path'], v['status']) for v in report['violations']]),
+                         (1, [('hidden/.gitignore', '!!')]))
+        self.assertTrue(any('ignored by Git' in note for note in report['notes']))
+
     def test_rename_out_of_an_allowed_path_flags_the_new_name(self):
         self.git('mv', 'engine.py', 'engine2.py')
         code, report, _ = self.run_cli()
