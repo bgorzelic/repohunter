@@ -1,0 +1,128 @@
+// Regression for the compact header, 1-hop focus, bracket stepping and double-click blast radius.
+// Opt-in like the other browser gates: set REPOHUNTER_TEST_URL (with a trailing slash) and
+// REPOHUNTER_PLAYWRIGHT, run against a local explorer map of a repository with several files.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const url = process.env.REPOHUNTER_TEST_URL;
+const library = process.env.REPOHUNTER_PLAYWRIGHT;
+
+async function open(chromium, viewport) {
+  const browser = await chromium.launch({headless: true,
+    executablePath: process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    args: ['--disable-background-networking']});
+  const page = await browser.newPage({viewport});
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/*', r => new URL(r.request().url()).origin === new URL(url).origin
+    ? r.continue() : r.abort());
+  await page.goto(url);
+  await page.waitForFunction(() => document.querySelector('#download')?.disabled === false);
+  return {browser, page, errors};
+}
+
+const selectedId = page => page.locator('.file-row[aria-pressed="true"]').getAttribute('data-id');
+
+test('the map starts above the fold on a laptop screen and the header stays compact',
+  { skip: !url || !library }, async () => {
+    assert.equal(new URL(url).hostname, '127.0.0.1');
+    const { chromium } = await import(pathToFileURL(resolve(library)).href);
+    const {browser, page, errors} = await open(chromium, {width: 1440, height: 900});
+    try {
+      const layout = await page.evaluate(() => {
+        const map = document.querySelector('#map').getBoundingClientRect();
+        return {top: map.top, visible: Math.min(innerHeight, map.bottom) - map.top,
+          inBar: !!document.querySelector('.status-bar #scope-warning')
+            && !!document.querySelector('.status-bar #gap-summary'),
+          oldBanner: !!document.querySelector('.map-purpose'),
+          sideScroll: document.documentElement.scrollWidth > innerWidth};
+      });
+      assert.ok(layout.visible >= 300,
+        `only ${Math.round(layout.visible)}px of the map is above the fold (map top ${Math.round(layout.top)}px)`);
+      assert.ok(layout.inBar, 'warning and gaps share one status bar');
+      assert.equal(layout.oldBanner, false);
+      assert.equal(layout.sideScroll, false);
+      assert.ok((await page.locator('#scope-warning').innerText()).length > 20, 'warning text stays readable');
+      // Option help is one line that follows focus, and the descriptions stay wired for assistive tech.
+      await page.locator('#role').focus();
+      assert.equal(await page.locator('#control-hint').innerText(),
+        await page.locator('#role-help').evaluate(el => el.textContent));
+      assert.equal(await page.locator('#role').getAttribute('aria-describedby'), 'role-help');
+      const help = await page.locator('#role-help').boundingBox(); // visually hidden: kept in the DOM, 1px
+      assert.ok(!help || (help.width <= 1 && help.height <= 1), 'static help paragraphs are no longer on screen');
+      assert.deepEqual(errors, []);
+    } finally {await browser.close();}
+  });
+
+test('inspector leads with a summary, 1-hop focus isolates neighbors, and stepping and double-click work',
+  { skip: !url || !library }, async () => {
+    const { chromium } = await import(pathToFileURL(resolve(library)).href);
+    const {browser, page, errors} = await open(chromium, {width: 1440, height: 900});
+    try {
+      const evidence = await page.request.get(url + 'api/map.json').then(r => r.json());
+      const target = evidence.nodes.find(n => n.id.endsWith('chat-engine.ts'))
+        || evidence.nodes.find(n => evidence.edges.some(e => e.source === n.id || e.target === n.id));
+      assert.ok(target, 'fixture needs a file with at least one connection');
+      const neighbors = new Set([target.id]);
+      for (const e of evidence.edges) {
+        if (e.source === target.id) neighbors.add(e.target);
+        if (e.target === target.id) neighbors.add(e.source);
+      }
+      await page.locator(`.file-row[data-id="${target.id}"]`).click();
+
+      // Summary first, connections before the technical fingerprint, scope buttons below the inspector body.
+      assert.match(await page.locator('#detail .summary').innerText(),
+        /^Imported by \d+ files? · imports \d+ files? · (\d+ direct test files?|tests unknown)$/);
+      const order = await page.evaluate(() => {
+        const text = [...document.querySelectorAll('#detail h3, #detail dt')].map(el => el.textContent);
+        const detail = document.querySelector('#detail').getBoundingClientRect();
+        return {text, scopeTop: document.querySelector('.scope-tools').getBoundingClientRect().top,
+          detailBottom: detail.bottom};
+      });
+      assert.ok(order.text.findIndex(t => t.startsWith('Direct importers')) >= 0);
+      assert.ok(order.text.findIndex(t => t.startsWith('Direct importers')) < order.text.indexOf('Source fingerprint'));
+      assert.ok(order.text.indexOf('Git XY') > order.text.findIndex(t => t.startsWith('Direct imports')));
+      assert.ok(order.scopeTop >= order.detailBottom - 1, 'scope tools sit below the inspector body');
+
+      // 1-hop focus: exactly the selection and its direct neighbors, restorable.
+      const total = evidence.nodes.length;
+      await page.locator('#focus-toggle').click();
+      assert.equal(await page.locator('#focus-toggle').innerText(), 'Show whole map');
+      assert.equal(await page.locator('#focus-toggle').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('#visible-count').innerText(), `${neighbors.size} files in view`);
+      assert.equal(await page.locator('.file-row').count(), neighbors.size);
+      await page.locator('#focus-toggle').click();
+      assert.equal(await page.locator('#visible-count').innerText(), `${total} files in view`);
+      assert.equal(await page.locator('#focus-toggle').innerText(), 'Focus 1-hop neighborhood');
+
+      // [ and ] step through the visible files in list order and wrap.
+      const ids = await page.locator('.file-row').evaluateAll(rows => rows.map(r => r.dataset.id));
+      await page.locator(`.file-row[data-id="${ids[0]}"]`).click();
+      await page.locator('#map').focus();
+      await page.keyboard.press(']');
+      assert.equal(await selectedId(page), ids[1]);
+      await page.keyboard.press('[');
+      assert.equal(await selectedId(page), ids[0]);
+      await page.keyboard.press('[');
+      assert.equal(await selectedId(page), ids.at(-1), 'stepping back from the first file wraps to the last');
+
+      // B and double-click toggle the blast-radius view for the building under the pointer.
+      await page.keyboard.press('b');
+      assert.equal(await page.locator('#lens').inputValue(), 'blast');
+      await page.keyboard.press('b');
+      assert.equal(await page.locator('#lens').inputValue(), 'roles');
+      const hit = await page.evaluate(() => {
+        const top = projected[projected.length - 1]; // painted last, so never occluded
+        const face = top.polygons[0], rect = document.querySelector('#map').getBoundingClientRect();
+        return {id: top.node.id,
+          x: rect.left + face.reduce((a, p) => a + p.x, 0) / face.length,
+          y: rect.top + face.reduce((a, p) => a + p.y, 0) / face.length};
+      });
+      await page.mouse.dblclick(hit.x, hit.y);
+      assert.equal(await selectedId(page), hit.id);
+      assert.equal(await page.locator('#lens').inputValue(), 'blast');
+      assert.deepEqual(errors, []);
+    } finally {await browser.close();}
+  });
