@@ -6,6 +6,9 @@ All notable changes to RepoHunter are documented here. Format follows
 ## [Unreleased]
 
 ### Added
+- `repohunter verify-scope` and a `actions/verify-scope` GitHub Action: check that a change stayed inside
+  a saved `repohunter.agent-scope.v1` file and that the scope's evidence hashes were still current.
+  Read-only; exit 0 in scope, 1 outside scope or stale, 2 could not verify.
 - Local `repohunter explore`: orbitable 3-D file map, Python AST import/definition evidence,
   searchable file list, flat view, snapshot hashes, guided self-inspection, and static demo export.
   Runs on loopback without repository code execution, external renderer, telemetry, or models.

@@ -158,6 +158,49 @@ the caption. Scope and brief buttons sit side-by-side in the inspector.
 Test suggestions are emitted only when the mapper observed a supported `vitest run` package script
 and direct test imports in that package. Suggested argv is not executed or represented as having passed.
 
+### Verify a change against a saved scope
+
+A copied scope is advisory until something checks it. Save the JSON from **Copy Agent Scope** to a
+file, then after the agent has worked:
+
+```
+repohunter verify-scope --scope agent_scope.json
+```
+
+It compares the working tree with the commit the scope was built at and reports two separate things:
+
+- **Outside scope:** a changed, added, deleted or untracked path that is not an exact `allowed_paths`
+  entry. Read-only neighbors are named as such. A rename counts as deleting one path and adding another.
+- **Stale scope:** a recorded `evidence_hashes` entry no longer matches the committed content where the
+  change starts, so the code moved before the agent began. Changed hashes on allowed paths are expected
+  and are not staleness. A scope built from a working tree with uncommitted changes, or an entry with
+  no recorded hash, is listed as not verifiable instead.
+
+Exit code 0 means in scope and current, 1 means outside scope or stale, 2 means it could not be
+verified (malformed scope, unknown commit, unreadable checkout). `--json` prints a
+`repohunter.scope-verification.v1` report. Use `--base REF` when the change is based on a different
+commit, and `--base REF --head REF` to compare two commits without reading the working tree; the diff
+starts at their merge-base, so later changes on the base branch are not blamed on the change.
+
+In CI, a pull request must not be able to edit its own gate. Commit the scope on the base branch and
+use the bundled action, which reads the scope from the base commit:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- uses: bgorzelic/repohunter/actions/verify-scope@main
+  with:
+    scope: agent_scope.json
+```
+
+Submodule pointer changes count as changed paths. Working-tree mode cannot see files that Git ignores;
+it flags an untracked `.gitignore` and reports how many ignored paths it skipped. The commit comparison
+is the gate, because an ignored file only reaches a commit once it is tracked.
+
+This checks which paths changed, not what the change does: a pass is not a review, and it is not a
+sandbox. It reads Git objects only and runs no repository code.
+
 ### Example: Spooky's intelligence service
 
 From the RepoHunter source checkout, using Spooky's already-installed trusted compiler:

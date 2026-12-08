@@ -27,3 +27,51 @@ jobs:
         run: python -m py_compile repohunter.py
       - name: Unit tests
         run: python -m unittest -v
+
+  verify-scope-action:
+    name: verify-scope action (self-test)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build a fixture repository with a scope committed on its base
+        id: fixture
+        run: |
+          set -euo pipefail
+          repo="$RUNNER_TEMP/fixture"
+          git init -q -b main "$repo"
+          cd "$repo"
+          git config user.name Fixture
+          git config user.email fixture@example.invalid
+          printf 'def evaluate():\n    return 1\n' > engine.py
+          printf 'from engine import evaluate\n' > test_engine.py
+          printf 'VALUE = 1\n' > other.py
+          git add -A && git commit -qm fixture
+          PYTHONPATH="$GITHUB_WORKSPACE" python3 -m repohunter_explorer --repo . --json \
+            | python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)['agent_scopes']['engine.py']))" > agent_scope.json
+          git add -A && git commit -qm "save agent scope"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          printf 'def evaluate():\n    return 2\n' > engine.py
+          git commit -qam "in scope"
+          echo "good=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          printf 'VALUE = 2\n' > other.py
+          git commit -qam "out of scope"
+          echo "bad=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+      - name: An in-scope change passes
+        uses: ./actions/verify-scope
+        with:
+          scope: agent_scope.json
+          repo: ${{ steps.fixture.outputs.repo }}
+          base: ${{ steps.fixture.outputs.base }}
+          head: ${{ steps.fixture.outputs.good }}
+      - name: An out-of-scope change fails
+        id: bad
+        continue-on-error: true
+        uses: ./actions/verify-scope
+        with:
+          scope: agent_scope.json
+          repo: ${{ steps.fixture.outputs.repo }}
+          base: ${{ steps.fixture.outputs.base }}
+          head: ${{ steps.fixture.outputs.bad }}
+      - name: Require that failure
+        run: test "${{ steps.bad.outcome }}" = "failure"
