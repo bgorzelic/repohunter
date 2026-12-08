@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "repohunter-mcp"
+name = "repohunter"
 version = "0.2.1"
 description = "Reuse, don't reinvent — the reuse-first scout for open source. Evaluate repos for your project and your machine, then plan the integration."
 readme = "README.md"

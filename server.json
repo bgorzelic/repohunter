@@ -6,6 +6,6 @@
   "websiteUrl": "https://repohunter.dev",
   "repository": {"url": "https://github.com/bgorzelic/repohunter", "source": "github"},
   "packages": [
-    {"registryType": "pypi", "identifier": "repohunter-mcp", "version": "0.2.1", "transport": {"type": "stdio"}}
+    {"registryType": "pypi", "identifier": "repohunter", "version": "0.2.1", "transport": {"type": "stdio"}}
   ]
 }
