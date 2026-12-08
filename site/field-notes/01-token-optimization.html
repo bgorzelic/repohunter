@@ -357,8 +357,8 @@ h2.first { margin-top: 48px; }
   <section class="cta" aria-label="Install RepoHunter">
     <div class="big">Your agent's best line of code is <span class="hl">import</span>.</div>
     <p class="lede" style="font-size:18px">Free and MIT-licensed. Install it in Claude Code:</p>
-    <div class="term" id="install"><button class="copy" type="button" data-copy="install">Copy</button><span class="p">$ </span>/plugin marketplace add meetziggy/repohunter<br><span class="p">$ </span>/plugin install repohunter</div>
-    <p style="margin:0;font-size:15px;color:var(--soft)">Other agents: <code style="font-family:var(--mono);font-size:13px">uvx --from git+https://github.com/meetziggy/repohunter@v0.2.1 repohunter-mcp</code></p>
+    <div class="term" id="install"><button class="copy" type="button" data-copy="install">Copy</button><span class="p">$ </span>/plugin marketplace add bgorzelic/repohunter<br><span class="p">$ </span>/plugin install repohunter</div>
+    <p style="margin:0;font-size:15px;color:var(--soft)">Other agents: <code style="font-family:var(--mono);font-size:13px">uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter-mcp</code></p>
     <div><a class="btn" href="https://repohunter.dev/">Get RepoHunter</a></div>
   </section>
 
@@ -402,7 +402,7 @@ h2.first { margin-top: 48px; }
     el.addEventListener('blur', () => { tip.hidden = true; });
   });
   document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
-    const text = '/plugin marketplace add meetziggy/repohunter\n/plugin install repohunter';
+    const text = '/plugin marketplace add bgorzelic/repohunter\n/plugin install repohunter';
     const done = () => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1500); };
     try { navigator.clipboard.writeText(text).then(done, () => { getSelection().selectAllChildren(document.getElementById('install')); }); }
     catch { getSelection().selectAllChildren(document.getElementById('install')); }

@@ -14,7 +14,7 @@ import urllib.request
 BASE = "https://repohunter.dev"
 CHECKS = [
     ("/", "RepoHunter — reuse, don't reinvent"),
-    ("/about", "About Chris Gorzelic — RepoHunter"),
+    ("/about", "About Brian Gorzelic — RepoHunter"),
     ("/brand", "RepoHunter — Brand Guide"),
     # Add ("/dickie-integration", "...") once that page's PR merges.
 ]

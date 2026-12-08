@@ -19,6 +19,11 @@ All notable changes to RepoHunter are documented here. Format follows
 - Size explorer districts from file counts, fit their initial framing, and make Flat map truly
   axis-aligned orthographic with orbit disabled. Show one selected-file canvas label and reset
   inspector scrolling when following an import.
+- Bind plans and approvals to evaluated evidence and the project profile. Re-evaluation and refresh
+  invalidate changed or legacy unbound plans; stale plans require regeneration and renewed approval.
+- Reject approval without a current plan and discard planner results superseded during generation.
+- Store and display only a fixed safe planner error code/message, never raw exception details.
+- Correct public ownership, package authorship, and repository references to Brian Gorzelic / bgorzelic.
 
 ## [0.3.0] - 2026-11-17
 ### Fixed
@@ -28,7 +33,6 @@ All notable changes to RepoHunter are documented here. Format follows
 - Store: re-evaluating a repo keeps its category, video sources and Gate-1 plan; a failed plan
   shows an error instead of hanging on "planning"; the UI waits for slow plans.
 
->>>>>>> 91f7d34 (feat: add local code explorer and repository-aware map guide)
 ### Added
 - MCP `evaluate_repo` now returns `signals`: a keyword scan of release notes from the last 90 days
   and published security advisories from the last 180 days. A privacy or security incident (data
