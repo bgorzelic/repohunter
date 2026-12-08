@@ -128,6 +128,8 @@ repohunter decide <owner/repo> approve|reject
 repohunter profiles                   list the project lenses in your config
 repohunter refresh                    re-evaluate everything in your seed list
 repohunter serve                      UI + API on http://127.0.0.1:8130
+repohunter explore                    local 3-D map of the repo you are in (files, imports, authorship)
+repohunter verify-scope --scope FILE  check a change stayed inside a saved agent scope
 ```
 
 Add `--profile <name>` to any command to evaluate against a different configured project —
@@ -138,30 +140,52 @@ Add `--profile <name>` to any command to evaluate against a different configured
 [`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter-mcp`, or `/plugin install repohunter` in
 Claude Code. Same engine, wired into your agent instead of your terminal.
 
-## Explore RepoHunter in 3-D locally
+## Explore any local repository in 3-D
 
 ```sh
-python3 repohunter.py explore --repo . --port 8768
+cd your-repo
+repohunter explore
 ```
 
-Open `http://127.0.0.1:8768/` in a browser—not the HTML file directly. The local server provides the
-map API. This source-checkout feature has not been published in a new release.
+One command: it maps the Git checkout you are in, picks a free local port, and opens your browser.
+Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter explore`.
+Use `--repo PATH` for another checkout and `--no-open` to skip the browser. It serves on loopback only.
 
 The miniature city groups files into role districts and parent-folder neighborhoods. Search reframes
 the visible city; selecting a building focuses its static import connections. Choose **For every visible
 file** for the full visible graph or **Hide the lines** for the skyline. Flat map is truly top-down.
 
 Start with **Explain this map**, a repository-aware guide for project owners. The highlight views
-cover connected files (Blast radius), changed files (Working-tree diff), and files to review for
-testing (Untested hotspots). The File Inspector shows source locations, hashes, Git status, importers,
+cover connected files (Blast radius), changed files (Working-tree diff), files to review for
+testing (Untested hotspots), and Human vs AI-marked code, which counts lines by whether their commit
+names an AI tool. That last view reads commit metadata; a repository with no such markers shows as
+all human, whoever wrote it. The File Inspector shows source locations, hashes, Git status, importers,
 dependencies and direct test imports. **Copy Agent Scope** and **Export Worktree Brief** produce
 snapshot-bound advisory scopes; they do not enforce permissions or create worktrees.
 
-Python analysis needs no dependencies. TypeScript/JavaScript analysis optionally uses an existing,
-trusted local TypeScript compiler. No target application code is executed. Building height represents
+Connections are drawn for Python with no dependencies, and for TypeScript/JavaScript when a trusted
+TypeScript compiler is installed (one inside the mapped repo is only used with
+`--trust-repo-typescript`). Rust, Go, Swift, Kotlin and other languages are mapped as files, with
+authorship, but without import connections yet, so a mostly-Rust repository shows a city with no lines.
+No target application code is executed, and a repository whose own Git config defines filter, diff or
+gpg commands is refused instead of mapped. Building height represents
 scaled physical line count—not quality, complexity or security. Missing test-import links are not
 proof of absent tests. [Read the explorer guide](docs/explorer.md) for setup, limits and static export,
 or the [verification matrix](tests/TEST_PLAN.md). Nothing is published by these commands.
+
+### Check that an agent stayed in scope
+
+Save the JSON from **Copy Agent Scope**, let the agent work, then:
+
+```sh
+repohunter verify-scope --scope agent_scope.json
+```
+
+It fails if any changed, added or deleted path is outside the scope's `allowed_paths`, or if the code
+the scope was built from had already moved. For pull requests there is a GitHub Action,
+`bgorzelic/repohunter/actions/verify-scope`, which reads the scope from the base commit so a change
+cannot widen its own gate. It checks which paths changed, not what the change does.
+[Details](docs/explorer.md#verify-a-change-against-a-saved-scope).
 
 ## Roadmap
 
