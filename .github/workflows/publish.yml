@@ -29,6 +29,10 @@ jobs:
           python -m venv /tmp/smoke
           /tmp/smoke/bin/pip install dist/*.whl
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | /tmp/smoke/bin/repohunter-mcp | grep -q evaluate_repo
+      - name: Smoke test the explorer (packaged static assets and helper)
+        run: |
+          /tmp/smoke/bin/repohunter explore --repo . --export /tmp/smoke-demo
+          test -s /tmp/smoke-demo/index.html && test -s /tmp/smoke-demo/app.js
       - uses: actions/upload-artifact@v4
         with:
           name: dist
