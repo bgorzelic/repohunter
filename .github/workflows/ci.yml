@@ -75,3 +75,31 @@ jobs:
           head: ${{ steps.fixture.outputs.bad }}
       - name: Require that failure
         run: test "${{ steps.bad.outcome }}" = "failure"
+
+  browser:
+    name: explorer browser suites
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned browser driver outside the checkout
+        run: npm install --prefix "$RUNNER_TEMP/pw" --no-save --ignore-scripts playwright-core@1.63.0
+      - name: Click through the explorer on this repository's own map
+        env:
+          CHROME: /usr/bin/google-chrome
+          REPOHUNTER_TEST_URL: http://127.0.0.1:8768/
+        run: |
+          set -euo pipefail
+          export REPOHUNTER_PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright-core/index.mjs"
+          python3 -m repohunter_explorer --repo . --port 8768 --no-open > "$RUNNER_TEMP/explorer.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            curl -fsS -o /dev/null "${REPOHUNTER_TEST_URL}api/map.json" && break
+            sleep 1
+          done
+          curl -fsS -o /dev/null "${REPOHUNTER_TEST_URL}api/map.json" || { cat "$RUNNER_TEMP/explorer.log"; exit 1; }
+          node --test tests/test_ux_browser.mjs tests/test_guide_browser.mjs | tee "$RUNNER_TEMP/browser.log"
+          # These suites skip themselves when the URL or driver is missing; a skip must not read as a pass.
+          grep -qx 'ℹ skipped 0' "$RUNNER_TEMP/browser.log"
+          grep -qx 'ℹ tests 4' "$RUNNER_TEMP/browser.log"
+

@@ -40,3 +40,7 @@ REPOHUNTER_SCREENSHOTS writes screenshots outside the repository. No dependencie
 Set REPOHUNTER_TYPESCRIPT to a trusted installed `typescript/lib/typescript.js` when tsc is unavailable
 or broken. Compiler-dependent tests skip explicitly without a working compiler; a skip is not proof of
 TypeScript support. Browser snapshots are source evidence, not runtime-service or test-coverage proof.
+
+CI runs `tests/test_ux_browser.mjs` and `tests/test_guide_browser.mjs` on every pull request against this
+repository's own map (job `explorer browser suites`), and fails if either skips. `tests/test_decision_browser.mjs`
+and `tests/test_explorer_browser.mjs` assert on files of the private Spooky checkout, so they remain local-only.
