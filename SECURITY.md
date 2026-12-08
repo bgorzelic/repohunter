@@ -33,6 +33,23 @@ a repo's free-text description, so RepoHunter cannot be used as an injection vec
 Brian Gorzelic owns RepoHunter and is accountable for its releases and security fixes. Code may be
 drafted with AI assistance; it ships under his name.
 
+## Plan approvals and error handling
+
+Plans are bound to a SHA-256 fingerprint of the stored evaluation and active project profile.
+Discovery labels, source links, and workflow state are excluded. Changed evidence, including license,
+release, repository push time, safety results, scores, or dossier content, invalidates the approval.
+The check runs on individual evaluation, bulk refresh, and approval. Legacy plans with no fingerprint
+require regeneration. Results from superseded or changed in-flight evaluations cannot restore approval.
+
+The fingerprint detects changes in collected evidence; it does not prove upstream code is unchanged,
+authenticate evidence, or replace pinning and reviewing the adopted commit. Changes not fetched by
+RepoHunter cannot be detected. Re-plan whenever the target version, hardware, or requirements change.
+
+Planner failures persist only `PLANNER_FAILED` and fixed recovery text. Planner backend diagnostics
+also omit raw exception details, URLs, request data, and subprocess stderr. The browser never renders
+the stored exception field, including from older error records. Historical stores and logs are not
+rewritten by this change; handle any known secret exposure through rotation before redaction.
+
 ## Reporting a vulnerability
 Please **do not** open a public issue for security problems. Instead, use GitHub's
 **private vulnerability reporting** on this repository (Security → *Report a vulnerability*).

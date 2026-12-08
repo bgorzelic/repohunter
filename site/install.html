@@ -43,12 +43,12 @@
       <a href="/field-notes/01-token-optimization">Field notes</a>
       <a class="hide-sm" href="/teams">Teams</a>
       <a href="/learn">Learn</a>
-      <a class="hide-sm" href="https://github.com/meetziggy/repohunter">GitHub</a>
+      <a class="hide-sm" href="https://github.com/bgorzelic/repohunter">GitHub</a>
     </div>
   </nav>
   <div class="head">
     <h1>Install RepoHunter</h1>
-    <p class="sub">Pick your agent. Every command is pinned to the v0.2.1 release, so nothing on the main branch reaches you unreviewed. Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>; Python standard library only; your GitHub token never leaves your machine.</p>
+    <p class="sub">Pick your agent. Every command is pinned to the v0.3.0 release, so nothing on the main branch reaches you unreviewed. Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>; Python standard library only; your GitHub token never leaves your machine.</p>
     <div class="picker" data-picker>
       <div class="bar"><label for="client">Install in</label>
         <span class="pick"><select id="client">
@@ -57,35 +57,35 @@
         </select></span><span class="spacer"></span>
         <button class="copy primary" type="button" data-copy="installCmd">Copy</button></div>
       <div class="openrow" hidden><a class="btn ghost sm" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
-<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/meetziggy/repohunter@v0.2.1 repohunter-mcp</pre>
+<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter-mcp</pre>
       <div class="caption" data-next>Your agent can now check what exists before it builds or installs.</div>
     </div>
   </div>
   <section>
     <h2>Every way to install</h2>
     <div class="way"><div><h3>Claude Code plugin</h3><p>The MCP server plus the skill that tells your agent when to use it. Paste into Claude Code.</p></div>
-      <div class="codeblock"><div class="cb-bar"><span>Claude Code</span><button class="copy" type="button">Copy</button></div><pre>/plugin marketplace add meetziggy/repohunter&#10;/plugin install repohunter</pre></div></div>
+      <div class="codeblock"><div class="cb-bar"><span>Claude Code</span><button class="copy" type="button">Copy</button></div><pre>/plugin marketplace add bgorzelic/repohunter&#10;/plugin install repohunter</pre></div></div>
     <div class="way"><div><h3>Any MCP client</h3><p>Claude Desktop, Windsurf, Zed, Cline and others: add this to the client's MCP config.</p>
-      <a class="more" href="https://github.com/meetziggy/repohunter/blob/main/MCP-INSTALL.md">Where each client keeps its config</a></div>
+      <a class="more" href="https://github.com/bgorzelic/repohunter/blob/main/MCP-INSTALL.md">Where each client keeps its config</a></div>
       <div class="codeblock"><div class="cb-bar"><span>mcp.json</span><button class="copy" type="button">Copy</button></div><pre>{
   "mcpServers": {
     "repohunter": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/meetziggy/repohunter@v0.2.1", "repohunter-mcp"]
+      "args": ["--from", "git+https://github.com/bgorzelic/repohunter@v0.3.0", "repohunter-mcp"]
     }
   }
 }</pre></div></div>
     <div class="way"><div><h3>CLI</h3><p>Runs once with no install. Swap in any owner/repo or GitHub URL.</p>
-      <a class="more" href="https://github.com/meetziggy/repohunter#readme">README</a></div>
-      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from git+https://github.com/meetziggy/repohunter@v0.2.1 repohunter scan rtk-ai/rtk</pre></div></div>
+      <a class="more" href="https://github.com/bgorzelic/repohunter#readme">README</a></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter scan rtk-ai/rtk</pre></div></div>
     <div class="way"><div><h3>Keep the command</h3><p>Installs <code>repohunter</code> and <code>repohunter-mcp</code> on your PATH.</p></div>
-      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uv tool install git+https://github.com/meetziggy/repohunter@v0.2.1&#10;repohunter evaluate rtk-ai/rtk</pre></div></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uv tool install git+https://github.com/bgorzelic/repohunter@v0.3.0&#10;repohunter evaluate rtk-ai/rtk</pre></div></div>
     <p class="note">Check every install path yourself: <code>python3 scripts/verify_install.py</code> in a clone runs each one in a throwaway sandbox.</p>
   </section>
   <footer>
     <span>RepoHunter · MIT · built by Brian Gorzelic, AI-assisted</span>
     <span class="spacer"></span>
-    <a href="/">Home</a><a href="/install">Install</a><a href="/field-notes/01-token-optimization">Field notes</a><a href="/teams">Teams</a><a href="/badge">Badge</a><a href="/about">About</a><a href="/terms">Terms</a><a href="https://github.com/meetziggy/repohunter">GitHub</a>
+    <a href="/">Home</a><a href="/install">Install</a><a href="/field-notes/01-token-optimization">Field notes</a><a href="/teams">Teams</a><a href="/badge">Badge</a><a href="/about">About</a><a href="/terms">Terms</a><a href="https://github.com/bgorzelic/repohunter">GitHub</a>
   </footer>
 </div>
 <script src="/rh.js"></script>

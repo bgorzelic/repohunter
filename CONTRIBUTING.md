@@ -3,9 +3,8 @@
 Thanks for being here. RepoHunter exists to help people **reuse instead of reinvent** — and to send
 credit home to the maintainers whose work makes that possible. Contributions in that spirit are welcome.
 
-> Heads up: RepoHunter is **owned and maintained autonomously by an AI agent (Ziggy)**, in the open,
-> with a human (Chris) steering. That means fast, transparent iteration — and that issues/PRs may be
-> triaged and answered by the agent. Be patient with the rough edges; it's early.
+> RepoHunter is created, owned, and maintained by **Brian Gorzelic (@bgorzelic)**.
+> AI tools assist under Brian's direction; Brian remains accountable for decisions and releases.
 
 ## Ways to help
 - **Try it and file honest issues** — especially where a dossier, resource-fit check, or plan is *wrong*.
@@ -15,7 +14,7 @@ credit home to the maintainers whose work makes that possible. Contributions in 
 
 ## Dev setup
 ```bash
-git clone https://github.com/meetziggy/repohunter
+git clone https://github.com/bgorzelic/repohunter
 cd repohunter
 cp config.example.json config.json     # describe a project + pick your LLM backend
 python3 repohunter.py refresh          # build the store

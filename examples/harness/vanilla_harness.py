@@ -14,7 +14,7 @@ Exit codes: only 0 means approved. Treat any nonzero exit, including 1 (error), 
 The gate uses the score verdict only: the license and security overlays that the CLI applies are
 not applied by the MCP evaluate_repo tool, so a repo with no license can still be allowed.
 
-Set REPOHUNTER_MCP to change the server command (default: the pinned v0.2.1 release via uvx).
+Set REPOHUNTER_MCP to change the server command (default: the pinned v0.3.0 release via uvx).
 """
 import argparse
 import json
@@ -25,7 +25,7 @@ import sys
 
 SERVER = os.environ.get(
     "REPOHUNTER_MCP",
-    "uvx --from git+https://github.com/meetziggy/repohunter@v0.2.1 repohunter-mcp")
+    "uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter-mcp")
 RANK = {"GO": 0, "MAYBE": 1, "SKIP": 2}
 
 

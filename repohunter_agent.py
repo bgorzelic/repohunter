@@ -37,7 +37,7 @@ def agent_card(base_url: str) -> dict[str, Any]:
             "candidate discovery, and factual public-work summaries."
         ),
         "url": base_url.rstrip("/"),
-        "version": "0.1.0",
+        "version": repohunter_mcp.__version__,
         "provider": {"organization": "RepoHunter", "url": "https://repohunter.dev"},
         "capabilities": {"streaming": False, "pushNotifications": False},
         "auth": {"schemes": ["bearer"]},

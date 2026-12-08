@@ -6,11 +6,11 @@ When to use it: before writing a feature that open source may already provide, b
 
 ## Install
 
-- Claude Code (MCP server): `claude mcp add repohunter -- uvx --from git+https://github.com/meetziggy/repohunter@v0.2.1 repohunter-mcp`
-- Claude Code (plugin: server plus the skill that tells the agent when to use it): `/plugin marketplace add meetziggy/repohunter` then `/plugin install repohunter`
-- Codex: `codex mcp add repohunter -- uvx --from git+https://github.com/meetziggy/repohunter@v0.2.1 repohunter-mcp`
-- Any MCP client (Cursor, VS Code, Claude Desktop, Windsurf, Zed, Cline): stdio server, command `uvx`, args `["--from", "git+https://github.com/meetziggy/repohunter@v0.2.1", "repohunter-mcp"]`
-- CLI, no install: `uvx --from git+https://github.com/meetziggy/repohunter@v0.2.1 repohunter scan rtk-ai/rtk` (swap in any owner/repo or GitHub URL)
+- Claude Code (MCP server): `claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter-mcp`
+- Claude Code (plugin: server plus the skill that tells the agent when to use it): `/plugin marketplace add bgorzelic/repohunter` then `/plugin install repohunter`
+- Codex: `codex mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter-mcp`
+- Any MCP client (Cursor, VS Code, Claude Desktop, Windsurf, Zed, Cline): stdio server, command `uvx`, args `["--from", "git+https://github.com/bgorzelic/repohunter@v0.3.0", "repohunter-mcp"]`
+- CLI, no install: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter scan rtk-ai/rtk` (swap in any owner/repo or GitHub URL)
 
 Requires [uv](https://docs.astral.sh/uv/). Not yet published on PyPI. An optional `GITHUB_TOKEN` raises rate limits; it stays on the user's machine.
 
@@ -33,9 +33,9 @@ Results carry an `evidence` block (sources, method, limits) and mark repo-author
 - [Homepage](https://repohunter.dev/): what it is, a live check, install
 - [Field Notes 01](https://repohunter.dev/field-notes/01-token-optimization): a build-vs-reuse token test, 23 agent runs, raw data
 - [Install, every client](https://repohunter.dev/install)
-- [README and docs](https://github.com/meetziggy/repohunter#readme)
-- [MCP install guide, per client](https://github.com/meetziggy/repohunter/blob/main/MCP-INSTALL.md)
-- [Source code](https://github.com/meetziggy/repohunter) (MIT)
+- [README and docs](https://github.com/bgorzelic/repohunter#readme)
+- [MCP install guide, per client](https://github.com/bgorzelic/repohunter/blob/main/MCP-INSTALL.md)
+- [Source code](https://github.com/bgorzelic/repohunter) (MIT)
 - [Per-repo report](https://repohunter.dev/r/ollama/ollama): `https://repohunter.dev/r/<owner>/<repo>`, a shareable live verdict
 - [Teams: dependency and agent supply-chain audit](https://gorzelic.net/contact)
 

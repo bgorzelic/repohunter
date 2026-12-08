@@ -12,6 +12,8 @@ Skills:
 
 MIT (c) 2026 Brian Gorzelic.
 """
+__version__ = "0.3.0"  # keep in step with pyproject.toml (test_versions_match)
+
 import json
 import math
 import os
@@ -84,8 +86,10 @@ def _desc(text):
 def gh(path):
     req = urllib.request.Request("https://api.github.com" + path,
                                  headers={"User-Agent": UA, "Accept": "application/vnd.github+json"})
-    if GHTOK:
-        req.add_header("Authorization", "Bearer " + GHTOK)
+    # A long-lived MCP process can predate the user signing in through gh.
+    token = GHTOK or _token()
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
     try:
         with urllib.request.urlopen(req, timeout=25) as r:
             return json.loads(r.read().decode("utf-8", "ignore"))
@@ -94,7 +98,7 @@ def gh(path):
             reset = int(e.headers.get("X-RateLimit-Reset") or 0)
             wait = max(0, reset - int(time.time()))
             raise RuntimeError("GitHub rate limit reached (%s); resets in about %d s. %s" % (
-                "authenticated" if GHTOK else "unauthenticated: set GITHUB_TOKEN or run 'gh auth login'", wait,
+                "authenticated" if token else "unauthenticated: set GITHUB_TOKEN or run 'gh auth login'", wait,
                 "Retry after the reset.")) from None
         raise
 
@@ -103,8 +107,10 @@ def gh_text(path, limit=6000):
     """Raw text endpoint (README). Returns '' on any failure: it only ever adds evidence."""
     req = urllib.request.Request("https://api.github.com" + path,
                                  headers={"User-Agent": UA, "Accept": "application/vnd.github.raw"})
-    if GHTOK:
-        req.add_header("Authorization", "Bearer " + GHTOK)
+    # A long-lived MCP process can predate the user signing in through gh.
+    token = GHTOK or _token()
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
     try:
         with urllib.request.urlopen(req, timeout=25) as r:
             return r.read(limit).decode("utf-8", "ignore")
@@ -486,7 +492,7 @@ def main():
             continue
         method, mid = msg.get("method"), msg.get("id")
         if method == "initialize":
-            _send(mid, {"protocolVersion": "2024-11-05", "serverInfo": {"name": "repohunter", "version": "0.1.0"},
+            _send(mid, {"protocolVersion": "2024-11-05", "serverInfo": {"name": "repohunter", "version": __version__},
                         "capabilities": {"tools": {}}})
         elif method == "notifications/initialized":
             continue

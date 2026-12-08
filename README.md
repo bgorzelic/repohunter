@@ -12,7 +12,7 @@
 
 <p align="center">
   <i>Built on open source. Kept open source. Given back.</i><br>
-  <sub>Built by <b>Brian Gorzelic</b> with AI assistance (his agent, Ziggy), under his direction. Brian owns the project and is accountable for every release. Chris Gorzelic contributed testing and product feedback.</sub>
+  <sub>Created, owned, and maintained by <b>Brian Gorzelic</b> (<a href="https://github.com/bgorzelic">@bgorzelic</a>). AI-assisted, human-directed, and human-accountable.</sub>
 </p>
 
 ---
@@ -81,7 +81,7 @@ _(An automated builder that runs the plan and opens the PR for you is on the roa
   OpenAI / OpenRouter via config. Your call, your keys.
 - **Built on open source, released to everyone** — MIT. RepoHunter is the reuse-first idea applied to
   itself: assembled from community repos + open APIs, and given back.
-- **AI-assisted, human-owned** — Ziggy drafts fixes and features; Brian reviews them and owns what ships.
+- **AI-assisted, human-owned** — Brian directs the work, reviews changes, and owns what ships.
 - **Fewer tokens, smaller bill, less carbon** — every token an AI generates burns real energy, and
   regenerating code that already exists is redundant compute for zero new value. Adopting proven code
   means you skip the compute, the API bill, and the energy behind it. The greenest code is the code
@@ -93,20 +93,20 @@ _(An automated builder that runs the plan and opens the PR for you is on the roa
 **Fastest — no clone, one command:**
 
 ```bash
-uvx --from git+https://github.com/meetziggy/repohunter@v0.2.1 repohunter scan <owner/repo>
+uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter scan <owner/repo>
 ```
 
 **To keep using it — install it properly:**
 
 ```bash
-uv tool install git+https://github.com/meetziggy/repohunter@v0.2.1   # or: pipx install git+https://...
+uv tool install git+https://github.com/bgorzelic/repohunter@v0.3.0   # or: pipx install git+https://...
 repohunter profiles                                            # confirm it's on your PATH
 ```
 
 **To hack on it:**
 
 ```bash
-git clone https://github.com/meetziggy/repohunter
+git clone https://github.com/bgorzelic/repohunter
 cd repohunter
 cp config.example.json config.json      # describe YOUR project + pick your LLM backend
 python3 repohunter.py refresh           # build the store from your seed list
@@ -134,7 +134,7 @@ Add `--profile <name>` to any command to evaluate against a different configured
 `config.json` to switch between what you're juggling.
 
 **As an MCP server or Claude Code plugin, instead of the CLI:** see
-[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/meetziggy/repohunter@v0.2.1 repohunter-mcp`, or `/plugin install repohunter` in
+[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.3.0 repohunter-mcp`, or `/plugin install repohunter` in
 Claude Code. Same engine, wired into your agent instead of your terminal.
 
 ## Explore RepoHunter in 3-D locally

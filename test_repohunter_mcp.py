@@ -320,5 +320,18 @@ class ReadmeRelevance(unittest.TestCase):
         self.assertIn("skills", kws)
 
 
+class VersionsMatch(unittest.TestCase):
+    def test_versions_match(self):
+        import json, os, re
+        here = os.path.dirname(os.path.abspath(__file__))
+        py = re.search(r'^version = "([^"]+)"', open(os.path.join(here, "pyproject.toml")).read(), re.M).group(1)
+        self.assertEqual(mcp.__version__, py)
+        plugin = json.load(open(os.path.join(here, ".claude-plugin", "plugin.json")))
+        self.assertEqual(plugin["version"], py)
+        self.assertTrue(any(("@v" + py) in a for a in json.dumps(plugin).split('"')),
+                        "plugin install must pin the current release tag")
+
+
 if __name__ == "__main__":
     unittest.main()
+
