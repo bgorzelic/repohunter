@@ -98,6 +98,36 @@ class Explorer(unittest.TestCase):
             self.explorer.build_map(self.root)
         self.assertFalse(marker.exists(), 'a repo-configured textconv driver was executed')
 
+    def _sign_head_with_fake_signature(self):
+        raw = self.git('cat-file', 'commit', 'HEAD')
+        headers, _, message = raw.partition('\n\n')
+        signature = 'gpgsig -----BEGIN PGP SIGNATURE-----\n \n AAAA\n -----END PGP SIGNATURE-----'
+        signed = subprocess.run(['git', '-C', str(self.root), 'hash-object', '-t', 'commit', '-w', '--stdin'],
+                                input=headers + '\n' + signature + '\n\n' + message + '\n', text=True,
+                                capture_output=True, check=True).stdout.strip()
+        self.git('update-ref', 'HEAD', signed)
+
+    def test_signature_verification_cannot_run_a_gpg_program(self):
+        marker = self.root.parent / (self.root.name + '-gpg-ran')
+        gpg = self.root.parent / (self.root.name + '-gpg.sh')
+        gpg.write_text('#!/bin/sh\ntouch "%s"\n' % marker)
+        gpg.chmod(0o755)
+        self.addCleanup(lambda: [f.unlink(missing_ok=True) for f in (gpg, marker)])
+        self._sign_head_with_fake_signature()  # git only calls gpg for commits that carry a signature
+        self.git('config', 'log.showSignature', 'true')
+        # A repo-defined program is refused outright.
+        self.git('config', 'gpg.program', str(gpg))
+        with self.assertRaises(self.explorer.RepoCommandConfig):
+            self.explorer.build_map(self.root)
+        self.git('config', '--unset', 'gpg.program')
+        # A program from the user's own config is trusted, but log.showSignature must still be off.
+        global_config = self.root.parent / (self.root.name + '-global-gpg.cfg')
+        global_config.write_text('[gpg]\n\tprogram = %s\n' % gpg)
+        self.addCleanup(lambda: global_config.unlink(missing_ok=True))
+        with unittest.mock.patch.dict('os.environ', {'GIT_CONFIG_GLOBAL': str(global_config)}):
+            self.explorer.build_map(self.root)
+        self.assertFalse(marker.exists(), 'git log ran a gpg program to verify signatures')
+
     def test_filter_drivers_from_included_and_worktree_config_are_refused(self):
         marker = self._filter_marker()
         include = self.root.parent / (self.root.name + '-include.cfg')

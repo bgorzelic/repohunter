@@ -71,7 +71,7 @@ def map_digest(nodes, edges, analyzer, typescript_version):
 # without enumerating them, so a repo whose own (local or worktree) config defines one is refused;
 # drivers from the user's global/system config, such as git-lfs, are theirs and stay allowed.
 _GIT_NO_EXEC = ('-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null',
-                '-c', 'diff.external=', '-c', 'core.pager=cat')
+                '-c', 'diff.external=', '-c', 'core.pager=cat', '-c', 'log.showSignature=false')
 _REPO_SCOPES = ('local', 'worktree')
 
 
@@ -97,9 +97,10 @@ def refuse_repo_filters(root):
         last = lowered.rsplit('.', 1)[-1]
         # git blame runs diff textconv drivers and cannot be told not to, so those are refused too.
         if scope in _REPO_SCOPES and ((lowered.startswith('filter.') and last in ('clean', 'smudge', 'process'))
-                                      or (lowered.startswith('diff.') and last in ('textconv', 'command'))):
+                                      or (lowered.startswith('diff.') and last in ('textconv', 'command'))
+                                      or (lowered.startswith('gpg.') and last == 'program')):
             raise RepoCommandConfig(
-                'This repository\'s own git config defines a filter or diff command (%s config: %s). '
+                'This repository\'s own git config defines a filter, diff or gpg program command (%s config: %s). '
                 'Git could run it while reading the checkout, so the explorer will not map it. '
                 'Remove that entry or map a clean checkout.' % (scope, key))
 
@@ -144,7 +145,7 @@ def _classify_commits(root):
     'unmarked' means no marker, but made on/after the repo's first marked commit, so it cannot be
     called human. Author names are matched, never kept.
     """
-    raw = _git(root, 'log', f'--max-count={MAX_COMMITS}', '--format=%x1e%H%x1f%at%x1f%an <%ae>%x1f%B').decode(
+    raw = _git(root, 'log', '--no-show-signature', f'--max-count={MAX_COMMITS}', '--format=%x1e%H%x1f%at%x1f%an <%ae>%x1f%B').decode(
         'utf-8', 'replace')
     parsed = []
     for record in raw.split('\x1e'):

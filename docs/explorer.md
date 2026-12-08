@@ -25,7 +25,7 @@ Pass `--trust-repo-typescript` to use it anyway.
 Reading a checkout runs git, and a repository's own config can name commands git would run
 (fsmonitor, hooks, external diff, clean/smudge/process filters). The explorer switches off the first
 four and refuses to map a repository whose local or worktree config (including included files)
-defines a filter or diff textconv/command driver (blame runs textconv), with a message naming the entry. Filters from your own global or system
+defines a filter or diff textconv/command driver (blame runs textconv) or `gpg.*.program` (signature checks run it), with a message naming the entry. Filters from your own global or system
 config, such as git-lfs, are allowed.
 The viewer and Python analysis need no Node runtime, CDN, third-party renderer, API credential, model,
 telemetry or internet access. TypeScript/JavaScript AST analysis optionally uses an already installed
