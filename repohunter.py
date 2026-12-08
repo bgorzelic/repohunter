@@ -1258,6 +1258,8 @@ USAGE = """RepoHunter — reuse, don't reinvent.
   repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
   repohunter explore [--repo PATH] [--no-open] [--port N] [--trust-repo-typescript]
                                          local 3-D map of file and import evidence
+  repohunter verify-scope --scope FILE [--base REF] [--head REF] [--scope-at-base] [--json]
+                                         check a change stayed inside a saved agent scope
   repohunter profiles                    list the project lenses in your config
 
 Global:
@@ -1274,6 +1276,9 @@ def main(argv=None):
     if cmd == "explore":
         from repohunter_explorer import main as explore
         return explore(a)
+    if cmd == "verify-scope":
+        from repohunter_explorer.verify_scope import main as verify_scope
+        return verify_scope(a)
     if cmd in ("help", "-h", "--help"):
         print(USAGE)
         return 0
