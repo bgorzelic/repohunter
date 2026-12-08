@@ -5,7 +5,15 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
+- Explorer authorship lens: per-file human vs AI-marked line counts from `git blame` joined to commit
+  metadata, shown as a map lens. Counts are evidence of commit markers, not proof of who wrote a line.
+- Console scripts `repohunter`, `repohunter-mcp`, `repohunter-agent` and `repohunter-artifacts`, an MCP
+  registry manifest (`server.json`), and a release-triggered PyPI publish workflow. Not yet on PyPI;
+  install from the `v0.3.0` git tag.
+- CI runs the explorer browser suites in headless Chrome and fails on skipped tests.
 - `repohunter verify-scope` and a `actions/verify-scope` GitHub Action: check that a change stayed inside
   a saved `repohunter.agent-scope.v1` file and that the scope's evidence hashes were still current.
   Read-only; exit 0 in scope, 1 outside scope or stale, 2 could not verify.
@@ -14,29 +22,6 @@ All notable changes to RepoHunter are documented here. Format follows
   Runs on loopback without repository code execution, external renderer, telemetry, or models.
 - Optional local TypeScript/JavaScript compiler-AST mapping, conservative relative import resolution,
   and prominent source-scope/parse/unresolved warnings. Includes TSX/JSX/MJS and source-linked re-exports.
-
-### Fixed
-- Make the map explanation work with the currently loaded repository, including non-RepoHunter
-  and empty snapshots. Add clearer control labels/help, keyboard navigation and context restoration;
-  keep detailed parser evidence optional without hiding the partial-map warning.
-- Size explorer districts from file counts, fit their initial framing, and make Flat map truly
-  axis-aligned orthographic with orbit disabled. Show one selected-file canvas label and reset
-  inspector scrolling when following an import.
-- Bind plans and approvals to evaluated evidence and the project profile. Re-evaluation and refresh
-  invalidate changed or legacy unbound plans; stale plans require regeneration and renewed approval.
-- Reject approval without a current plan and discard planner results superseded during generation.
-- Store and display only a fixed safe planner error code/message, never raw exception details.
-- Correct public ownership, package authorship, and repository references to Brian Gorzelic / bgorzelic.
-
-## [0.3.0] - 2026-11-17
-### Fixed
-- The MCP server and A2A agent card report the real package version (they said 0.1.0).
-- Every install command (site, plugin, README, MCP-INSTALL, skills, llms.txt) now pins v0.3.0, so
-  installs get the November MCP fixes below instead of the October v0.2.1.
-- Store: re-evaluating a repo keeps its category, video sources and Gate-1 plan; a failed plan
-  shows an error instead of hanging on "planning"; the UI waits for slow plans.
-
-### Added
 - MCP `evaluate_repo` now returns `signals`: a keyword scan of release notes from the last 90 days
   and published security advisories from the last 180 days. A privacy or security incident (data
   leaving the machine without consent, exfiltration, leaked secrets, or a published advisory) caps
@@ -57,14 +42,38 @@ All notable changes to RepoHunter are documented here. Format follows
   for forks.
 - MCP relevance now counts README keyword hits (4 points each, capped at 24, description hits stay
   at 12). `evaluate_repo` only; `find_repos` does not fetch READMEs.
+- 7 regression tests in `test_repohunter_mcp.py`, one per failure mode above (118 tests total);
+  evidence `formula_version` is now `repohunter-mcp-0.2`
+- Soak-week hardening + full docs (see `SOAK_WEEK.md`)
+- Landing-page guided walkthrough + larger hero logo
+- Green **"compute saved ≈ energy ≈ CO₂ avoided"** estimate on adoptions _(planned)_
+- Port the visual store (walkthrough + Map) fully into the standalone build
 
 ### Changed
+- The distribution is named `repohunter` (was `repohunter-mcp`).
+- CI is pinned to `ubuntu-24.04` so the Python 3.9 job keeps running.
 - Words that describe the asker rather than the domain ("user", "wanting", "solo", "consulting",
   and similar) are no longer relevance keywords.
 - The evidence limit now reads "Code-level security vulnerabilities ... are not checked", since
   release notes and advisories are now scanned.
 
 ### Fixed
+- Make the map explanation work with the currently loaded repository, including non-RepoHunter
+  and empty snapshots. Add clearer control labels/help, keyboard navigation and context restoration;
+  keep detailed parser evidence optional without hiding the partial-map warning.
+- Size explorer districts from file counts, fit their initial framing, and make Flat map truly
+  axis-aligned orthographic with orbit disabled. Show one selected-file canvas label and reset
+  inspector scrolling when following an import.
+- Bind plans and approvals to evaluated evidence and the project profile. Re-evaluation and refresh
+  invalidate changed or legacy unbound plans; stale plans require regeneration and renewed approval.
+- Reject approval without a current plan and discard planner results superseded during generation.
+- Store and display only a fixed safe planner error code/message, never raw exception details.
+- Correct public ownership, package authorship, and repository references to Brian Gorzelic / bgorzelic.
+- The MCP server and A2A agent card report the real package version (they said 0.1.0).
+- Every install command (site, plugin, README, MCP-INSTALL, skills, llms.txt) now pins v0.3.0, so
+  installs get the November MCP fixes below instead of the October v0.2.1.
+- Store: re-evaluating a repo keeps its category, video sources and Gate-1 plan; a failed plan
+  shows an error instead of hanging on "planning"; the UI waits for slow plans.
 - MCP `find_repos`: spam and SEO repos with no query overlap in their own metadata could outrank
   relevant repos (a 150-star SQL dump beat the actual Wi-Fi design app for "wifi site survey
   design", measured 2026-10-31). Every candidate now must overlap the query in its
@@ -79,14 +88,12 @@ All notable changes to RepoHunter are documented here. Format follows
   like "rf" stay word-boundary-only and no longer match inside words like "performance"
 - MCP search page size 8 -> 15 for recall before the overlap filter
 
-### Added
-- 7 regression tests in `test_repohunter_mcp.py`, one per failure mode above (118 tests total);
-  evidence `formula_version` is now `repohunter-mcp-0.2`
-
-- Soak-week hardening + full docs (see `SOAK_WEEK.md`)
-- Landing-page guided walkthrough + larger hero logo
-- Green **"compute saved ≈ energy ≈ CO₂ avoided"** estimate on adoptions _(planned)_
-- Port the visual store (walkthrough + Map) fully into the standalone build
+### Security
+- The explorer and `verify-scope` run git with fsmonitor, hooks, external diff, pager and signature
+  display disabled, and refuse a repository whose own (local or worktree) config defines a
+  clean/smudge/process filter, a diff textconv/command driver, or a `gpg.*.program`. Opening an
+  untrusted checkout could otherwise run a command from its config. Global and system config
+  (for example git-lfs) is still allowed.
 
 ## [0.2.1] — 2026-10-04
 ### Fixed
