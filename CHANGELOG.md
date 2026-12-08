@@ -90,8 +90,9 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ### Security
 - The explorer and `verify-scope` run git with fsmonitor, hooks, external diff, pager and signature
-  display disabled, and refuse a repository whose own (local or worktree) config defines a
-  clean/smudge/process filter, a diff textconv/command driver, or a `gpg.*.program`. Opening an
+  display disabled. The explorer, and `verify-scope` when it compares working files, refuse a
+  repository whose own (local or worktree) config defines a clean/smudge/process filter, a diff
+  textconv/command driver, or a `gpg.*.program`. Opening an
   untrusted checkout could otherwise run a command from its config. Global and system config
   (for example git-lfs) is still allowed.
 
