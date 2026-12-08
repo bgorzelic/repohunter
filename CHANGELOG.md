@@ -5,7 +5,20 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- Local `repohunter explore`: orbitable 3-D file map, Python AST import/definition evidence,
+  searchable file list, flat view, snapshot hashes, guided self-inspection, and static demo export.
+  Runs on loopback without repository code execution, external renderer, telemetry, or models.
+- Optional local TypeScript/JavaScript compiler-AST mapping, conservative relative import resolution,
+  and prominent source-scope/parse/unresolved warnings. Includes TSX/JSX/MJS and source-linked re-exports.
+
 ### Fixed
+- Make the map explanation work with the currently loaded repository, including non-RepoHunter
+  and empty snapshots. Add clearer control labels/help, keyboard navigation and context restoration;
+  keep detailed parser evidence optional without hiding the partial-map warning.
+- Size explorer districts from file counts, fit their initial framing, and make Flat map truly
+  axis-aligned orthographic with orbit disabled. Show one selected-file canvas label and reset
+  inspector scrolling when following an import.
 - Bind plans and approvals to evaluated evidence and the project profile. Re-evaluation and refresh
   invalidate changed or legacy unbound plans; stale plans require regeneration and renewed approval.
 - Reject approval without a current plan and discard planner results superseded during generation.
