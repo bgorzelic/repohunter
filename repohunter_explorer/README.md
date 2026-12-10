@@ -123,3 +123,16 @@ Run via `python -m repohunter_explorer` (or `repohunter_explorer.main()`):
   - **Projection & Hit-Testing:** Custom 3-D yaw/pitch perspective projection (`project(x, y, z)`). Buildings are depth-sorted back-to-front; pointer clicks test `projected` in reverse order using point-in-polygon (`contains`).
   - **Interactions:** Pointer drag to orbit, wheel or `+`/`-` buttons to zoom, keyboard arrows/`+`/`-`/`Home` on the focused canvas, and click-to-inspect with bidirectional import navigation.
 - **`style.css`:** Dark theme (`#070b16` background, `#38bdf8` cyan, `#b8ff3c` lime focus/active state), responsive grid collapsing to single-column under `1000px`/`700px`, and `prefers-reduced-motion` support.
+
+## Find projects in a local workspace
+
+```sh
+python3 -m repohunter_explorer.inventory --root ~/dev/projects --include 'my-*'
+python3 -m repohunter_explorer.inventory --root ~/dev/projects --exclude 'company-*' --format html > /tmp/repohunter-workspace.html
+```
+
+Packaged installs can use `repohunter-inventory` with the same flags.
+The inventory looks one folder deep, skips symlinks, and does not read manifests,
+Git remotes, or source. Use an explicit allowlist when the workspace mixes
+personal and company projects. Build markers are hints, not proof of a runnable
+app, a deployment, or an open-source license. Open the HTML locally in a browser.

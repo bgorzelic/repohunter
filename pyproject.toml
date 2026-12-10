@@ -31,6 +31,7 @@ Issues = "https://github.com/bgorzelic/repohunter/issues"
 [project.scripts]
 repohunter = "repohunter:main"
 repohunter-mcp = "repohunter_mcp:main"
+repohunter-inventory = "repohunter_explorer.inventory:main"
 repohunter-agent = "repohunter_agent:main"
 repohunter-artifacts = "repohunter_artifacts:main"
 
