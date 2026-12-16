@@ -8,8 +8,9 @@ All notable changes to RepoHunter are documented here. Format follows
 ### Added
 - `evaluate_repo` adds three evidence groups from free, keyless public APIs, fetched in parallel:
   - `adoption`: registry packages published from the repo (deps.dev), 30-day downloads, dependents,
-    OSV vulnerabilities in the current default version, and look-alike packages that name the repo as
-    their source without verified provenance.
+    OSV vulnerabilities in the current default version. Only packages with verified publish provenance
+    count as the repo's package; an unverified exact-name match is listed separately and never caps,
+    and other packages that merely name the repo are counted as unverified claims.
   - `maintainers`: bus factor over the last 365 days of human commits (bots excluded) and the share of
     recent issues and pull requests that got a reply or were closed.
   - `scorecard`: the repo's published OpenSSF Scorecard and its key checks.

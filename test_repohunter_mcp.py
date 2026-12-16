@@ -345,7 +345,7 @@ class AdoptionSignals(unittest.TestCase):
         pkg = out["packages"][0]
         self.assertEqual((pkg["name"], pkg["downloads_30d"], pkg["dependents"]), ("popular", 12345, 77))
         self.assertTrue(pkg["verified_source"])
-        self.assertEqual(out["lookalikes"]["count"], 2, "bundled npm entries are not look-alikes")
+        self.assertEqual(out["unverified_claims"]["count"], 2, "bundled npm entries are not claims")
         self.assertEqual(out["flags"], [])
 
     def test_known_vuln_in_current_version_caps(self):
@@ -383,17 +383,37 @@ class AdoptionSignals(unittest.TestCase):
             slug="facebook/react")
         self.assertEqual(out["packages"][0]["name"], "react")
         self.assertEqual(out["packages_linked"], 3)
-        self.assertEqual(out["lookalikes"]["examples"], ["@about_/react"])
+        self.assertEqual(out["unverified_claims"]["examples"], ["@about_/react"])
 
-    def test_maven_group_of_the_owner_is_not_a_lookalike(self):
+    def test_unverified_groups_and_scopes_are_never_the_repos_package(self):
         out = self.run_adoption({
-            ":packageversions": pv(("MAVEN", "com.google.guava:guava-bom", "UNVERIFIED_METADATA"),
-                                   ("MAVEN", "com.google.guava:guava", "UNVERIFIED_METADATA"),
-                                   ("MAVEN", "org.random:guava-fork", "UNVERIFIED_METADATA")),
+            ":packageversions": pv(("MAVEN", "com.google.guava:guava", "UNVERIFIED_METADATA"),
+                                   ("MAVEN", "org.google.evil:guava", "UNVERIFIED_METADATA"),
+                                   ("NPM", "@google/guava", "UNVERIFIED_METADATA")),
             ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG},
             slug="google/guava", language="Java")
-        self.assertEqual(out["packages"][0]["name"], "com.google.guava:guava")
-        self.assertEqual(out["lookalikes"]["examples"], ["org.random:guava-fork"])
+        self.assertEqual(out["packages"], [])
+        self.assertEqual(out["unverified_name_matches"], [])
+        self.assertEqual(out["unverified_claims"]["count"], 3)
+
+    def test_unverified_exact_name_is_labelled_and_never_caps(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("PYPI", "Popular", "UNVERIFIED_METADATA"),
+                                   ("PYPI", "popular-x", "UNVERIFIED_METADATA")),
+            ":downloadStats": {"downloads30Days": "9"}, ":dependents": {},
+            "/v1/query": {"vulns": [{"id": "GHSA-real"}]}, "/packages/": PKG})
+        self.assertEqual(out["packages"], [])
+        match = out["unverified_name_matches"][0]
+        self.assertEqual((match["name"], match["verified_source"]), ("Popular", False))
+        self.assertEqual(match["known_vulns_in_default"], ["GHSA-real"])
+        self.assertEqual(out["flags"], [])
+        self.assertIn("unconfirmed", out["unverified_note"])
+
+    def test_pypi_names_use_pep503_not_fuzzy_folding(self):
+        out = self.run_adoption({":packageversions": pv(("PYPI", "pop.ular", "UNVERIFIED_METADATA")),
+                                 ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []},
+                                 "/packages/": PKG})
+        self.assertEqual(out["unverified_name_matches"], [], "pop.ular is not popular under PEP 503")
 
     def test_withdrawn_osv_entry_does_not_cap(self):
         out = self.run_adoption({
@@ -412,7 +432,7 @@ class AdoptionSignals(unittest.TestCase):
             ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG},
             slug="facebook/react")
         self.assertEqual([p["name"] for p in out["packages"]], ["react"])
-        self.assertEqual(out["lookalikes"]["count"], 2)
+        self.assertEqual(out["unverified_claims"]["count"], 2)
 
     def test_verified_package_outranks_unverified_exact_name(self):
         out = self.run_adoption({
@@ -421,7 +441,8 @@ class AdoptionSignals(unittest.TestCase):
             ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG})
         self.assertEqual([p["name"] for p in out["packages"]], ["popular-sdk"])
         self.assertTrue(out["packages"][0]["verified_source"])
-        self.assertIn("popular", out["lookalikes"]["examples"])
+        self.assertIn("popular", out["unverified_claims"]["examples"])
+        self.assertEqual(out["unverified_name_matches"], [])
 
     def test_null_versions_payload_does_not_raise(self):
         out = self.run_adoption({":packageversions": {"versions": None}})
@@ -551,7 +572,7 @@ class CliSignalLines(unittest.TestCase):
         adopt = {"checked": True, "flags": [{"kind": "known-vulnerability-in-current-version"}],
                  "packages": [{"system": "PYPI", "name": "popular", "downloads_30d": 1234, "dependents": 5,
                                "default_version": "2.0.0", "known_vulns_in_default": ["GHSA-x"]}],
-                 "lookalikes": {"count": 2, "examples": ["a", "b"]}}
+                 "unverified_claims": {"count": 2, "examples": ["a", "b"]}}
         card = {"checked": True, "published": True, "score": 7.1, "date": "2026-12-01", "flags": []}
         maint = {"checked": True, "flags": [], "commits_sampled": 40, "active_authors": 6, "bus_factor": 2,
                  "window_days": 365, "responsiveness": {"sampled": 10, "answered_or_closed_share": 0.9}}
@@ -560,7 +581,7 @@ class CliSignalLines(unittest.TestCase):
                 patch.object(mcp, "maintainer_signals", return_value=maint):
             text = "\n".join(rh._signal_lines("example/popular", "Python", "2026-12-01"))
         for want in ("pypi:popular · 1,234 downloads/30d · 5 dependents of 2.0.0", "KNOWN VULNS in 2.0.0: GHSA-x",
-                     "2 package(s)", "bus factor   2", "90% of 10", "scorecard    7.1/10",
+                     "2 other package(s)", "bus factor   2", "90% of 10", "scorecard    7.1/10",
                      "! known-vulnerability-in-current-version"):
             self.assertIn(want, text)
 

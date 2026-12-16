@@ -54,8 +54,8 @@ what will it cost me?"** For any repo it writes an **integration dossier**:
 - **Can you actually ship it?** — a license/resale-risk read (permissive / weak or strong copyleft /
   source-available), so a GPL or BUSL dependency doesn't quietly end up inside something you sell
 - **Is anyone actually using it?** — the registry package published from the repo (deps.dev), its
-  30-day downloads and dependents, known vulnerabilities in its current version (OSV), and a count of
-  look-alike packages that claim the repo without verified provenance
+  30-day downloads and dependents, and known vulnerabilities in its current version (OSV). Only packages
+  with verified publish provenance count; others that merely name the repo are counted, never trusted
 - **Who keeps it alive?** — bus factor (the fewest people behind half of last year's human commits)
   and how often recent issues and pull requests got any reply or were closed
 - **OpenSSF Scorecard** — the repo's published score and key checks (code review, branch protection,

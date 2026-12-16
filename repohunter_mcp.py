@@ -371,25 +371,12 @@ def _pkg_tail(name):
     return _norm_pkg((name or "").rsplit(":", 1)[-1])
 
 
-def _scope(name):
-    """npm scope ('@babel') or Maven group ('com.google.guava'); '' when the name has neither."""
-    name = name or ""
-    if name.startswith("@") and "/" in name:
-        return name.split("/", 1)[0].lower()
-    if ":" in name:
-        return name.rsplit(":", 1)[0].lower()
-    return ""
-
-
-def _repo_name_variants(slug):
-    base = _norm_pkg(slug.split("/")[-1])
-    out = {base}
-    for suffix in ("js", "py", "rs"):
-        if base.endswith(suffix) and len(base) > len(suffix) + 1:
-            out.add(base[:-len(suffix)])
-    if base.startswith("py") and len(base) > 4:
-        out.add(base[2:])
-    return out
+def _canonical(system, name):
+    """Registry-level name identity: PEP 503 for PyPI, lowercase elsewhere. No fuzzy folding."""
+    name = (name or "").lower()
+    if system == "PYPI":
+        return re.sub(r"[-_.]+", "-", name)
+    return name
 
 
 def _package_facts(system, name):
@@ -431,12 +418,13 @@ def _package_facts(system, name):
 
 
 def adoption_signals(slug, language=None):
-    """Map a repo to the registry packages published from it (deps.dev) and read real usage:
-    downloads, dependents, and known vulnerabilities in the current version (OSV). Packages that
-    name the repo as their source without verified provenance are listed as look-alikes."""
+    """Map a repo to the registry packages verifiably published from it (deps.dev) and read real
+    usage: downloads, dependents, and known vulnerabilities in the current version (OSV). Packages
+    that only claim the repo in their metadata are never treated as its package."""
     pid = _project_id(slug)
     endpoint = "%s/v3/projects/%s:packageversions" % (DEPS_DEV, pid)
-    out = {"checked": False, "source": "deps.dev + OSV", "packages": [], "lookalikes": {"count": 0, "examples": []},
+    out = {"checked": False, "source": "deps.dev + OSV", "packages": [], "unverified_name_matches": [],
+           "unverified_claims": {"count": 0, "examples": []},
            "flags": [], "endpoints": [endpoint]}
     try:
         pv = ext_json(endpoint)
@@ -454,86 +442,69 @@ def adoption_signals(slug, language=None):
         verified = (v.get("relationProvenance") or "UNVERIFIED_METADATA") != "UNVERIFIED_METADATA" \
             or bool(v.get("slsaProvenances") or v.get("attestations"))
         seen[k] = seen.get(k, False) or verified
-    repo_names = _repo_name_variants(slug)
-    owner = _norm_pkg(slug.split("/")[0])
+    repo_name = slug.split("/")[-1].lower()
+    owner = slug.split("/")[0].lower()
     go_path = "github.com/" + slug.lower()
     is_go = (language or "").lower() == "go"
-    candidates, unverified = [], []
-    for (system, name), verified in seen.items():
+    verified, unverified = [], []
+    for (system, name), ok in seen.items():
         if ">" in name:
             continue  # npm bundled-dependency entries ('pkg>1.0>dep'), not separately published packages
         if system == "GO":
-            # The Go proxy records a module for any repo it was asked about; it means something only
-            # for Go code. Case-variant paths are aliases of one module, not look-alikes.
+            # The Go module path is the repo path itself; it means something only for Go code.
+            # Case-variant paths are aliases of one module.
             if is_go and (name.lower() == go_path or name.lower().startswith(go_path + "/")):
-                candidates.append((system, name, True))
+                verified.append((system, go_path))
             continue
-        if verified or (not _scope(name) and _norm_pkg(name) == _norm_pkg(slug.split("/")[-1])):
-            candidates.append((system, name, verified))
-        else:
-            unverified.append((system, name))
-    seen_candidates = list(candidates)
-    # Unverified packages are only trusted when no verified package exists, and only through ties an
-    # uploader cannot choose freely: an exact unscoped name match, the exact npm scope '@<owner>' or
-    # '@<repo>' (npm scopes are owned accounts), a Maven group containing the owner as a segment
-    # (Maven Central verifies group namespaces), or a scope this repo verifiably publishes under.
-    families = {_scope(n) for _, n, v in candidates if v and _scope(n)}
-    exact_scopes = {"@" + owner} | {"@" + r for r in repo_names}
-    has_verified = any(v for _, _, v in candidates)
-    trusted_unverified = []
-    for system, name in unverified:
-        scope = _scope(name)
-        tied = scope in families or (system == "NPM" and scope in exact_scopes) or \
-            (system == "MAVEN" and owner in set(scope.split(".")))
-        if scope and tied:
-            trusted_unverified.append((system, name, False))
-    candidates = [c for c in candidates if c[2] or not has_verified]
-    if not has_verified:
-        candidates += trusted_unverified
-    else:
-        candidates += [c for c in trusted_unverified if _scope(c[1]) in families]
-    kept = {(c[0], c[1]) for c in candidates}
-    lookalike = [n for s_, n in unverified if (s_, n) not in kept]
-    # Unverified exact-name packages dropped above because a verified package exists are look-alikes too.
-    lookalike += [n for s_, n, v in seen_candidates if not v and (s_, n) not in kept and n not in lookalike]
+        (verified if ok else unverified).append((system, name))
+    # Only verified publish provenance makes a package "the repo's package". Anyone can upload a
+    # package whose metadata names any repo, so unverified packages are never trusted. The few whose
+    # registry name exactly equals the repo's are listed separately, labelled, and never cap a verdict.
+    exact = [(s_, n) for s_, n in unverified if _canonical(s_, n) == _canonical(s_, repo_name)]
+    others = [n for s_, n in unverified if (s_, n) not in exact]
 
     def rank(c):
-        system, name, verified = c
+        system, name = c
         tail = _pkg_tail(name)
-        return (not verified,  # verified provenance always outranks a name match
-                0 if tail in repo_names else 1 if tail == "core" else 2,
+        return (0 if _canonical(system, name) == _canonical(system, repo_name) else
+                1 if tail == _norm_pkg(repo_name) else 2 if tail == "core" else 3,
                 system == "GO", len(name), name)
-    candidates.sort(key=rank)
-    picked, go_done = [], False
-    for c in candidates:
-        if c[0] == "GO":
-            if go_done:
-                continue
-            go_done = True
-        picked.append(c)
+    verified = sorted(set(verified), key=rank)
     checked_pkgs = []
-    for system, name, verified in picked[:MAX_PRIMARY_PACKAGES]:
+    for system, name in verified[:MAX_PRIMARY_PACKAGES]:
         if system == "GO":
-            checked_pkgs.append({"system": "GO", "name": go_path, "verified_source": True,
-                                 "default_version": None, "downloads_30d": None, "dependents": None,
-                                 "known_vulns_in_default": None})
+            checked_pkgs.append({"system": "GO", "name": name, "verified_source": True, "default_version": None,
+                                 "downloads_30d": None, "dependents": None, "known_vulns_in_default": None})
             continue
         f = _package_facts(system, name)
-        f["verified_source"] = verified
+        f["verified_source"] = True
         checked_pkgs.append(f)
         if f["known_vulns_in_default"]:
             out["flags"].append({"kind": "known-vulnerability-in-current-version", "caps_verdict": True,
                                  "package": "%s:%s@%s" % (system.lower(), name, f["default_version"]),
                                  "ids": f["known_vulns_in_default"]})
+    matches = []
+    if not verified:
+        for system, name in sorted(exact)[:1]:
+            f = _package_facts(system, name)
+            f["verified_source"] = False
+            matches.append(f)
     out["packages"] = checked_pkgs
-    out["packages_linked"] = len(picked)
-    out["lookalikes"] = {"count": len(lookalike), "examples": sorted(lookalike)[:5],
-                         "meaning": ("Packages whose metadata names this repo as their source, with no verified "
-                                     "publish provenance and no name or scope tie to it. Often forks, mirrors or "
-                                     "unrelated uploads; check you install the package listed under 'packages'.")}
+    out["packages_linked"] = len(verified)
+    out["unverified_name_matches"] = matches
+    out["unverified_claims"] = {
+        "count": len(others) + len(exact) - len(matches),
+        "examples": sorted(others + [n for s_, n in exact if n not in {m["name"] for m in matches}])[:5],
+        "meaning": ("Packages whose metadata names this repo as their source, without verified publish "
+                    "provenance. RepoHunter cannot tell official packages from forks, mirrors or impostors "
+                    "here; confirm the package name in the repo's own README before installing.")}
+    if matches:
+        out["unverified_note"] = ("No package has verified provenance. The package listed under "
+                                  "unverified_name_matches has the repo's exact name but is unconfirmed; its "
+                                  "vulnerabilities are reported and do not cap the verdict.")
     out["checked"] = True
     if not checked_pkgs:
-        out["note"] = "No registry package is verifiably published from this repository."
+        out["note"] = "No registry package has verified provenance linking it to this repository."
     return out
 
 

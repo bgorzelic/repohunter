@@ -976,7 +976,7 @@ def _signal_lines(slug, language, pushed):
     if not adopt.get("checked"):
         out.append("  usage        not checked (deps.dev unavailable)")
     elif not adopt.get("packages"):
-        out.append("  usage        no registry package verifiably published from this repo")
+        out.append("  usage        no registry package with verified provenance")
     for p in adopt.get("packages") or []:
         bits = ["%s:%s" % (p["system"].lower(), p["name"])]
         if p.get("downloads_30d") is not None:
@@ -986,10 +986,17 @@ def _signal_lines(slug, language, pushed):
         if p.get("known_vulns_in_default"):
             bits.append("KNOWN VULNS in %s: %s" % (p["default_version"], ", ".join(p["known_vulns_in_default"])))
         out.append("  usage        " + " · ".join(bits))
-    look = adopt.get("lookalikes") or {}
-    if look.get("count"):
-        out.append("  look-alikes  %d package(s) claim this repo with no verified or name tie (e.g. %s)" % (
-            look["count"], ", ".join(look.get("examples", [])[:3])))
+    for p in adopt.get("unverified_name_matches") or []:
+        bits = ["%s:%s (exact name, UNVERIFIED)" % (p["system"].lower(), p["name"])]
+        if p.get("downloads_30d") is not None:
+            bits.append("%s downloads/30d" % format(p["downloads_30d"], ","))
+        if p.get("known_vulns_in_default"):
+            bits.append("known vulns in %s: %s" % (p["default_version"], ", ".join(p["known_vulns_in_default"])))
+        out.append("  unverified   " + " · ".join(bits))
+    claims = adopt.get("unverified_claims") or {}
+    if claims.get("count"):
+        out.append("  claims       %d other package(s) name this repo without verified provenance (e.g. %s)" % (
+            claims["count"], ", ".join(claims.get("examples", [])[:3]) or "-"))
     if maint.get("commits_sampled") == 0:
         out.append("  bus factor   no human commits in %s days" % maint["window_days"])
     elif maint.get("bus_factor") is not None:

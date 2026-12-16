@@ -112,13 +112,13 @@ function render(d){
 var DD="https://api.deps.dev", SC="https://api.scorecard.dev";
 function jget(u){return fetch(u).then(function(r){ if(r.status===404) return null; if(!r.ok) throw 0; return r.json(); });}
 function fmtN(n){n=Number(n); if(!isFinite(n)) return "—"; return n>=1e9?(n/1e9).toFixed(1)+"B":n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"k":String(n);}
-function norm(n){return String(n||"").toLowerCase().split("/").pop().replace(/[^a-z0-9]+/g,"");}
+function canon(sys,n){n=String(n||"").toLowerCase(); return sys==="PYPI"?n.replace(/[-_.]+/g,"-"):n;}
 function pickPackage(pv,repo){
-  var name=norm(repo), best=null;
+  var name=repo.split("/")[1], best=null;
   ((pv&&pv.versions)||[]).forEach(function(v){
     var k=v.versionKey||{}; if(!k.system||!k.name||k.system==="GO"||k.name.indexOf(">")>=0) return;
     var verified=(v.relationProvenance&&v.relationProvenance!=="UNVERIFIED_METADATA")||(v.attestations||[]).length>0||(v.slsaProvenances||[]).length>0;
-    var exact=k.name.charAt(0)!=="@"&&norm(k.name)===name;
+    var exact=canon(k.system,k.name)===canon(k.system,name);
     if(!(verified||exact)) return;
     var rank=verified?2:1; if(!best||rank>best.rank) best={system:k.system,name:k.name,verified:verified,rank:rank};
   });
