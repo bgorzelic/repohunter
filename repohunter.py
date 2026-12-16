@@ -970,28 +970,30 @@ def _signal_lines(slug, language, pushed):
         fa = pool.submit(mcp.adoption_signals, slug, language)
         fc = pool.submit(mcp.scorecard_signal, slug)
         fm = pool.submit(mcp.maintainer_signals, slug, pushed)
-        adopt, card, maint = fa.result(), fc.result(), fm.result()
+        adopt, card, maint = (mcp._signal_result(f, n) for f, n in
+                              ((fa, "adoption"), (fc, "scorecard"), (fm, "maintainers")))
     out = []
-    if not adopt["checked"]:
+    if not adopt.get("checked"):
         out.append("  usage        not checked (deps.dev unavailable)")
-    elif not adopt["packages"]:
+    elif not adopt.get("packages"):
         out.append("  usage        no registry package verifiably published from this repo")
-    for p in adopt["packages"]:
+    for p in adopt.get("packages") or []:
         bits = ["%s:%s" % (p["system"].lower(), p["name"])]
         if p.get("downloads_30d") is not None:
             bits.append("%s downloads/30d" % format(p["downloads_30d"], ","))
         if p.get("dependents") is not None:
-            bits.append("%s dependents" % format(p["dependents"], ","))
+            bits.append("%s dependents of %s" % (format(p["dependents"], ","), p.get("default_version")))
         if p.get("known_vulns_in_default"):
             bits.append("KNOWN VULNS in %s: %s" % (p["default_version"], ", ".join(p["known_vulns_in_default"])))
         out.append("  usage        " + " · ".join(bits))
-    if adopt["lookalikes"]["count"]:
-        out.append("  look-alikes  %d package(s) claim this repo without verified provenance (e.g. %s)" % (
-            adopt["lookalikes"]["count"], ", ".join(adopt["lookalikes"]["examples"][:3])))
+    look = adopt.get("lookalikes") or {}
+    if look.get("count"):
+        out.append("  look-alikes  %d package(s) claim this repo with no verified or name tie (e.g. %s)" % (
+            look["count"], ", ".join(look.get("examples", [])[:3])))
     if maint.get("commits_sampled") == 0:
         out.append("  bus factor   no human commits in %s days" % maint["window_days"])
     elif maint.get("bus_factor") is not None:
-        out.append("  bus factor   %s (%s active authors, %s commits in %s days)" % (
+        out.append("  bus factor   %s (%s active authors in the last %s human commits sampled, %s days)" % (
             maint["bus_factor"], maint["active_authors"], maint["commits_sampled"], maint["window_days"]))
     resp = maint.get("responsiveness") or {}
     if "answered_or_closed_share" in resp:

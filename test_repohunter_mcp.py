@@ -373,6 +373,42 @@ class AdoptionSignals(unittest.TestCase):
         self.assertFalse(out["checked"])
 
 
+    def test_monorepo_prefers_the_repo_named_package_over_alphabetical_siblings(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("NPM", "eslint-plugin-react-hooks", "NPM_ATTESTATION"),
+                                   ("NPM", "jest-react", "NPM_ATTESTATION"),
+                                   ("NPM", "react", "NPM_ATTESTATION"),
+                                   ("NPM", "@about_/react", "UNVERIFIED_METADATA")),
+            ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG},
+            slug="facebook/react")
+        self.assertEqual(out["packages"][0]["name"], "react")
+        self.assertEqual(out["packages_linked"], 3)
+        self.assertEqual(out["lookalikes"]["examples"], ["@about_/react"])
+
+    def test_maven_group_of_the_owner_is_not_a_lookalike(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("MAVEN", "com.google.guava:guava-bom", "UNVERIFIED_METADATA"),
+                                   ("MAVEN", "com.google.guava:guava", "UNVERIFIED_METADATA"),
+                                   ("MAVEN", "org.random:guava-fork", "UNVERIFIED_METADATA")),
+            ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG},
+            slug="google/guava", language="Java")
+        self.assertEqual(out["packages"][0]["name"], "com.google.guava:guava")
+        self.assertEqual(out["lookalikes"]["examples"], ["org.random:guava-fork"])
+
+    def test_withdrawn_osv_entry_does_not_cap(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("PYPI", "popular", "PYPI_PUBLISH_ATTESTATION")),
+            ":downloadStats": {}, ":dependents": {},
+            "/v1/query": {"vulns": [{"id": "GHSA-gone", "withdrawn": "2026-01-01T00:00:00Z"}]},
+            "/packages/popular": PKG})
+        self.assertEqual(out["flags"], [])
+        self.assertEqual(out["packages"][0]["known_vulns_in_default"], [])
+
+    def test_null_versions_payload_does_not_raise(self):
+        out = self.run_adoption({":packageversions": {"versions": None}})
+        self.assertTrue(out["checked"])
+        self.assertEqual(out["packages"], [])
+
 class ScorecardSignal(unittest.TestCase):
     def run_card(self, routes):
         with patch.object(mcp, "ext_json", ext_routes(routes)):
@@ -398,6 +434,11 @@ class ScorecardSignal(unittest.TestCase):
         out = self.run_card({})
         self.assertTrue(out["checked"])
         self.assertFalse(out["published"])
+
+
+    def test_non_object_payload_is_not_checked(self):
+        out = self.run_card({"api.scorecard.dev": ["unexpected"]})
+        self.assertFalse(out["checked"])
 
 
 def commit(login):
@@ -474,6 +515,43 @@ class NewSignalsInVerdict(unittest.TestCase):
         self.assertEqual(out["verdict"], "GO")
         self.assertFalse(out["adoption"]["checked"])
         self.assertFalse(out["scorecard"]["checked"])
+
+
+    def test_a_crashing_signal_group_degrades_instead_of_failing_the_tool(self):
+        with patch.object(mcp, "gh", routed(GO_REPO)), patch.object(mcp, "gh_text", return_value=""), \
+                patch.object(mcp, "adoption_signals", side_effect=KeyError("shape")):
+            out = mcp.skill_evaluate_repo({"repo": "example/popular"})
+        self.assertEqual(out["verdict"], "GO")
+        self.assertFalse(out["adoption"]["checked"])
+        self.assertIn("not checked", out["adoption"]["note"])
+
+
+class CliSignalLines(unittest.TestCase):
+    def test_eval_prints_usage_bus_factor_scorecard_and_flags(self):
+        import repohunter as rh
+        adopt = {"checked": True, "flags": [{"kind": "known-vulnerability-in-current-version"}],
+                 "packages": [{"system": "PYPI", "name": "popular", "downloads_30d": 1234, "dependents": 5,
+                               "default_version": "2.0.0", "known_vulns_in_default": ["GHSA-x"]}],
+                 "lookalikes": {"count": 2, "examples": ["a", "b"]}}
+        card = {"checked": True, "published": True, "score": 7.1, "date": "2026-12-01", "flags": []}
+        maint = {"checked": True, "flags": [], "commits_sampled": 40, "active_authors": 6, "bus_factor": 2,
+                 "window_days": 365, "responsiveness": {"sampled": 10, "answered_or_closed_share": 0.9}}
+        with patch.object(mcp, "adoption_signals", return_value=adopt), \
+                patch.object(mcp, "scorecard_signal", return_value=card), \
+                patch.object(mcp, "maintainer_signals", return_value=maint):
+            text = "\n".join(rh._signal_lines("example/popular", "Python", "2026-12-01"))
+        for want in ("pypi:popular · 1,234 downloads/30d · 5 dependents of 2.0.0", "KNOWN VULNS in 2.0.0: GHSA-x",
+                     "2 package(s)", "bus factor   2", "90% of 10", "scorecard    7.1/10",
+                     "! known-vulnerability-in-current-version"):
+            self.assertIn(want, text)
+
+    def test_eval_survives_a_failing_signal(self):
+        import repohunter as rh
+        with patch.object(mcp, "adoption_signals", side_effect=ValueError("x")), \
+                patch.object(mcp, "scorecard_signal", side_effect=ValueError("x")), \
+                patch.object(mcp, "maintainer_signals", side_effect=ValueError("x")):
+            text = "\n".join(rh._signal_lines("example/popular", "Python", "2026-12-01"))
+        self.assertIn("usage        not checked", text)
 
 
 class ReadmeRelevance(unittest.TestCase):

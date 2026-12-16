@@ -366,6 +366,32 @@ def _norm_pkg(name):
     return re.sub(r"[^a-z0-9]+", "", (name or "").lower().rsplit("/", 1)[-1])
 
 
+def _pkg_tail(name):
+    """'@scope/pkg' -> 'pkg', 'group:artifact' -> 'artifact', normalised."""
+    return _norm_pkg((name or "").rsplit(":", 1)[-1])
+
+
+def _scope(name):
+    """npm scope ('@babel') or Maven group ('com.google.guava'); '' when the name has neither."""
+    name = name or ""
+    if name.startswith("@") and "/" in name:
+        return name.split("/", 1)[0].lower()
+    if ":" in name:
+        return name.rsplit(":", 1)[0].lower()
+    return ""
+
+
+def _repo_name_variants(slug):
+    base = _norm_pkg(slug.split("/")[-1])
+    out = {base}
+    for suffix in ("js", "py", "rs"):
+        if base.endswith(suffix) and len(base) > len(suffix) + 1:
+            out.add(base[:-len(suffix)])
+    if base.startswith("py") and len(base) > 4:
+        out.add(base[2:])
+    return out
+
+
 def _package_facts(system, name):
     """Default version, 30-day downloads, dependents and OSV vulns affecting that version."""
     base = "%s/v3/systems/%s/packages/%s" % (DEPS_DEV, system.lower(), _q(name))
@@ -382,7 +408,7 @@ def _package_facts(system, name):
         facts["downloads_30d"] = int(dl) if dl is not None else None
     except Exception:
         facts["downloads_30d"] = None
-    facts["dependents"] = None
+    facts["dependents"] = None  # packages depending on default_version (deps.dev counts per version)
     facts["known_vulns_in_default"] = None
     if default:
         try:
@@ -396,8 +422,9 @@ def _package_facts(system, name):
             try:
                 res = ext_json(OSV + "/v1/query", {"package": {"name": name, "ecosystem": eco},
                                                    "version": default})
-                facts["known_vulns_in_default"] = sorted(v.get("id") for v in res.get("vulns", [])
-                                                         if isinstance(v, dict))[:10]
+                facts["known_vulns_in_default"] = sorted(
+                    str(v.get("id")) for v in (res.get("vulns") or [])
+                    if isinstance(v, dict) and v.get("id") and not v.get("withdrawn"))[:10]
             except Exception:
                 pass
     return facts
@@ -419,7 +446,7 @@ def adoption_signals(slug, language=None):
     except Exception:
         return out
     seen = {}
-    for v in pv.get("versions", []) if isinstance(pv, dict) else []:
+    for v in (pv.get("versions") or []) if isinstance(pv, dict) else []:
         key = v.get("versionKey") if isinstance(v, dict) else None
         if not isinstance(key, dict) or not key.get("system") or not key.get("name"):
             continue
@@ -427,10 +454,11 @@ def adoption_signals(slug, language=None):
         verified = (v.get("relationProvenance") or "UNVERIFIED_METADATA") != "UNVERIFIED_METADATA" \
             or bool(v.get("slsaProvenances") or v.get("attestations"))
         seen[k] = seen.get(k, False) or verified
-    repo_name = _norm_pkg(slug)
+    repo_names = _repo_name_variants(slug)
+    owner = _norm_pkg(slug.split("/")[0])
     go_path = "github.com/" + slug.lower()
-    primary, lookalike = [], []
     is_go = (language or "").lower() == "go"
+    candidates, unverified = [], []
     for (system, name), verified in seen.items():
         if ">" in name:
             continue  # npm bundled-dependency entries ('pkg>1.0>dep'), not separately published packages
@@ -438,22 +466,35 @@ def adoption_signals(slug, language=None):
             # The Go proxy records a module for any repo it was asked about; it means something only
             # for Go code. Case-variant paths are aliases of one module, not look-alikes.
             if is_go and (name.lower() == go_path or name.lower().startswith(go_path + "/")):
-                primary.append((system, name, True))
+                candidates.append((system, name, True))
             continue
-        # Unverified packages count as the real one only on an exact, unscoped name match.
-        if verified or (not name.startswith("@") and _norm_pkg(name) == repo_name):
-            primary.append((system, name, verified))
+        if verified or (_pkg_tail(name) in repo_names and not _scope(name)):
+            candidates.append((system, name, verified))
         else:
-            lookalike.append(name)
-    # Verified packages first, then a name match; Go module aliases collapse to one entry.
-    primary.sort(key=lambda p: (not p[2], p[0] == "GO", p[1]))
+            unverified.append((system, name))
+    # Families: scopes / Maven groups that this repo verifiably publishes or that match its name or
+    # owner. Unverified packages inside a family are siblings, not look-alikes.
+    families = {_scope(n) for _, n, _ in candidates if _scope(n)}
+    for system, name in unverified:
+        scope = _scope(name)
+        segments = set(re.split(r"[.@/_-]+", scope)) - {""}
+        if scope and (scope in families or owner in segments or segments & repo_names):
+            candidates.append((system, name, False))
+    lookalike = [n for s_, n in unverified if (s_, n) not in {(c[0], c[1]) for c in candidates}]
+
+    def rank(c):
+        system, name, verified = c
+        tail = _pkg_tail(name)
+        return (0 if tail in repo_names else 1 if tail == "core" else 2,  # the repo's own name first
+                not verified, system == "GO", len(name), name)
+    candidates.sort(key=rank)
     picked, go_done = [], False
-    for p in primary:
-        if p[0] == "GO":
+    for c in candidates:
+        if c[0] == "GO":
             if go_done:
                 continue
             go_done = True
-        picked.append(p)
+        picked.append(c)
     checked_pkgs = []
     for system, name, verified in picked[:MAX_PRIMARY_PACKAGES]:
         if system == "GO":
@@ -469,9 +510,11 @@ def adoption_signals(slug, language=None):
                                  "package": "%s:%s@%s" % (system.lower(), name, f["default_version"]),
                                  "ids": f["known_vulns_in_default"]})
     out["packages"] = checked_pkgs
+    out["packages_linked"] = len(picked)
     out["lookalikes"] = {"count": len(lookalike), "examples": sorted(lookalike)[:5],
-                         "meaning": ("Packages whose metadata names this repo as their source without verified "
-                                     "publish provenance. Install the package listed under 'packages', not these.")}
+                         "meaning": ("Packages whose metadata names this repo as their source, with no verified "
+                                     "publish provenance and no name or scope tie to it. Often forks, mirrors or "
+                                     "unrelated uploads; check you install the package listed under 'packages'.")}
     out["checked"] = True
     if not checked_pkgs:
         out["note"] = "No registry package is verifiably published from this repository."
@@ -490,7 +533,9 @@ def scorecard_signal(slug):
         return out
     except Exception:
         return out
-    checks = {c.get("name"): c.get("score") for c in sc.get("checks", []) if isinstance(c, dict)}
+    if not isinstance(sc, dict):
+        return out
+    checks = {c.get("name"): c.get("score") for c in (sc.get("checks") or []) if isinstance(c, dict)}
     out.update(checked=True, published=True, score=sc.get("score"), date=(sc.get("date") or "")[:10],
                checks={k: checks[k] for k in SCORECARD_KEY_CHECKS if k in checks},
                meaning="0-10 per check; -1 means Scorecard could not evaluate it.")
@@ -551,6 +596,18 @@ def maintainer_signals(slug, pushed_at):
 
 
 # ── skills ─────────────────────────────────────────────────────────────────────
+def _signal_result(future, name):
+    """A new signal group must never break evaluate_repo: an unexpected payload shape degrades to
+    'not checked' like a failed fetch."""
+    try:
+        out = future.result()
+        if isinstance(out, dict) and isinstance(out.get("flags"), list):
+            return out
+    except Exception:
+        pass
+    return {"checked": False, "flags": [], "endpoints": [], "note": "%s check failed; not checked." % name}
+
+
 def skill_evaluate_repo(args):
     slug = re.sub(r".*github\.com/", "", args.get("repo", "")).replace(".git", "").strip("/")
     m = re.match(r"^([\w.\-]+/[\w.\-]+)", slug)
@@ -568,7 +625,9 @@ def skill_evaluate_repo(args):
         f_adopt = pool.submit(adoption_signals, requested, d.get("language"))
         f_card = pool.submit(scorecard_signal, requested)
         f_maint = pool.submit(maintainer_signals, requested, d.get("pushed_at"))
-        sig, adopt, card, maint = f_sig.result(), f_adopt.result(), f_card.result(), f_maint.result()
+        sig = f_sig.result()
+        adopt, card, maint = (_signal_result(f, name) for f, name in
+                              ((f_adopt, "adoption"), (f_card, "scorecard"), (f_maint, "maintainers")))
     capping = [f for group in (sig, adopt, card, maint) for f in group["flags"] if f.get("caps_verdict")]
     capped = bool(capping) and s["verdict"] == "GO"
     if capped:
@@ -706,8 +765,10 @@ def skill_portfolio_scan(args):
 
 SKILLS = {
     "evaluate_repo": (skill_evaluate_repo,
-        "Should I reuse this repo? Real GitHub stats + RepoHunter's score, resource-fit, and GO/MAYBE/SKIP "
-        "verdict. Optionally pass your project context for a relevance read.",
+        "Should I reuse this repo? Real GitHub stats + RepoHunter's score, resource-fit, registry adoption "
+        "(downloads, dependents, known vulnerabilities in the current release), bus factor, issue "
+        "responsiveness, the published OpenSSF Scorecard, and a GO/MAYBE/SKIP verdict. Optionally pass "
+        "your project context for a relevance read.",
         {"type": "object", "properties": {
             "repo": {"type": "string", "description": "owner/name or a github.com URL"},
             "project": {"type": "string", "description": "optional: describe your project for a relevance read"}},
