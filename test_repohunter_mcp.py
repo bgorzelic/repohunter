@@ -404,6 +404,25 @@ class AdoptionSignals(unittest.TestCase):
         self.assertEqual(out["flags"], [])
         self.assertEqual(out["packages"][0]["known_vulns_in_default"], [])
 
+    def test_attacker_chosen_scope_is_not_promoted(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("NPM", "react", "NPM_ATTESTATION"),
+                                   ("NPM", "@react-team/react", "UNVERIFIED_METADATA"),
+                                   ("NPM", "@facebook-labs/react-core", "UNVERIFIED_METADATA")),
+            ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG},
+            slug="facebook/react")
+        self.assertEqual([p["name"] for p in out["packages"]], ["react"])
+        self.assertEqual(out["lookalikes"]["count"], 2)
+
+    def test_verified_package_outranks_unverified_exact_name(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("PYPI", "popular", "UNVERIFIED_METADATA"),
+                                   ("PYPI", "popular-sdk", "PYPI_PUBLISH_ATTESTATION")),
+            ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG})
+        self.assertEqual([p["name"] for p in out["packages"]], ["popular-sdk"])
+        self.assertTrue(out["packages"][0]["verified_source"])
+        self.assertIn("popular", out["lookalikes"]["examples"])
+
     def test_null_versions_payload_does_not_raise(self):
         out = self.run_adoption({":packageversions": {"versions": None}})
         self.assertTrue(out["checked"])

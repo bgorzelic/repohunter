@@ -468,25 +468,41 @@ def adoption_signals(slug, language=None):
             if is_go and (name.lower() == go_path or name.lower().startswith(go_path + "/")):
                 candidates.append((system, name, True))
             continue
-        if verified or (_pkg_tail(name) in repo_names and not _scope(name)):
+        if verified or (not _scope(name) and _norm_pkg(name) == _norm_pkg(slug.split("/")[-1])):
             candidates.append((system, name, verified))
         else:
             unverified.append((system, name))
-    # Families: scopes / Maven groups that this repo verifiably publishes or that match its name or
-    # owner. Unverified packages inside a family are siblings, not look-alikes.
-    families = {_scope(n) for _, n, _ in candidates if _scope(n)}
+    seen_candidates = list(candidates)
+    # Unverified packages are only trusted when no verified package exists, and only through ties an
+    # uploader cannot choose freely: an exact unscoped name match, the exact npm scope '@<owner>' or
+    # '@<repo>' (npm scopes are owned accounts), a Maven group containing the owner as a segment
+    # (Maven Central verifies group namespaces), or a scope this repo verifiably publishes under.
+    families = {_scope(n) for _, n, v in candidates if v and _scope(n)}
+    exact_scopes = {"@" + owner} | {"@" + r for r in repo_names}
+    has_verified = any(v for _, _, v in candidates)
+    trusted_unverified = []
     for system, name in unverified:
         scope = _scope(name)
-        segments = set(re.split(r"[.@/_-]+", scope)) - {""}
-        if scope and (scope in families or owner in segments or segments & repo_names):
-            candidates.append((system, name, False))
-    lookalike = [n for s_, n in unverified if (s_, n) not in {(c[0], c[1]) for c in candidates}]
+        tied = scope in families or (system == "NPM" and scope in exact_scopes) or \
+            (system == "MAVEN" and owner in set(scope.split(".")))
+        if scope and tied:
+            trusted_unverified.append((system, name, False))
+    candidates = [c for c in candidates if c[2] or not has_verified]
+    if not has_verified:
+        candidates += trusted_unverified
+    else:
+        candidates += [c for c in trusted_unverified if _scope(c[1]) in families]
+    kept = {(c[0], c[1]) for c in candidates}
+    lookalike = [n for s_, n in unverified if (s_, n) not in kept]
+    # Unverified exact-name packages dropped above because a verified package exists are look-alikes too.
+    lookalike += [n for s_, n, v in seen_candidates if not v and (s_, n) not in kept and n not in lookalike]
 
     def rank(c):
         system, name, verified = c
         tail = _pkg_tail(name)
-        return (0 if tail in repo_names else 1 if tail == "core" else 2,  # the repo's own name first
-                not verified, system == "GO", len(name), name)
+        return (not verified,  # verified provenance always outranks a name match
+                0 if tail in repo_names else 1 if tail == "core" else 2,
+                system == "GO", len(name), name)
     candidates.sort(key=rank)
     picked, go_done = [], False
     for c in candidates:
