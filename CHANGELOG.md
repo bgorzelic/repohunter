@@ -5,6 +5,25 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- `evaluate_repo` adds three evidence groups from free, keyless public APIs, fetched in parallel:
+  - `adoption`: registry packages published from the repo (deps.dev), 30-day downloads, dependents,
+    OSV vulnerabilities in the current default version, and look-alike packages that name the repo as
+    their source without verified provenance.
+  - `maintainers`: bus factor over the last 365 days of human commits (bots excluded) and the share of
+    recent issues and pull requests that got a reply or were closed.
+  - `scorecard`: the repo's published OpenSSF Scorecard and its key checks.
+- `repohunter eval` prints the same evidence under the dossier.
+- Live report pages (`/r/<owner>/<repo>`) show a "Usage & supply chain" panel from deps.dev and
+  OpenSSF Scorecard, fetched in the browser. It does not change the web score.
+
+### Changed
+- A known vulnerability in the current release, a Scorecard `Dangerous-Workflow` score of 0, or a
+  single maintainer with no push in 180 days holds a GO at MAYBE, like a recent advisory already did.
+  Scores are unchanged. `signals.capped_by` names what capped it. Formula version
+  `repohunter-mcp-0.4`.
+- A failed or missing lookup is reported as not checked or not published, never as clean.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

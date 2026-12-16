@@ -5,6 +5,17 @@ from unittest.mock import patch
 
 import repohunter_mcp as mcp
 
+_OFFLINE = patch.object(mcp, "ext_json", side_effect=OSError("offline in tests"))
+
+
+def setUpModule():
+    # deps.dev, Scorecard and OSV must never be reached from unit tests; signal tests patch their own.
+    _OFFLINE.start()
+
+
+def tearDownModule():
+    _OFFLINE.stop()
+
 
 REPO = {
     "full_name": "example/project",
@@ -292,6 +303,177 @@ class VerdictSignals(unittest.TestCase):
     def test_fork_is_flagged_with_parent(self):
         out = self.evaluate(repo=dict(GO_REPO, fork=True, parent={"full_name": "upstream/popular"}))
         self.assertEqual(out["fork_of"], "upstream/popular")
+
+
+def ext_routes(routes):
+    """ext_json() stand-in: the first route whose key is in the URL answers; NotFound otherwise."""
+    def fake(url, body=None):
+        for key, val in routes.items():
+            if key in url:
+                if isinstance(val, Exception):
+                    raise val
+                return val(body) if callable(val) else val
+        raise mcp.NotFound(url)
+    return fake
+
+
+def pv(*entries):
+    return {"versions": [{"versionKey": {"system": s, "name": n, "version": "1.0"},
+                          "relationProvenance": prov} for s, n, prov in entries]}
+
+
+PKG = {"versions": [{"versionKey": {"version": "2.0.0"}, "isDefault": True}]}
+
+
+class AdoptionSignals(unittest.TestCase):
+    def run_adoption(self, routes, slug="example/popular", language="Python"):
+        with patch.object(mcp, "ext_json", ext_routes(routes)):
+            return mcp.adoption_signals(slug, language)
+
+    def test_verified_package_reports_usage_and_lookalikes(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("PYPI", "popular", "PYPI_PUBLISH_ATTESTATION"),
+                                   ("PYPI", "definitely-not-popular", "UNVERIFIED_METADATA"),
+                                   ("NPM", "@someone/popular", "UNVERIFIED_METADATA"),
+                                   ("NPM", "app>1.0>popular", "UNVERIFIED_METADATA")),
+            ":downloadStats": {"downloads30Days": "12345"},
+            ":dependents": {"dependentCount": 77},
+            "/v1/query": {"vulns": []},
+            "/packages/popular": PKG})
+        self.assertTrue(out["checked"])
+        self.assertEqual(len(out["packages"]), 1)
+        pkg = out["packages"][0]
+        self.assertEqual((pkg["name"], pkg["downloads_30d"], pkg["dependents"]), ("popular", 12345, 77))
+        self.assertTrue(pkg["verified_source"])
+        self.assertEqual(out["lookalikes"]["count"], 2, "bundled npm entries are not look-alikes")
+        self.assertEqual(out["flags"], [])
+
+    def test_known_vuln_in_current_version_caps(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("NPM", "popular", "NPM_ATTESTATION")),
+            ":downloadStats": {}, ":dependents": {},
+            "/v1/query": {"vulns": [{"id": "GHSA-aaaa-bbbb-cccc"}]},
+            "/packages/popular": PKG})
+        self.assertEqual(out["flags"][0]["kind"], "known-vulnerability-in-current-version")
+        self.assertEqual(out["flags"][0]["ids"], ["GHSA-aaaa-bbbb-cccc"])
+        self.assertTrue(out["flags"][0]["caps_verdict"])
+
+    def test_go_module_counts_only_for_go_repos(self):
+        routes = {":packageversions": pv(("GO", "github.com/example/popular", "GO_ORIGIN"))}
+        self.assertEqual(self.run_adoption(routes, language="Python")["packages"], [])
+        self.assertEqual(self.run_adoption(routes, language="Go")["packages"][0]["system"], "GO")
+
+    def test_unknown_project_is_checked_not_failed(self):
+        out = self.run_adoption({})
+        self.assertTrue(out["checked"])
+        self.assertIn("no packages", out["note"])
+
+    def test_fetch_failure_is_not_checked(self):
+        out = self.run_adoption({":packageversions": OSError("down")})
+        self.assertFalse(out["checked"])
+
+
+class ScorecardSignal(unittest.TestCase):
+    def run_card(self, routes):
+        with patch.object(mcp, "ext_json", ext_routes(routes)):
+            return mcp.scorecard_signal("example/popular")
+
+    def test_published_scorecard_is_summarised(self):
+        out = self.run_card({"api.scorecard.dev": {"score": 7.5, "date": "2026-12-01T00:00:00Z", "checks": [
+            {"name": "Code-Review", "score": 9}, {"name": "Dangerous-Workflow", "score": 10},
+            {"name": "Fuzzing", "score": 0}]}})
+        self.assertTrue(out["published"])
+        self.assertEqual(out["checks"], {"Code-Review": 9, "Dangerous-Workflow": 10})
+        self.assertEqual(out["flags"], [])
+
+    def test_dangerous_workflow_caps(self):
+        out = self.run_card({"api.scorecard.dev": {"checks": [{"name": "Dangerous-Workflow", "score": 0}]}})
+        self.assertEqual(out["flags"][0]["kind"], "scorecard-dangerous-workflow")
+
+    def test_unevaluated_check_does_not_cap(self):
+        out = self.run_card({"api.scorecard.dev": {"checks": [{"name": "Dangerous-Workflow", "score": -1}]}})
+        self.assertEqual(out["flags"], [])
+
+    def test_missing_scorecard_is_not_published(self):
+        out = self.run_card({})
+        self.assertTrue(out["checked"])
+        self.assertFalse(out["published"])
+
+
+def commit(login):
+    return {"author": {"login": login}, "commit": {"author": {"name": login}}}
+
+
+def issue(days, comments=0, state="open", closed_days=None, login="someone"):
+    out = {"created_at": _days_ago(days), "comments": comments, "state": state, "user": {"login": login}}
+    if closed_days is not None:
+        out["closed_at"] = _days_ago(closed_days)
+    return out
+
+
+class MaintainerSignals(unittest.TestCase):
+    def run_maint(self, commits, issues, pushed=2):
+        def fake(path):
+            if "/commits" in path:
+                if isinstance(commits, Exception):
+                    raise commits
+                return commits
+            if "/issues" in path:
+                return issues
+            raise AssertionError(path)
+        with patch.object(mcp, "gh", fake):
+            return mcp.maintainer_signals("example/popular", _days_ago(pushed))
+
+    def test_bus_factor_counts_people_behind_half_the_commits(self):
+        commits = [commit("a")] * 4 + [commit("b")] * 3 + [commit("c")] * 3 + [commit("dependabot[bot]")] * 20
+        out = self.run_maint(commits, [])
+        self.assertEqual(out["bus_factor"], 2)
+        self.assertEqual(out["commits_sampled"], 10, "bot commits are excluded")
+        self.assertEqual(out["flags"], [])
+
+    def test_single_maintainer_alone_does_not_cap(self):
+        self.assertEqual(self.run_maint([commit("solo")] * 9, [])["flags"], [])
+
+    def test_single_maintainer_and_inactive_caps(self):
+        out = self.run_maint([commit("solo")], [], pushed=400)
+        self.assertEqual(out["flags"][0]["kind"], "single-maintainer-inactive")
+
+    def test_responsiveness_uses_aged_items_only(self):
+        issues = [issue(30, comments=1), issue(20, state="closed", closed_days=18), issue(15),
+                  issue(10, comments=2), issue(9, state="closed", closed_days=8), issue(2),
+                  issue(40, login="renovate[bot]")]
+        resp = self.run_maint([], issues)["responsiveness"]
+        self.assertEqual(resp["sampled"], 5)
+        self.assertEqual(resp["answered_or_closed_share"], 0.8)
+        self.assertEqual(resp["median_days_to_close"], 2)
+
+    def test_small_samples_are_not_judged(self):
+        resp = self.run_maint([], [issue(30)])["responsiveness"]
+        self.assertNotIn("answered_or_closed_share", resp)
+
+    def test_commit_fetch_failure_is_not_checked(self):
+        out = self.run_maint(RuntimeError("boom"), None)
+        self.assertFalse(out["checked"])
+        self.assertNotIn("bus_factor", out)
+
+
+class NewSignalsInVerdict(unittest.TestCase):
+    def test_any_new_flag_caps_go_and_is_named(self):
+        card = {"api.scorecard.dev": {"checks": [{"name": "Dangerous-Workflow", "score": 0}]}}
+        with patch.object(mcp, "gh", routed(GO_REPO)), patch.object(mcp, "gh_text", return_value=""), \
+                patch.object(mcp, "ext_json", ext_routes(card)):
+            out = mcp.skill_evaluate_repo({"repo": "example/popular"})
+        self.assertEqual(out["verdict"], "MAYBE")
+        self.assertEqual(out["signals"]["capped_by"], ["scorecard-dangerous-workflow"])
+        providers = {s["provider"] for s in out["evidence"]["sources"]}
+        self.assertTrue({"deps.dev (Open Source Insights)", "OpenSSF Scorecard"} <= providers)
+
+    def test_offline_new_signals_never_change_a_go(self):
+        with patch.object(mcp, "gh", routed(GO_REPO)), patch.object(mcp, "gh_text", return_value=""):
+            out = mcp.skill_evaluate_repo({"repo": "example/popular"})
+        self.assertEqual(out["verdict"], "GO")
+        self.assertFalse(out["adoption"]["checked"])
+        self.assertFalse(out["scorecard"]["checked"])
 
 
 class ReadmeRelevance(unittest.TestCase):

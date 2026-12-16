@@ -49,6 +49,12 @@
   .lookup{display:flex;gap:8px;margin-top:26px}
   .lookup input{flex:1;background:#0b1220;border:1px solid var(--line);border-radius:12px;padding:11px 14px;color:var(--text);font:14px ui-monospace,monospace}
   .note{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.6}
+  .sig{margin:26px 0 6px;padding:16px 18px;border:1px solid var(--line,#2a2f3a);border-radius:10px}
+  .sig h2{font-size:14px;margin:0 0 10px}
+  .sig dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0;font-size:13px}
+  .sig dt{color:var(--muted)}
+  .sig dd{margin:0}
+  .sig .src{color:var(--muted);font-size:11px;margin-top:10px}
   .note b{color:var(--text)}
   footer{border-top:1px solid var(--line);padding:22px 0 40px;text-align:center;color:var(--muted);font-size:13px}
 </style>
@@ -96,10 +102,55 @@ function render(d){
     +'<code id="md">'+esc(md)+'</code><button class="btn" onclick="cpMd()">Copy</button></div></div>'
     +'<div class="embed"><div class="lbl">🤖 Prompt for your AI agent — facts only, safe to paste into Claude Code / Cursor / any agent:</div><div class="row">'
     +'<code id="agp" style="white-space:pre-wrap;max-height:210px;line-height:1.55">'+esc(AGP)+'</code><button class="btn" onclick="cpPrompt()">Copy</button></div></div>'
+    +'<section class="sig" id="sig" aria-live="polite"><h2>Usage &amp; supply chain</h2><div class="load">Checking deps.dev and OpenSSF Scorecard…</div></section>'
     +lookupBox()
     +'<p class="note"><b>What am I looking at?</b> A live RepoHunter reuse-decision report for this repo, straight from the '
     +'GitHub API. The score is a <b>transparent heuristic — guidance, not a guarantee, and not a safety or security rating.</b> '
     +'Verify license &amp; security before adopting. '+esc(d.note||"")+'</p>';
+}
+// Usage & supply-chain panel: keyless public APIs, shown as evidence only. It never changes the web verdict.
+var DD="https://api.deps.dev", SC="https://api.scorecard.dev";
+function jget(u){return fetch(u).then(function(r){ if(r.status===404) return null; if(!r.ok) throw 0; return r.json(); });}
+function fmtN(n){n=Number(n); if(!isFinite(n)) return "—"; return n>=1e9?(n/1e9).toFixed(1)+"B":n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"k":String(n);}
+function norm(n){return String(n||"").toLowerCase().split("/").pop().replace(/[^a-z0-9]+/g,"");}
+function pickPackage(pv,repo){
+  var name=norm(repo), best=null;
+  ((pv&&pv.versions)||[]).forEach(function(v){
+    var k=v.versionKey||{}; if(!k.system||!k.name||k.system==="GO"||k.name.indexOf(">")>=0) return;
+    var verified=(v.relationProvenance&&v.relationProvenance!=="UNVERIFIED_METADATA")||(v.attestations||[]).length>0||(v.slsaProvenances||[]).length>0;
+    var exact=k.name.charAt(0)!=="@"&&norm(k.name)===name;
+    if(!(verified||exact)) return;
+    var rank=verified?2:1; if(!best||rank>best.rank) best={system:k.system,name:k.name,verified:verified,rank:rank};
+  });
+  return best;
+}
+function loadSignals(repo){
+  var el=document.getElementById("sig"); if(!el) return;
+  var id=encodeURIComponent("github.com/"+repo.toLowerCase()), pr=[], sr=[], srcs=[];
+  var pkgP=jget(DD+"/v3/projects/"+id+":packageversions").then(function(pv){
+    var p=pickPackage(pv,repo); if(!p) { pr.push(["package","none linked to this repo on deps.dev"]); return; }
+    var base=DD+"/v3/systems/"+p.system.toLowerCase()+"/packages/"+encodeURIComponent(p.name);
+    srcs.push("deps.dev");
+    return jget(base+":downloadStats").then(function(dl){
+      pr.push(["package",esc(p.system.toLowerCase()+": "+p.name)+(p.verified?" (verified source)":" (name match, unverified)")]);
+      pr.push(["downloads / 30 days",dl&&dl.downloads30Days!=null?fmtN(dl.downloads30Days):"not reported"]);
+    });
+  }).catch(function(){ pr.push(["package","deps.dev unavailable — not checked"]); });
+  var scP=jget(SC+"/projects/github.com/"+repo).then(function(sc){
+    if(!sc){ sr.push(["OpenSSF Scorecard","not published for this repo"]); return; }
+    srcs.push("OpenSSF Scorecard");
+    var c={}; (sc.checks||[]).forEach(function(x){c[x.name]=x.score;});
+    var show=["Maintained","Code-Review","Branch-Protection","Dangerous-Workflow","Signed-Releases"].filter(function(k){return k in c;})
+      .map(function(k){return k+" "+(c[k]<0?"n/a":c[k]);}).join(" · ");
+    sr.push(["OpenSSF Scorecard",esc(String(sc.score))+"/10 ("+esc(String(sc.date||"").slice(0,10))+")"]);
+    if(show) sr.push(["key checks",esc(show)]);
+    if(c["Dangerous-Workflow"]===0) sr.push(["flag","Scorecard found a dangerous GitHub Actions workflow pattern"]);
+  }).catch(function(){ sr.push(["OpenSSF Scorecard","unavailable — not checked"]); });
+  Promise.all([pkgP,scP]).then(function(){
+    el.innerHTML='<h2>Usage &amp; supply chain</h2><dl>'+pr.concat(sr).map(function(r){return '<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>';}).join("")+'</dl>'
+      +'<div class="src">Live from '+(srcs.length?srcs.join(" and "):"public sources")+'. Shown as evidence; it does not change the score above. '
+      +'Bus factor, issue responsiveness and OSV vulnerability checks run in the CLI and MCP server.</div>';
+  });
 }
 function cpMd(){var t=document.getElementById("md").textContent; navigator.clipboard&&navigator.clipboard.writeText(t);}
 var AGP="";
@@ -124,7 +175,7 @@ function cpPrompt(){ navigator.clipboard&&navigator.clipboard.writeText(AGP); }
     return;
   }
   fetch(API+"/api/repo/"+s).then(function(r){ if(!r.ok) throw 0; return r.json(); })
-    .then(render)
+    .then(function(d){ render(d); loadSignals(d.repo); })
     .catch(function(){ document.getElementById("main").innerHTML='<div class="err"><h1>Couldn’t load <code>'+esc(s)+'</code></h1><p>It may be private, renamed, or not exist. Public repos only.</p>'+lookupBox()+'</div>'; });
 })();
 </script>
