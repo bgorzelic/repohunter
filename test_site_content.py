@@ -1,4 +1,6 @@
+import json
 import re
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -82,6 +84,59 @@ class InstallPins(unittest.TestCase):
                 with self.subTest(file=name):
                     self.assertEqual(pin, __version__)
         self.assertGreater(found, 0)
+
+
+class PublishedScoringExample(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required to run the Worker")
+    def test_published_result_matches_worker_report(self) -> None:
+        page = (SITE_DIR / "scoring.html").read_text(encoding="utf-8")
+        published = re.search(r"(\d+)/100, giving (GO|MAYBE|SKIP)\b", page)
+        if published is None:
+            self.fail("The scoring page must show the example's score and verdict")
+
+        # Replay the GitHub snapshot cited by the page as of December 7, 2026.
+        completed = subprocess.run(
+            ["node", "--input-type=module", "-"],
+            input="""
+import { readFileSync } from 'node:fs';
+const source = readFileSync('worker/badge-worker.js');
+const { default: worker } = await import(
+  'data:text/javascript;base64,' + source.toString('base64')
+);
+Date.now = () => Date.parse('2026-12-07T12:00:00Z');
+globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
+globalThis.fetch = async (url) => {
+  if (url !== 'https://api.github.com/repos/octocat/Hello-World') {
+    throw new Error('Unexpected GitHub URL: ' + url);
+  }
+  return new Response(JSON.stringify({
+    full_name: 'octocat/Hello-World',
+    html_url: 'https://github.com/octocat/Hello-World',
+    stargazers_count: 4104,
+    created_at: '2011-01-26T19:01:12Z',
+    pushed_at: '2024-08-20T23:54:42Z',
+    archived: false,
+    license: null,
+  }));
+};
+const response = await worker.fetch(
+  new Request('https://example.test/api/repo/octocat/Hello-World'),
+  {},
+  { waitUntil() {} }
+);
+if (!response.ok) throw new Error('Worker returned HTTP ' + response.status);
+console.log(await response.text());
+""",
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        report = json.loads(completed.stdout)
+        self.assertEqual(report["scores"]["overall"], int(published[1]), "Published score drifted")
+        self.assertEqual(report["verdict"], published[2], "Published verdict drifted")
 
 
 if __name__ == "__main__":
