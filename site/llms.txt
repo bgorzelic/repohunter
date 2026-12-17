@@ -16,7 +16,7 @@ Requires [uv](https://docs.astral.sh/uv/). Not yet published on PyPI. An optiona
 
 ## MCP tools
 
-- `evaluate_repo(repo, project?)`: should I reuse this repo? Real GitHub stats, a score breakdown, hardware fit, and a GO / MAYBE / SKIP verdict. Pass `project` for a relevance read.
+- `evaluate_repo(repo, project?)`: should I reuse this repo? Real GitHub stats, a score breakdown, hardware fit, registry adoption (deps.dev downloads and dependents, OSV vulnerabilities), bus factor and issue responsiveness, the published OpenSSF Scorecard, and a GO / MAYBE / SKIP verdict. Pass `project` for a relevance read.
 - `find_repos(query)`: reuse candidates for a need, from live GitHub search, ranked.
 - `portfolio_scan(user)`: facts-only summary of a GitHub user's or org's public work.
 

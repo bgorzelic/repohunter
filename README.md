@@ -53,9 +53,18 @@ what will it cost me?"** For any repo it writes an **integration dossier**:
   the *right move* (integrate the code, add as a discovery source, mine for candidates, or skip)
 - **Can you actually ship it?** — a license/resale-risk read (permissive / weak or strong copyleft /
   source-available), so a GPL or BUSL dependency doesn't quietly end up inside something you sell
-- A verdict: **GO / MAYBE / SKIP**
+- **Is anyone actually using it?** — the registry package published from the repo (deps.dev), its
+  30-day downloads and dependents, and known vulnerabilities in its current version (OSV). Only packages
+  with verified publish provenance count; others that merely name the repo are counted, never trusted
+- **Who keeps it alive?** — bus factor (the fewest people behind half of last year's human commits)
+  and how often recent issues and pull requests got any reply or were closed
+- **OpenSSF Scorecard** — the repo's published score and key checks (code review, branch protection,
+  signed releases, dangerous workflows), when one exists
+- A verdict: **GO / MAYBE / SKIP**. The new signals never change the score; a serious finding (a known
+  vulnerability in the current release, a Scorecard dangerous workflow, or a lone maintainer with no
+  push in six months) holds a GO at MAYBE and says why in `signals.capped_by`
 
-Health scoring is a commodity RepoHunter can *use as an input* (OpenSSF Scorecard, deps.dev). The
+Health scoring is a commodity RepoHunter *uses as an input* (OpenSSF Scorecard, deps.dev, OSV). The
 layer above — the personalized adoption decision + a plan to actually adopt it — is the new part.
 
 ## An all-inclusive ingest point
@@ -191,7 +200,7 @@ cannot widen its own gate. It checks which paths changed, not what the change do
 
 - Multi-source providers beyond GitHub (GitLab, package registries)
 - **Submit your own repo to get it graded** (two-sided)
-- Richer maturity + attribution stats (contributors, release cadence, adoption/"used by")
+- Release cadence and trend lines (bus factor, responsiveness and "used by" have shipped)
 - **Smart one-click adopt** that auto-detects the agent + OS it's installing into (and falls back to
   instructions when it can't)
 

@@ -5,6 +5,17 @@ from unittest.mock import patch
 
 import repohunter_mcp as mcp
 
+_OFFLINE = patch.object(mcp, "ext_json", side_effect=OSError("offline in tests"))
+
+
+def setUpModule():
+    # deps.dev, Scorecard and OSV must never be reached from unit tests; signal tests patch their own.
+    _OFFLINE.start()
+
+
+def tearDownModule():
+    _OFFLINE.stop()
+
 
 REPO = {
     "full_name": "example/project",
@@ -292,6 +303,295 @@ class VerdictSignals(unittest.TestCase):
     def test_fork_is_flagged_with_parent(self):
         out = self.evaluate(repo=dict(GO_REPO, fork=True, parent={"full_name": "upstream/popular"}))
         self.assertEqual(out["fork_of"], "upstream/popular")
+
+
+def ext_routes(routes):
+    """ext_json() stand-in: the first route whose key is in the URL answers; NotFound otherwise."""
+    def fake(url, body=None):
+        for key, val in routes.items():
+            if key in url:
+                if isinstance(val, Exception):
+                    raise val
+                return val(body) if callable(val) else val
+        raise mcp.NotFound(url)
+    return fake
+
+
+def pv(*entries):
+    return {"versions": [{"versionKey": {"system": s, "name": n, "version": "1.0"},
+                          "relationProvenance": prov} for s, n, prov in entries]}
+
+
+PKG = {"versions": [{"versionKey": {"version": "2.0.0"}, "isDefault": True}]}
+
+
+class AdoptionSignals(unittest.TestCase):
+    def run_adoption(self, routes, slug="example/popular", language="Python"):
+        with patch.object(mcp, "ext_json", ext_routes(routes)):
+            return mcp.adoption_signals(slug, language)
+
+    def test_verified_package_reports_usage_and_lookalikes(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("PYPI", "popular", "PYPI_PUBLISH_ATTESTATION"),
+                                   ("PYPI", "definitely-not-popular", "UNVERIFIED_METADATA"),
+                                   ("NPM", "@someone/popular", "UNVERIFIED_METADATA"),
+                                   ("NPM", "app>1.0>popular", "UNVERIFIED_METADATA")),
+            ":downloadStats": {"downloads30Days": "12345"},
+            ":dependents": {"dependentCount": 77},
+            "/v1/query": {"vulns": []},
+            "/packages/popular": PKG})
+        self.assertTrue(out["checked"])
+        self.assertEqual(len(out["packages"]), 1)
+        pkg = out["packages"][0]
+        self.assertEqual((pkg["name"], pkg["downloads_30d"], pkg["dependents"]), ("popular", 12345, 77))
+        self.assertTrue(pkg["verified_source"])
+        self.assertEqual(out["unverified_claims"]["count"], 2, "bundled npm entries are not claims")
+        self.assertEqual(out["flags"], [])
+
+    def test_known_vuln_in_current_version_caps(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("NPM", "popular", "NPM_ATTESTATION")),
+            ":downloadStats": {}, ":dependents": {},
+            "/v1/query": {"vulns": [{"id": "GHSA-aaaa-bbbb-cccc"}]},
+            "/packages/popular": PKG})
+        self.assertEqual(out["flags"][0]["kind"], "known-vulnerability-in-current-version")
+        self.assertEqual(out["flags"][0]["ids"], ["GHSA-aaaa-bbbb-cccc"])
+        self.assertTrue(out["flags"][0]["caps_verdict"])
+
+    def test_go_module_counts_only_for_go_repos(self):
+        routes = {":packageversions": pv(("GO", "github.com/example/popular", "GO_ORIGIN"))}
+        self.assertEqual(self.run_adoption(routes, language="Python")["packages"], [])
+        self.assertEqual(self.run_adoption(routes, language="Go")["packages"][0]["system"], "GO")
+
+    def test_unknown_project_is_checked_not_failed(self):
+        out = self.run_adoption({})
+        self.assertTrue(out["checked"])
+        self.assertIn("no packages", out["note"])
+
+    def test_fetch_failure_is_not_checked(self):
+        out = self.run_adoption({":packageversions": OSError("down")})
+        self.assertFalse(out["checked"])
+
+
+    def test_monorepo_prefers_the_repo_named_package_over_alphabetical_siblings(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("NPM", "eslint-plugin-react-hooks", "NPM_ATTESTATION"),
+                                   ("NPM", "jest-react", "NPM_ATTESTATION"),
+                                   ("NPM", "react", "NPM_ATTESTATION"),
+                                   ("NPM", "@about_/react", "UNVERIFIED_METADATA")),
+            ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG},
+            slug="facebook/react")
+        self.assertEqual(out["packages"][0]["name"], "react")
+        self.assertEqual(out["packages_linked"], 3)
+        self.assertEqual(out["unverified_claims"]["examples"], ["@about_/react"])
+
+    def test_unverified_groups_and_scopes_are_never_the_repos_package(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("MAVEN", "com.google.guava:guava", "UNVERIFIED_METADATA"),
+                                   ("MAVEN", "org.google.evil:guava", "UNVERIFIED_METADATA"),
+                                   ("NPM", "@google/guava", "UNVERIFIED_METADATA")),
+            ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG},
+            slug="google/guava", language="Java")
+        self.assertEqual(out["packages"], [])
+        self.assertEqual(out["unverified_name_matches"], [])
+        self.assertEqual(out["unverified_claims"]["count"], 3)
+
+    def test_unverified_exact_name_is_labelled_and_never_caps(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("PYPI", "Popular", "UNVERIFIED_METADATA"),
+                                   ("PYPI", "popular-x", "UNVERIFIED_METADATA")),
+            ":downloadStats": {"downloads30Days": "9"}, ":dependents": {},
+            "/v1/query": {"vulns": [{"id": "GHSA-real"}]}, "/packages/": PKG})
+        self.assertEqual(out["packages"], [])
+        match = out["unverified_name_matches"][0]
+        self.assertEqual((match["name"], match["verified_source"]), ("Popular", False))
+        self.assertEqual(match["known_vulns_in_default"], ["GHSA-real"])
+        self.assertEqual(out["flags"], [])
+        self.assertIn("unconfirmed", out["unverified_note"])
+
+    def test_pypi_names_use_pep503_not_fuzzy_folding(self):
+        out = self.run_adoption({":packageversions": pv(("PYPI", "pop.ular", "UNVERIFIED_METADATA")),
+                                 ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []},
+                                 "/packages/": PKG})
+        self.assertEqual(out["unverified_name_matches"], [], "pop.ular is not popular under PEP 503")
+
+    def test_withdrawn_osv_entry_does_not_cap(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("PYPI", "popular", "PYPI_PUBLISH_ATTESTATION")),
+            ":downloadStats": {}, ":dependents": {},
+            "/v1/query": {"vulns": [{"id": "GHSA-gone", "withdrawn": "2026-01-01T00:00:00Z"}]},
+            "/packages/popular": PKG})
+        self.assertEqual(out["flags"], [])
+        self.assertEqual(out["packages"][0]["known_vulns_in_default"], [])
+
+    def test_attacker_chosen_scope_is_not_promoted(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("NPM", "react", "NPM_ATTESTATION"),
+                                   ("NPM", "@react-team/react", "UNVERIFIED_METADATA"),
+                                   ("NPM", "@facebook-labs/react-core", "UNVERIFIED_METADATA")),
+            ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG},
+            slug="facebook/react")
+        self.assertEqual([p["name"] for p in out["packages"]], ["react"])
+        self.assertEqual(out["unverified_claims"]["count"], 2)
+
+    def test_verified_package_outranks_unverified_exact_name(self):
+        out = self.run_adoption({
+            ":packageversions": pv(("PYPI", "popular", "UNVERIFIED_METADATA"),
+                                   ("PYPI", "popular-sdk", "PYPI_PUBLISH_ATTESTATION")),
+            ":downloadStats": {}, ":dependents": {}, "/v1/query": {"vulns": []}, "/packages/": PKG})
+        self.assertEqual([p["name"] for p in out["packages"]], ["popular-sdk"])
+        self.assertTrue(out["packages"][0]["verified_source"])
+        self.assertIn("popular", out["unverified_claims"]["examples"])
+        self.assertEqual(out["unverified_name_matches"], [])
+
+    def test_null_versions_payload_does_not_raise(self):
+        out = self.run_adoption({":packageversions": {"versions": None}})
+        self.assertTrue(out["checked"])
+        self.assertEqual(out["packages"], [])
+
+class ScorecardSignal(unittest.TestCase):
+    def run_card(self, routes):
+        with patch.object(mcp, "ext_json", ext_routes(routes)):
+            return mcp.scorecard_signal("example/popular")
+
+    def test_published_scorecard_is_summarised(self):
+        out = self.run_card({"api.scorecard.dev": {"score": 7.5, "date": "2026-12-01T00:00:00Z", "checks": [
+            {"name": "Code-Review", "score": 9}, {"name": "Dangerous-Workflow", "score": 10},
+            {"name": "Fuzzing", "score": 0}]}})
+        self.assertTrue(out["published"])
+        self.assertEqual(out["checks"], {"Code-Review": 9, "Dangerous-Workflow": 10})
+        self.assertEqual(out["flags"], [])
+
+    def test_dangerous_workflow_caps(self):
+        out = self.run_card({"api.scorecard.dev": {"checks": [{"name": "Dangerous-Workflow", "score": 0}]}})
+        self.assertEqual(out["flags"][0]["kind"], "scorecard-dangerous-workflow")
+
+    def test_unevaluated_check_does_not_cap(self):
+        out = self.run_card({"api.scorecard.dev": {"checks": [{"name": "Dangerous-Workflow", "score": -1}]}})
+        self.assertEqual(out["flags"], [])
+
+    def test_missing_scorecard_is_not_published(self):
+        out = self.run_card({})
+        self.assertTrue(out["checked"])
+        self.assertFalse(out["published"])
+
+
+    def test_non_object_payload_is_not_checked(self):
+        out = self.run_card({"api.scorecard.dev": ["unexpected"]})
+        self.assertFalse(out["checked"])
+
+
+def commit(login):
+    return {"author": {"login": login}, "commit": {"author": {"name": login}}}
+
+
+def issue(days, comments=0, state="open", closed_days=None, login="someone"):
+    out = {"created_at": _days_ago(days), "comments": comments, "state": state, "user": {"login": login}}
+    if closed_days is not None:
+        out["closed_at"] = _days_ago(closed_days)
+    return out
+
+
+class MaintainerSignals(unittest.TestCase):
+    def run_maint(self, commits, issues, pushed=2):
+        def fake(path):
+            if "/commits" in path:
+                if isinstance(commits, Exception):
+                    raise commits
+                return commits
+            if "/issues" in path:
+                return issues
+            raise AssertionError(path)
+        with patch.object(mcp, "gh", fake):
+            return mcp.maintainer_signals("example/popular", _days_ago(pushed))
+
+    def test_bus_factor_counts_people_behind_half_the_commits(self):
+        commits = [commit("a")] * 4 + [commit("b")] * 3 + [commit("c")] * 3 + [commit("dependabot[bot]")] * 20
+        out = self.run_maint(commits, [])
+        self.assertEqual(out["bus_factor"], 2)
+        self.assertEqual(out["commits_sampled"], 10, "bot commits are excluded")
+        self.assertEqual(out["flags"], [])
+
+    def test_single_maintainer_alone_does_not_cap(self):
+        self.assertEqual(self.run_maint([commit("solo")] * 9, [])["flags"], [])
+
+    def test_single_maintainer_and_inactive_caps(self):
+        out = self.run_maint([commit("solo")], [], pushed=400)
+        self.assertEqual(out["flags"][0]["kind"], "single-maintainer-inactive")
+
+    def test_responsiveness_uses_aged_items_only(self):
+        issues = [issue(30, comments=1), issue(20, state="closed", closed_days=18), issue(15),
+                  issue(10, comments=2), issue(9, state="closed", closed_days=8), issue(2),
+                  issue(40, login="renovate[bot]")]
+        resp = self.run_maint([], issues)["responsiveness"]
+        self.assertEqual(resp["sampled"], 5)
+        self.assertEqual(resp["answered_or_closed_share"], 0.8)
+        self.assertEqual(resp["median_days_to_close"], 2)
+
+    def test_small_samples_are_not_judged(self):
+        resp = self.run_maint([], [issue(30)])["responsiveness"]
+        self.assertNotIn("answered_or_closed_share", resp)
+
+    def test_commit_fetch_failure_is_not_checked(self):
+        out = self.run_maint(RuntimeError("boom"), None)
+        self.assertFalse(out["checked"])
+        self.assertNotIn("bus_factor", out)
+
+
+class NewSignalsInVerdict(unittest.TestCase):
+    def test_any_new_flag_caps_go_and_is_named(self):
+        card = {"api.scorecard.dev": {"checks": [{"name": "Dangerous-Workflow", "score": 0}]}}
+        with patch.object(mcp, "gh", routed(GO_REPO)), patch.object(mcp, "gh_text", return_value=""), \
+                patch.object(mcp, "ext_json", ext_routes(card)):
+            out = mcp.skill_evaluate_repo({"repo": "example/popular"})
+        self.assertEqual(out["verdict"], "MAYBE")
+        self.assertEqual(out["signals"]["capped_by"], ["scorecard-dangerous-workflow"])
+        providers = {s["provider"] for s in out["evidence"]["sources"]}
+        self.assertTrue({"deps.dev (Open Source Insights)", "OpenSSF Scorecard"} <= providers)
+
+    def test_offline_new_signals_never_change_a_go(self):
+        with patch.object(mcp, "gh", routed(GO_REPO)), patch.object(mcp, "gh_text", return_value=""):
+            out = mcp.skill_evaluate_repo({"repo": "example/popular"})
+        self.assertEqual(out["verdict"], "GO")
+        self.assertFalse(out["adoption"]["checked"])
+        self.assertFalse(out["scorecard"]["checked"])
+
+
+    def test_a_crashing_signal_group_degrades_instead_of_failing_the_tool(self):
+        with patch.object(mcp, "gh", routed(GO_REPO)), patch.object(mcp, "gh_text", return_value=""), \
+                patch.object(mcp, "adoption_signals", side_effect=KeyError("shape")):
+            out = mcp.skill_evaluate_repo({"repo": "example/popular"})
+        self.assertEqual(out["verdict"], "GO")
+        self.assertFalse(out["adoption"]["checked"])
+        self.assertIn("not checked", out["adoption"]["note"])
+
+
+class CliSignalLines(unittest.TestCase):
+    def test_eval_prints_usage_bus_factor_scorecard_and_flags(self):
+        import repohunter as rh
+        adopt = {"checked": True, "flags": [{"kind": "known-vulnerability-in-current-version"}],
+                 "packages": [{"system": "PYPI", "name": "popular", "downloads_30d": 1234, "dependents": 5,
+                               "default_version": "2.0.0", "known_vulns_in_default": ["GHSA-x"]}],
+                 "unverified_claims": {"count": 2, "examples": ["a", "b"]}}
+        card = {"checked": True, "published": True, "score": 7.1, "date": "2026-12-01", "flags": []}
+        maint = {"checked": True, "flags": [], "commits_sampled": 40, "active_authors": 6, "bus_factor": 2,
+                 "window_days": 365, "responsiveness": {"sampled": 10, "answered_or_closed_share": 0.9}}
+        with patch.object(mcp, "adoption_signals", return_value=adopt), \
+                patch.object(mcp, "scorecard_signal", return_value=card), \
+                patch.object(mcp, "maintainer_signals", return_value=maint):
+            text = "\n".join(rh._signal_lines("example/popular", "Python", "2026-12-01"))
+        for want in ("pypi:popular · 1,234 downloads/30d · 5 dependents of 2.0.0", "KNOWN VULNS in 2.0.0: GHSA-x",
+                     "2 other package(s)", "bus factor   2", "90% of 10", "scorecard    7.1/10",
+                     "! known-vulnerability-in-current-version"):
+            self.assertIn(want, text)
+
+    def test_eval_survives_a_failing_signal(self):
+        import repohunter as rh
+        with patch.object(mcp, "adoption_signals", side_effect=ValueError("x")), \
+                patch.object(mcp, "scorecard_signal", side_effect=ValueError("x")), \
+                patch.object(mcp, "maintainer_signals", side_effect=ValueError("x")):
+            text = "\n".join(rh._signal_lines("example/popular", "Python", "2026-12-01"))
+        self.assertIn("usage        not checked", text)
 
 
 class ReadmeRelevance(unittest.TestCase):

@@ -302,7 +302,299 @@ def release_signals(slug):
             "flags": flags, "endpoints": [rpath, apath]}
 
 
+# ── adoption, maintainer and supply-chain signals ──────────────────────────────
+# Each signal reads free, keyless public APIs and degrades to "not checked" on any failure; a failed
+# fetch is never reported as clean. They can hold GO at MAYBE (cap) but never raise or lower a score.
+DEPS_DEV = "https://api.deps.dev"
+SCORECARD = "https://api.scorecard.dev"
+OSV = "https://api.osv.dev"
+EXT_LIMIT = 4000000                 # bytes; a project's package list is the largest response we read
+INACTIVE_DAYS = 180                 # single-maintainer + no push for this long caps GO
+COMMIT_WINDOW_DAYS = 365
+RESPONSE_MIN_AGE_DAYS = 7           # give maintainers a week before an item counts as unanswered
+RESPONSE_MIN_SAMPLE = 5
+MAX_PRIMARY_PACKAGES = 2
+OSV_ECOSYSTEM = {"NPM": "npm", "PYPI": "PyPI", "CARGO": "crates.io", "GO": "Go", "MAVEN": "Maven",
+                 "NUGET": "NuGet", "RUBYGEMS": "RubyGems"}
+SCORECARD_KEY_CHECKS = ("Maintained", "Code-Review", "Branch-Protection", "Dangerous-Workflow",
+                        "Signed-Releases", "Token-Permissions", "Pinned-Dependencies", "Vulnerabilities",
+                        "Security-Policy")
+
+
+class NotFound(Exception):
+    """The public API answered 404: the source has no record (distinct from a failed fetch)."""
+
+
+def ext_json(url, body=None):
+    """GET (or POST JSON to) a keyless public API outside GitHub. Raises NotFound on 404 and
+    any other exception on failure; callers degrade to 'not checked'."""
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {"User-Agent": UA, "Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            raw = r.read(EXT_LIMIT + 1)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise NotFound(url) from None
+        raise
+    if len(raw) > EXT_LIMIT:
+        raise ValueError("response larger than %d bytes" % EXT_LIMIT)
+    return json.loads(raw.decode("utf-8", "ignore"))
+
+
+def _q(part):
+    return urllib.parse.quote(part, safe="")
+
+
+def _project_id(slug):
+    return _q("github.com/" + slug.lower())
+
+
+def _iso_days_ago(days):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - days * 86400))
+
+
+def _is_bot(login):
+    login = (login or "").lower()
+    return login.endswith("[bot]") or login.endswith("-bot") or login in ("dependabot", "renovate")
+
+
+def _norm_pkg(name):
+    return re.sub(r"[^a-z0-9]+", "", (name or "").lower().rsplit("/", 1)[-1])
+
+
+def _pkg_tail(name):
+    """'@scope/pkg' -> 'pkg', 'group:artifact' -> 'artifact', normalised."""
+    return _norm_pkg((name or "").rsplit(":", 1)[-1])
+
+
+def _canonical(system, name):
+    """Registry-level name identity: PEP 503 for PyPI, lowercase elsewhere. No fuzzy folding."""
+    name = (name or "").lower()
+    if system == "PYPI":
+        return re.sub(r"[-_.]+", "-", name)
+    return name
+
+
+def _package_facts(system, name):
+    """Default version, 30-day downloads, dependents and OSV vulns affecting that version."""
+    base = "%s/v3/systems/%s/packages/%s" % (DEPS_DEV, system.lower(), _q(name))
+    facts = {"system": system, "name": name}
+    try:
+        pkg = ext_json(base)
+        default = next((v["versionKey"]["version"] for v in pkg.get("versions", [])
+                        if v.get("isDefault") and isinstance(v.get("versionKey"), dict)), None)
+    except Exception:
+        default = None
+    facts["default_version"] = default
+    try:
+        dl = ext_json(base + ":downloadStats").get("downloads30Days")
+        facts["downloads_30d"] = int(dl) if dl is not None else None
+    except Exception:
+        facts["downloads_30d"] = None
+    facts["dependents"] = None  # packages depending on default_version (deps.dev counts per version)
+    facts["known_vulns_in_default"] = None
+    if default:
+        try:
+            dep = ext_json("%s/v3alpha/systems/%s/packages/%s/versions/%s:dependents" % (
+                DEPS_DEV, system.lower(), _q(name), _q(default)))
+            facts["dependents"] = dep.get("dependentCount")
+        except Exception:
+            pass
+        eco = OSV_ECOSYSTEM.get(system)
+        if eco:
+            try:
+                res = ext_json(OSV + "/v1/query", {"package": {"name": name, "ecosystem": eco},
+                                                   "version": default})
+                facts["known_vulns_in_default"] = sorted(
+                    str(v.get("id")) for v in (res.get("vulns") or [])
+                    if isinstance(v, dict) and v.get("id") and not v.get("withdrawn"))[:10]
+            except Exception:
+                pass
+    return facts
+
+
+def adoption_signals(slug, language=None):
+    """Map a repo to the registry packages verifiably published from it (deps.dev) and read real
+    usage: downloads, dependents, and known vulnerabilities in the current version (OSV). Packages
+    that only claim the repo in their metadata are never treated as its package."""
+    pid = _project_id(slug)
+    endpoint = "%s/v3/projects/%s:packageversions" % (DEPS_DEV, pid)
+    out = {"checked": False, "source": "deps.dev + OSV", "packages": [], "unverified_name_matches": [],
+           "unverified_claims": {"count": 0, "examples": []},
+           "flags": [], "endpoints": [endpoint]}
+    try:
+        pv = ext_json(endpoint)
+    except NotFound:
+        out.update(checked=True, note="deps.dev has no packages linked to this repository.")
+        return out
+    except Exception:
+        return out
+    seen = {}
+    for v in (pv.get("versions") or []) if isinstance(pv, dict) else []:
+        key = v.get("versionKey") if isinstance(v, dict) else None
+        if not isinstance(key, dict) or not key.get("system") or not key.get("name"):
+            continue
+        k = (key["system"], key["name"])
+        verified = (v.get("relationProvenance") or "UNVERIFIED_METADATA") != "UNVERIFIED_METADATA" \
+            or bool(v.get("slsaProvenances") or v.get("attestations"))
+        seen[k] = seen.get(k, False) or verified
+    repo_name = slug.split("/")[-1].lower()
+    owner = slug.split("/")[0].lower()
+    go_path = "github.com/" + slug.lower()
+    is_go = (language or "").lower() == "go"
+    verified, unverified = [], []
+    for (system, name), ok in seen.items():
+        if ">" in name:
+            continue  # npm bundled-dependency entries ('pkg>1.0>dep'), not separately published packages
+        if system == "GO":
+            # The Go module path is the repo path itself; it means something only for Go code.
+            # Case-variant paths are aliases of one module.
+            if is_go and (name.lower() == go_path or name.lower().startswith(go_path + "/")):
+                verified.append((system, go_path))
+            continue
+        (verified if ok else unverified).append((system, name))
+    # Only verified publish provenance makes a package "the repo's package". Anyone can upload a
+    # package whose metadata names any repo, so unverified packages are never trusted. The few whose
+    # registry name exactly equals the repo's are listed separately, labelled, and never cap a verdict.
+    exact = [(s_, n) for s_, n in unverified if _canonical(s_, n) == _canonical(s_, repo_name)]
+    others = [n for s_, n in unverified if (s_, n) not in exact]
+
+    def rank(c):
+        system, name = c
+        tail = _pkg_tail(name)
+        return (0 if _canonical(system, name) == _canonical(system, repo_name) else
+                1 if tail == _norm_pkg(repo_name) else 2 if tail == "core" else 3,
+                system == "GO", len(name), name)
+    verified = sorted(set(verified), key=rank)
+    checked_pkgs = []
+    for system, name in verified[:MAX_PRIMARY_PACKAGES]:
+        if system == "GO":
+            checked_pkgs.append({"system": "GO", "name": name, "verified_source": True, "default_version": None,
+                                 "downloads_30d": None, "dependents": None, "known_vulns_in_default": None})
+            continue
+        f = _package_facts(system, name)
+        f["verified_source"] = True
+        checked_pkgs.append(f)
+        if f["known_vulns_in_default"]:
+            out["flags"].append({"kind": "known-vulnerability-in-current-version", "caps_verdict": True,
+                                 "package": "%s:%s@%s" % (system.lower(), name, f["default_version"]),
+                                 "ids": f["known_vulns_in_default"]})
+    matches = []
+    if not verified:
+        for system, name in sorted(exact)[:1]:
+            f = _package_facts(system, name)
+            f["verified_source"] = False
+            matches.append(f)
+    out["packages"] = checked_pkgs
+    out["packages_linked"] = len(verified)
+    out["unverified_name_matches"] = matches
+    out["unverified_claims"] = {
+        "count": len(others) + len(exact) - len(matches),
+        "examples": sorted(others + [n for s_, n in exact if n not in {m["name"] for m in matches}])[:5],
+        "meaning": ("Packages whose metadata names this repo as their source, without verified publish "
+                    "provenance. RepoHunter cannot tell official packages from forks, mirrors or impostors "
+                    "here; confirm the package name in the repo's own README before installing.")}
+    if matches:
+        out["unverified_note"] = ("No package has verified provenance. The package listed under "
+                                  "unverified_name_matches has the repo's exact name but is unconfirmed; its "
+                                  "vulnerabilities are reported and do not cap the verdict.")
+    out["checked"] = True
+    if not checked_pkgs:
+        out["note"] = "No registry package has verified provenance linking it to this repository."
+    return out
+
+
+def scorecard_signal(slug):
+    """The repo's published OpenSSF Scorecard (no scan is run; most small repos have none)."""
+    endpoint = "%s/projects/github.com/%s" % (SCORECARD, "/".join(_q(p) for p in slug.split("/")))
+    out = {"checked": False, "published": False, "source": "OpenSSF Scorecard", "flags": [],
+           "endpoints": [endpoint]}
+    try:
+        sc = ext_json(endpoint)
+    except NotFound:
+        out.update(checked=True, note="No published OpenSSF Scorecard for this repository.")
+        return out
+    except Exception:
+        return out
+    if not isinstance(sc, dict):
+        return out
+    checks = {c.get("name"): c.get("score") for c in (sc.get("checks") or []) if isinstance(c, dict)}
+    out.update(checked=True, published=True, score=sc.get("score"), date=(sc.get("date") or "")[:10],
+               checks={k: checks[k] for k in SCORECARD_KEY_CHECKS if k in checks},
+               meaning="0-10 per check; -1 means Scorecard could not evaluate it.")
+    if checks.get("Dangerous-Workflow") == 0:
+        out["flags"].append({"kind": "scorecard-dangerous-workflow", "caps_verdict": True,
+                             "excerpt": "OpenSSF Scorecard found a dangerous GitHub Actions workflow pattern."})
+    return out
+
+
+def maintainer_signals(slug, pushed_at):
+    """Contributor concentration ('bus factor') over the last year of commits, and how often recent
+    issues and pull requests got any reply or closure. Read from GitHub; bots are excluded."""
+    cpath = "/repos/%s/commits?per_page=100&since=%s" % (slug, _iso_days_ago(COMMIT_WINDOW_DAYS))
+    ipath = "/repos/%s/issues?state=all&sort=created&direction=desc&per_page=50" % slug
+    out = {"checked": False, "flags": [], "endpoints": [cpath, ipath]}
+    commits = _try(cpath)
+    if commits is not None:
+        counts = {}
+        for c in commits:
+            if not isinstance(c, dict):
+                continue
+            login = (c.get("author") or {}).get("login") or ((c.get("commit") or {}).get("author") or {}).get("name")
+            if login and not _is_bot(login):
+                counts[login] = counts.get(login, 0) + 1
+        total = sum(counts.values())
+        bus, acc = 0, 0
+        for n in sorted(counts.values(), reverse=True):
+            if total and acc * 2 >= total:
+                break
+            acc += n
+            bus += 1
+        out.update(checked=True, commits_sampled=total, active_authors=len(counts), bus_factor=bus,
+                   window_days=COMMIT_WINDOW_DAYS,
+                   meaning=("bus_factor is the fewest people behind half of the last %d sampled human commits "
+                            "in %d days (CHAOSS 'contributor absence factor')." % (len(commits), COMMIT_WINDOW_DAYS)))
+        if bus <= 1 and _days(pushed_at) > INACTIVE_DAYS:
+            out["flags"].append({"kind": "single-maintainer-inactive", "caps_verdict": True,
+                                 "excerpt": "At most one active author and no push in over %d days." % INACTIVE_DAYS})
+    items = _try(ipath)
+    if items is not None:
+        aged = [i for i in items if isinstance(i, dict) and not _is_bot((i.get("user") or {}).get("login"))
+                and RESPONSE_MIN_AGE_DAYS <= _days(i.get("created_at")) <= COMMIT_WINDOW_DAYS]
+        answered = [i for i in aged if (i.get("comments") or 0) > 0 or i.get("state") == "closed"]
+        closed_days = sorted(max(0, _days(i.get("created_at")) - _days(i.get("closed_at")))
+                             for i in aged if i.get("closed_at"))
+        resp = {"sampled": len(aged)}
+        if len(aged) >= RESPONSE_MIN_SAMPLE:
+            resp["answered_or_closed_share"] = round(len(answered) / len(aged), 2)
+            resp["median_days_to_close"] = closed_days[len(closed_days) // 2] if closed_days else None
+        else:
+            resp["note"] = "Too few recent issues or pull requests to judge responsiveness."
+        resp["meaning"] = ("Share of issues and pull requests opened %d-%d days ago that got any comment or were "
+                           "closed. It does not tell maintainer replies from other people's." % (
+                               RESPONSE_MIN_AGE_DAYS, COMMIT_WINDOW_DAYS))
+        out["responsiveness"] = resp
+        out["checked"] = True
+    return out
+
+
 # ── skills ─────────────────────────────────────────────────────────────────────
+def _signal_result(future, name):
+    """A new signal group must never break evaluate_repo: an unexpected payload shape degrades to
+    'not checked' like a failed fetch."""
+    try:
+        out = future.result()
+        if isinstance(out, dict) and isinstance(out.get("flags"), list):
+            return out
+    except Exception:
+        pass
+    return {"checked": False, "flags": [], "endpoints": [], "note": "%s check failed; not checked." % name}
+
+
 def skill_evaluate_repo(args):
     slug = re.sub(r".*github\.com/", "", args.get("repo", "")).replace(".git", "").strip("/")
     m = re.match(r"^([\w.\-]+/[\w.\-]+)", slug)
@@ -314,26 +606,48 @@ def skill_evaluate_repo(args):
     kws = _kws_from(args.get("project"))
     readme = gh_text(endpoint + "/readme") if kws else ""
     s = score(d, kws, readme)
-    sig = release_signals(requested)
-    capping = [f for f in sig["flags"] if f.get("caps_verdict")]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        f_sig = pool.submit(release_signals, requested)
+        f_adopt = pool.submit(adoption_signals, requested, d.get("language"))
+        f_card = pool.submit(scorecard_signal, requested)
+        f_maint = pool.submit(maintainer_signals, requested, d.get("pushed_at"))
+        sig = f_sig.result()
+        adopt, card, maint = (_signal_result(f, name) for f, name in
+                              ((f_adopt, "adoption"), (f_card, "scorecard"), (f_maint, "maintainers")))
+    capping = [f for group in (sig, adopt, card, maint) for f in group["flags"] if f.get("caps_verdict")]
     capped = bool(capping) and s["verdict"] == "GO"
     if capped:
         s["verdict"] = "MAYBE"
     sig["verdict_capped"] = capped
+    sig["capped_by"] = sorted({f["kind"] for f in capping}) if capped else []
     eps = sig.pop("endpoints")
     ev = _evidence(endpoint, method="repository reuse heuristic",
                    inputs=["repository metadata", "optional user project keywords",
-                           "recent release notes and published advisories (keyword scan)"],
+                           "recent release notes and published advisories (keyword scan)",
+                           "registry packages, downloads, dependents and OSV vulnerabilities (deps.dev, OSV)",
+                           "published OpenSSF Scorecard",
+                           "last year of commits and recent issues/pull requests"],
                    scope="one public repository")
     ev["sources"] += [{"provider": "GitHub REST API", "endpoint": "https://api.github.com" + e,
                        "scope": "recent release notes / published security advisories"} for e in eps]
+    ev["sources"] += [{"provider": "GitHub REST API", "endpoint": "https://api.github.com" + e,
+                       "scope": "recent commits / issues and pull requests"} for e in maint.pop("endpoints")]
+    ev["sources"] += [{"provider": "deps.dev (Open Source Insights)", "endpoint": e,
+                       "scope": "packages published from this repository"} for e in adopt.pop("endpoints")]
+    ev["sources"] += [{"provider": "OpenSSF Scorecard", "endpoint": e,
+                       "scope": "published Scorecard results"} for e in card.pop("endpoints")]
+    ev["derivation"]["formula_version"] = "repohunter-mcp-0.4"
     ev["limits"].append("Release notes and advisories are keyword-scanned over a recent window "
                         "(%d/%d days); a clean result is not a security review." % (INCIDENT_WINDOW_DAYS, ADVISORY_WINDOW_DAYS))
+    ev["limits"].append("Adoption, Scorecard and maintainer signals come from third-party public data that can lag "
+                        "or be missing; a missing record is reported as not checked or not published, never as clean.")
     out = {"repo": d.get("full_name"), "url": d.get("html_url"), "description": _desc(d.get("description")),
            "stars": d.get("stargazers_count"), "language": d.get("language"),
            "license": (d.get("license") or {}).get("spdx_id"), "last_push": (d.get("pushed_at") or "")[:10],
            "archived": bool(d.get("archived")), "verdict": s["verdict"], "scores": s,
-           "resource_fit": resource_fit(d), "signals": sig}
+           "resource_fit": resource_fit(d), "signals": sig,
+           "adoption": adopt, "maintainers": maint, "scorecard": card}
     full = d.get("full_name") or ""
     if full and full.lower() != requested.lower():
         out["resolved_name"] = {"requested": requested, "resolved": full}
@@ -438,8 +752,10 @@ def skill_portfolio_scan(args):
 
 SKILLS = {
     "evaluate_repo": (skill_evaluate_repo,
-        "Should I reuse this repo? Real GitHub stats + RepoHunter's score, resource-fit, and GO/MAYBE/SKIP "
-        "verdict. Optionally pass your project context for a relevance read.",
+        "Should I reuse this repo? Real GitHub stats + RepoHunter's score, resource-fit, registry adoption "
+        "(downloads, dependents, known vulnerabilities in the current release), bus factor, issue "
+        "responsiveness, the published OpenSSF Scorecard, and a GO/MAYBE/SKIP verdict. Optionally pass "
+        "your project context for a relevance read.",
         {"type": "object", "properties": {
             "repo": {"type": "string", "description": "owner/name or a github.com URL"},
             "project": {"type": "string", "description": "optional: describe your project for a relevance read"}},
