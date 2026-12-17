@@ -1,5 +1,5 @@
 # The sdist carries the skills and the plugin manifests, so `pip install` from source
-# and `repohunter install-skill` both work without a git clone.
+# works without a git clone.
 include LICENSE README.md CHANGELOG.md MANIFESTO.md
 include MCP-INSTALL.md A2A-INSTALL.md SECURITY.md
 include config.example.json

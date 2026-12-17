@@ -63,19 +63,9 @@ Where that block goes, per client:
 - **Cursor** — Settings → MCP → Add, or `.cursor/mcp.json`.
 - **Cline / Roo** — the MCP Servers panel → Configure.
 - **Windsurf** — Settings → Cascade → MCP (`mcp_config.json`).
-- **VS Code** — `.vscode/mcp.json`, or install natively from the **GitHub MCP Registry** (`@mcp` in Extensions).
+- **VS Code** — `.vscode/mcp.json`.
 - **Zed** — `settings.json` → `context_servers`.
 - **Goose** — Settings → Extensions → Add (command-line extension).
-
-## Find it in the directories
-
-Once published, RepoHunter is listed on the **Official MCP Registry**, which feeds **Smithery,
-PulseMCP, Docker Hub, and the GitHub MCP Registry**. The easiest cross-client install:
-```
-npx @smithery/cli install repohunter
-```
-Smithery can also host a **remote** version (their Gateway) if you'd rather not run it locally — that's
-the "run it in the cloud" option, no local install.
 
 ## Run it in a container (optional)
 
