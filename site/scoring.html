@@ -4,17 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How RepoHunter calculates web report scores</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="stylesheet" href="/brand.css">
   <style>
-    body { max-width: 48rem; margin: 2rem auto; padding: 0 1.25rem; font: 1rem/1.6 system-ui, sans-serif; }
+    body { max-width: 48rem; margin: 2rem auto; padding: 0 1.25rem; font: 1rem/1.6 system-ui, sans-serif; background: #070b16; color: #e6edf7; }
     h1 { font-size: 2.25rem; line-height: 1.15; }
     h2 { margin-top: 2rem; font-size: 1.5rem; line-height: 1.25; }
-    a { text-underline-offset: .2em; }
+    a { color: #38bdf8; text-underline-offset: .2em; }
+    nav { padding: .5rem 0; }
     code { overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
 <main>
-  <p><a href="/">RepoHunter home</a></p>
+  <nav><a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a></nav>
   <h1>How RepoHunter calculates web report scores</h1>
   <p>This specification identifies the web report, card, and badge formula as <code>web-score-v1</code>.
   It describes the scoring function in <code>worker/badge-worker.js</code>. The CLI, MCP tools, and other site views have separate scoring implementations.</p>
