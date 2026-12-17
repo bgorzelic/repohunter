@@ -140,7 +140,8 @@ function render(d){
     +sumBar(d)
     +'<img class="card-img" src="'+API+'/card/'+esc(d.repo)+'.svg" alt="RepoHunter report card for '+esc(d.repo)+'">'
     +'<div class="actions"><a class="btn primary" href="'+esc(d.url)+'" target="_blank" rel="noopener">★ Open on GitHub</a>'
-    +'<a class="btn" href="/#demo">Try the tool →</a></div>'
+    +'<a class="btn" href="/#demo">Try the tool →</a>'
+    +'<a class="btn" href="/scoring.html">How this score is calculated</a></div>'
     +'<div class="embed"><div class="lbl">Wear the badge — paste into your README:</div><div class="row">'
     +'<code id="md">'+esc(md)+'</code><button class="btn" onclick="cpMd()">Copy</button></div></div>'
     +'<div class="embed"><div class="lbl">🤖 Prompt for your AI agent — facts only, safe to paste into Claude Code / Cursor / any agent:</div><div class="row">'
