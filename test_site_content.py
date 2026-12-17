@@ -68,6 +68,12 @@ class ScoreExplanation(unittest.TestCase):
         shown = re.search(r"GO_AT=(\d+), MAYBE_AT=(\d+)", self.report)
         self.assertEqual(scorer.groups(), shown.groups())
 
+    def test_homepage_check_uses_the_same_cutoffs(self) -> None:
+        scorer = re.search(r'overall >= (\d+) \? "GO" : overall >= (\d+) \? "MAYBE"', self.worker)
+        homepage = (SITE_DIR / "index.html").read_text(encoding="utf-8")
+        check = re.search(r"overall>=(\d+)\?'GO':overall>=(\d+)\?'MAYBE'", homepage)
+        self.assertEqual(scorer.groups(), check.groups())
+
 
 class InstallPins(unittest.TestCase):
     def test_install_commands_pin_the_current_version(self) -> None:
