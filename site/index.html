@@ -39,6 +39,7 @@
   "author": {"@type": "Person", "name": "Brian Gorzelic"}
 }
 </script>
+<link rel="stylesheet" href="/brand.css">
 <link rel="stylesheet" href="/rh.css">
 <style>
   /* hero */
@@ -417,7 +418,7 @@
     var health=Math.max(0,Math.min(100,70+(licensed?15:0)+(stars>1000?10:0)-(d.archived?40:0)));
     var age=days(d.created_at), mat=Math.min(100,(age>365?20:5)+Math.min(50,Math.round(Math.log10(stars+1)*12)));
     var overall=Math.round(pop*0.3+fresh*0.25+health*0.25+mat*0.2);
-    var verdict=d.archived?'SKIP':overall>=70?'GO':overall>=48?'MAYBE':'SKIP';
+    var verdict=d.archived?'SKIP':overall>=68?'GO':overall>=45?'MAYBE':'SKIP';
     if(verdict==='GO'&&!licensed) verdict='MAYBE'; // you can't know you may ship an unidentified license
     var why=d.archived?'Archived: no fixes or security updates are coming.'
       :!licensed&&verdict!=='SKIP'?(spdx?'License not identified by GitHub. Read it before adopting.':'No license found. You may not be allowed to use it.')

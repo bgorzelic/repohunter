@@ -20,9 +20,6 @@ kbd{font-size:12px;border:1px solid var(--line2);border-radius:6px;padding:1px 6
 
 /* nav */
 nav{display:flex;align-items:center;gap:24px;padding:16px 0;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:800;font-size:17px;letter-spacing:-.01em}
-.brand:hover{text-decoration:none}
-.brand img{width:30px;height:30px}
 nav .spacer{flex:1}
 nav .links{display:flex;gap:20px;font-size:15px}
 nav .links a{color:var(--soft)}
