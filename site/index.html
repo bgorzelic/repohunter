@@ -101,7 +101,30 @@
   .provenance{padding:10px 18px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
 
   /* how it works */
-  .stackfig{margin:8px 0 0;max-width:900px}
+  .trace{display:grid;grid-template-columns:minmax(0,740px) minmax(0,1fr);gap:0 32px}
+  .trace .picks{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px;font-size:14px;color:var(--soft)}
+  html:not(.js) .trace .picks{display:none}
+  .picks button{background:var(--bg2);border:1px solid var(--line2);color:var(--soft);border-radius:8px;padding:6px 12px;font:13px var(--mono);cursor:pointer;min-height:36px}
+  .picks button:hover{color:var(--text)}
+  .picks button[aria-pressed="true"]{border-color:var(--lime);color:var(--text)}
+  .stackfig{position:relative;margin:0}
+  .tr-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;--tr:#b8ff3c}
+  .tr-overlay [data-stage]{fill:var(--tr);fill-opacity:.07;stroke:var(--tr);stroke-width:3;opacity:0;transition:opacity .3s cubic-bezier(.16,1,.3,1)}
+  .tr-overlay [data-stage].on{opacity:1}
+  .tr-trail{fill:none;stroke:var(--tr);stroke-width:3.5}
+  .tr-dot{fill:var(--tr);stroke:var(--bg);stroke-width:3;opacity:0;transition:opacity .2s}
+  .tr-dot.on{opacity:1}
+  .tr-score{font:700 15px var(--mono);opacity:0;transition:opacity .3s}
+  .tr-score.on{opacity:1}
+  .tr-notes{position:relative;list-style:none;margin:0;padding:0}
+  .tr-note{position:absolute;left:0;right:0;font-size:14.5px;line-height:1.5;color:var(--soft);transition:opacity .45s cubic-bezier(.16,1,.3,1),transform .45s cubic-bezier(.16,1,.3,1)}
+  .tr-note:nth-child(1){top:15%}.tr-note:nth-child(2){top:46%}.tr-note:nth-child(3){top:67.5%}
+  .tr-note h3{margin:0 0 4px;font-size:14px;color:var(--text)}
+  .tr-note p{margin:0}
+  .tr-note b,.tr-note code{color:var(--text)}
+  .tr-note code{font-size:13px;overflow-wrap:anywhere}
+  .js .tr-note.wait{opacity:0;transform:translateY(6px)}
+  .tr-src{grid-column:1/-1;margin:12px 0 0;font-size:13px;color:var(--muted)}
   .stackfig img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:16px}
   .uses{margin-top:40px;border-top:1px solid var(--line)}
   .use{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;padding:20px 0;border-bottom:1px solid var(--line)}
@@ -118,6 +141,17 @@
   .stat .n .to{color:var(--lime)}
   .stat .l{font-size:13px;color:var(--muted);margin-top:6px}
   .proof p{color:var(--soft);margin:0 0 18px}
+  .duo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:14px;font-size:12.5px;color:var(--soft)}
+  .duo .bar{height:10px;border-radius:3px;background:var(--soft);transform-origin:left;transition:transform .9s cubic-bezier(.16,1,.3,1)}
+  .duo .bar.reuse{background:var(--lime);transition-delay:.35s}
+  .pips{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px}
+  .pips i{height:10px;border-radius:2px;background:var(--line2)}
+  .pips i::after{content:"";display:block;height:100%;border-radius:2px;transition:opacity .2s;transition-delay:calc(var(--i)*45ms)}
+  .pips .hit::after{background:var(--soft)}
+  .pips .some::after{background:linear-gradient(90deg,var(--soft) 50%,transparent 50%)}
+  .pips.reuse .hit::after{background:var(--lime)}
+  .js .proof.wait .duo .bar{transform:scaleX(0)}
+  .js .proof.wait .pips i::after{opacity:0}
   .teams-line{margin-top:28px;color:var(--soft)}
 
   /* faq */
@@ -138,10 +172,15 @@
     .hero h1{order:1}.hero .lede{order:2}.panel{order:3}.hero .install-wrap{order:4}
         .use{grid-template-columns:minmax(0,1fr);gap:8px}
     .proof{grid-template-columns:minmax(0,1fr);padding:24px}
+    .trace{grid-template-columns:minmax(0,1fr)}
+    .tr-notes{order:1;display:grid;gap:12px;margin-bottom:16px}
+    .tr-note{position:static}
+    .stackfig{order:2}.tr-src{order:3}
   }
+  @media(max-width:560px){.stats{grid-template-columns:minmax(0,1fr)}.tr-note:nth-child(3){min-height:112px}}
   @media(hover:none){.drag-only{display:none}}
   @media(prefers-reduced-motion:reduce){
-    .turn,.res .row-in{transition:none}
+    .turn,.res .row-in,.tr-note,.tr-overlay *,.duo .bar,.pips i::after{transition:none}
     .js .turn.pending{opacity:1;transform:none;filter:none}
     .res .row-in{opacity:1;transform:none}
   }
@@ -230,7 +269,29 @@
   <section id="how">
     <h2>What RepoHunter does</h2>
     <p class="sub">It sits between your agent's plan and the install. One question, asked every time: does a good version of this already exist, and is it safe to bring in?</p>
-    <figure class="stackfig"><a href="/img/repohunter-stack.svg" aria-label="Open the diagram full size"><img src="/img/repohunter-stack.svg" width="900" height="1160" alt="Where RepoHunter sits in an AI coding stack. You ask a coding agent such as Claude Code, Cursor or Codex for something. Before it builds or installs, it makes one call to RepoHunter, which runs locally: find_repos checks whether it already exists, evaluate_repo checks maintenance, license and fit, and the CLI scan looks for injection, hidden text, piped installs and leaked secrets. The verdict is GO (reuse it, pinned), MAYBE (check first) or SKIP (build or pick another). Guardrails: read-only, runs locally, token stays on your machine, pinned installs, about 1k tokens of context, untrusted text never fed to your agent. Measured: 56.0k tokens to build and fix versus 28.6k to reuse."></a></figure>
+    <div class="trace" id="trace">
+      <div class="picks" role="group" aria-label="Follow a real repo">Follow a real repo:
+        <button type="button" data-trace="rtk" aria-pressed="true">rtk</button>
+        <button type="button" data-trace="cm" aria-pressed="false">context-mode</button>
+        <button type="button" data-trace="camelot" aria-pressed="false">camelot</button>
+      </div>
+      <figure class="stackfig"><a href="/img/repohunter-stack.svg" aria-label="Open the diagram full size"><img src="/img/repohunter-stack.svg" width="900" height="1160" alt="Where RepoHunter sits in an AI coding stack. You ask a coding agent such as Claude Code, Cursor or Codex for something. Before it builds or installs, it makes one call to RepoHunter, which runs locally: find_repos checks whether it already exists, evaluate_repo checks maintenance, license and fit, and the CLI scan looks for injection, hidden text, piped installs and leaked secrets. The verdict is GO (reuse it, pinned), MAYBE (check first) or SKIP (build or pick another). Guardrails: read-only, runs locally, token stays on your machine, pinned installs, about 1k tokens of context, untrusted text never fed to your agent. Measured: 56.0k tokens to build and fix versus 28.6k to reuse."></a>
+        <svg class="tr-overlay" viewBox="0 0 900 1160" aria-hidden="true" focusable="false">
+          <rect data-stage="agent" x="230" y="150" width="630" height="142" rx="16"/>
+          <path data-stage="ask" d="M545 322L655 372L545 422L435 372Z"/>
+          <rect data-stage="evaluate" x="452" y="530" width="186" height="120" rx="12"/>
+          <rect data-stage="reads" x="400" y="664" width="156" height="26" rx="13"/>
+          <rect data-stage="verdict" x="240" y="780" width="190" height="124" rx="14"/>
+          <path class="tr-trail" d=""/><circle class="tr-dot" r="9" cx="190" cy="221"/>
+          <text class="tr-score" x="312" y="816"></text>
+        </svg></figure>
+      <ol class="tr-notes">
+        <li class="tr-note"><h3>The plan</h3><p>Your agent is about to install <code>rtk-ai/rtk</code>.</p></li>
+        <li class="tr-note"><h3>What one call reads</h3><p>Last push 2026-12-17. License Apache-2.0. Not archived.</p></li>
+        <li class="tr-note"><h3>The answer</h3><p><span class="v v-GO">GO</span> <b>90/100</b><br>Maintained and licensed, so reuse it, pinned to a version.</p></li>
+      </ol>
+      <p class="tr-src">Real results from each repo's live report, captured 2026-12-17.</p>
+    </div>
     <div class="uses">
       <div class="use"><div><h3>Before your agent writes a component</h3><p>Reuse beats regenerating once the job is real.</p></div>
         <p class="ex">A from-scratch Markdown renderer passed 5–6 of 16 everyday cases; the reused library passed 16. <a href="/field-notes/01-token-optimization">Field Notes 01</a></p></div>
@@ -251,8 +312,10 @@
         <a class="btn primary" href="/field-notes/01-token-optimization">Read Field Notes 01</a>
       </div>
       <div class="stats">
-        <div class="stat"><div class="n">56.0k <span class="to">→ 28.6k</span></div><div class="l">tokens: built then fixed, vs reused a library (Markdown renderer, median)</div></div>
-        <div class="stat"><div class="n">5–6 <span class="to">→ 16</span></div><div class="l">of 16 unseen everyday cases passed</div></div>
+        <div class="stat"><div class="n">56.0k <span class="to">→ 28.6k</span></div><div class="l">tokens: built then fixed, vs reused a library (Markdown renderer, median)</div>
+          <div class="duo" aria-hidden="true"><span>built</span><div class="bar" style="width:100%"></div><span>reused</span><div class="bar reuse" style="width:51.1%"></div></div></div>
+        <div class="stat"><div class="n">5–6 <span class="to">→ 16</span></div><div class="l">of 16 unseen everyday cases passed</div>
+          <div class="duo" aria-hidden="true"><span>built</span><div class="pips"><i class="hit" style="--i:0"></i><i class="hit" style="--i:1"></i><i class="hit" style="--i:2"></i><i class="hit" style="--i:3"></i><i class="hit" style="--i:4"></i><i class="some" style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i><i style="--i:12"></i><i style="--i:13"></i><i style="--i:14"></i><i style="--i:15"></i></div><span>reused</span><div class="pips reuse"><i class="hit" style="--i:8"></i><i class="hit" style="--i:9"></i><i class="hit" style="--i:10"></i><i class="hit" style="--i:11"></i><i class="hit" style="--i:12"></i><i class="hit" style="--i:13"></i><i class="hit" style="--i:14"></i><i class="hit" style="--i:15"></i><i class="hit" style="--i:16"></i><i class="hit" style="--i:17"></i><i class="hit" style="--i:18"></i><i class="hit" style="--i:19"></i><i class="hit" style="--i:20"></i><i class="hit" style="--i:21"></i><i class="hit" style="--i:22"></i><i class="hit" style="--i:23"></i></div></div></div>
       </div>
     </div>
     <p class="teams-line">Running agents on a team? I'll review what they depend on and load. <a href="/teams">See the audit</a> or <a href="https://gorzelic.net/contact?utm_source=repohunter&amp;utm_medium=referral&amp;utm_campaign=home">talk to me</a>.</p>
@@ -295,6 +358,7 @@
   </footer>
 </div>
 <script src="/rh.js"></script>
+<script src="/trace.js" defer></script>
 <script>
 /* Check panel: plays the agent-pause demo once, then becomes a live check.
    Real GitHub data, scored in the browser. Deterministic scoring; no server, no LLM. */
@@ -326,6 +390,14 @@
       var io=new IntersectionObserver(function(es){ if(es[0].isIntersecting){ io.disconnect(); play(); } },{threshold:.3});
       io.observe(log);
     } else play();
+  }
+
+  // ── the token test, drawn to scale when it comes into view ──
+  var proof=document.querySelector('.proof');
+  if(proof&&!reduced&&'IntersectionObserver' in window){
+    proof.classList.add('wait');
+    var po=new IntersectionObserver(function(es){ if(es[es.length-1].isIntersecting){ po.disconnect(); proof.classList.remove('wait'); } },{threshold:.5});
+    po.observe(proof.querySelector('.stats'));
   }
 
   // ── scoring (same heuristic as the badge service) ──

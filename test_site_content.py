@@ -50,6 +50,25 @@ class PagesWorkUnderTheirOwnPolicy(unittest.TestCase):
                 self.assertEqual(tokens, [ANALYTICS_TOKEN])
 
 
+class ScoreExplanation(unittest.TestCase):
+    """The report page shows how the score adds up, so it must use the scorer's own numbers."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.report = (SITE_DIR / "r.html").read_text(encoding="utf-8")
+        cls.worker = (ROOT / "worker" / "badge-worker.js").read_text(encoding="utf-8")
+
+    def test_weights_match_the_scorer(self) -> None:
+        scorer = re.search(r"pop \* ([\d.]+) \+ fresh \* ([\d.]+) \+ health \* ([\d.]+) \+ mat \* ([\d.]+)", self.worker)
+        shown = re.findall(r'\["(?:popularity|freshness|health|maturity)",s\.\w+,([\d.]+),', self.report)
+        self.assertEqual([float(w) for w in scorer.groups()], [float(w) for w in shown])
+
+    def test_cutoffs_match_the_scorer(self) -> None:
+        scorer = re.search(r'overall >= (\d+) \? "GO" : overall >= (\d+) \? "MAYBE"', self.worker)
+        shown = re.search(r"GO_AT=(\d+), MAYBE_AT=(\d+)", self.report)
+        self.assertEqual(scorer.groups(), shown.groups())
+
+
 class InstallPins(unittest.TestCase):
     def test_install_commands_pin_the_current_version(self) -> None:
         files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
