@@ -244,6 +244,8 @@ Responsive behavior: at 920px every two-column layout collapses to one, and the 
 
 The homepage is flat. It has no `box-shadow` anywhere. Depth comes from tonal stepping (Terminal Well below Navy Ground below Raised Navy below Card Navy) and from 1px hairlines. The only motion that suggests depth is the entrance of session turns and result tiles: a 6px rise and fade (turns also lose a 3px blur), on `cubic-bezier(.16,1,.3,1)` over 0.4 to 0.45s. Reduced motion turns both off.
 
+Explanatory motion is separate, and each piece shows real data: the stack diagram traces one repo to its verdict (`site/trace.js`, once in view, then on request), the token-test bars draw to scale, and the report page stacks the four weighted scores up to the total. Every piece plays once, reserves its space first, and shows its final state under reduced motion.
+
 ### Named Rules
 **The No-Shadow Rule.** Surfaces separate by tone and hairline, never by drop shadow or glow.
 
