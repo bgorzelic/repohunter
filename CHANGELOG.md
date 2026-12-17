@@ -5,6 +5,8 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
 ### Added
 - `evaluate_repo` adds three evidence groups from free, keyless public APIs, fetched in parallel:
   - `adoption`: registry packages published from the repo (deps.dev), 30-day downloads, dependents,
@@ -14,7 +16,7 @@ All notable changes to RepoHunter are documented here. Format follows
   - `maintainers`: bus factor over the last 365 days of human commits (bots excluded) and the share of
     recent issues and pull requests that got a reply or were closed.
   - `scorecard`: the repo's published OpenSSF Scorecard and its key checks.
-- `repohunter eval` prints the same evidence under the dossier.
+- `repohunter evaluate` prints the same evidence under the dossier.
 - Live report pages (`/r/<owner>/<repo>`) show a "Usage & supply chain" panel from deps.dev and
   OpenSSF Scorecard, fetched in the browser. It does not change the web score.
 
@@ -24,6 +26,10 @@ All notable changes to RepoHunter are documented here. Format follows
   Scores are unchanged. `signals.capped_by` names what capped it. Formula version
   `repohunter-mcp-0.4`.
 - A failed or missing lookup is reported as not checked or not published, never as clean.
+
+### Fixed
+- Site analytics used the Cloudflare site tag instead of the site token, so no visits were recorded.
+- The About page photo was blocked by the site's own security policy.
 
 ## [0.3.0] - 2026-12-07
 
