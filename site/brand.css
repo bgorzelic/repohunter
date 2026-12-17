@@ -1,0 +1,4 @@
+/* The RepoHunter logo link, the same on every page: 30px dragonfly, white 17px wordmark. */
+.brand,.brand:hover{display:inline-flex;align-items:center;gap:10px;color:#e6edf7;text-decoration:none}
+.brand{font:800 17px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:-.01em}
+nav .brand img,.brand img{display:block;width:30px;height:30px}

@@ -89,7 +89,7 @@ function cardSVG(m, s) {
   <linearGradient id="wg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${LIME}"/><stop offset="1" stop-color="${CYAN}"/></linearGradient>
 </defs>
 <rect width="560" height="300" rx="18" fill="url(#bg)" stroke="${LINE}"/>
-<g transform="translate(28,22)">
+<g transform="translate(35,22)">
   <g fill="url(#wg)" fill-opacity=".42" stroke="url(#wg)" stroke-width="1.3">
     <g transform="rotate(15 20 15)"><ellipse cx="6" cy="19" rx="14" ry="4.8"/></g>
     <g transform="rotate(-15 20 15)"><ellipse cx="34" cy="19" rx="14" ry="4.8"/></g>
@@ -102,8 +102,8 @@ function cardSVG(m, s) {
   <circle cx="17.3" cy="9.3" r="1.35" fill="#0a1710"/><circle cx="22.7" cy="9.3" r="1.35" fill="#0a1710"/>
   <circle cx="16.4" cy="7.9" r=".55" fill="#f4ffe0"/><circle cx="21.8" cy="7.9" r=".55" fill="#f4ffe0"/>
 </g>
-<text x="72" y="40" fill="${TEXT}" font-size="15" font-weight="bold" font-family="ui-sans-serif,system-ui,sans-serif">RepoHunter</text>
-<text x="72" y="57" fill="${MUTED}" font-size="11.5" font-family="ui-sans-serif,system-ui,sans-serif">reuse-decision report card</text>
+<text x="94" y="40" fill="${TEXT}" font-size="15" font-weight="bold" font-family="ui-sans-serif,system-ui,sans-serif">RepoHunter</text>
+<text x="94" y="57" fill="${MUTED}" font-size="11.5" font-family="ui-sans-serif,system-ui,sans-serif">reuse-decision report card</text>
 <rect x="392" y="24" width="146" height="42" rx="10" fill="${vc}" fill-opacity=".16" stroke="${vc}" stroke-opacity=".5"/>
 <text x="465" y="45" fill="${vc}" font-size="20" font-weight="800" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif">${s.verdict}</text>
 <text x="465" y="60" fill="${MUTED}" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace">score ${s.overall}/100</text>

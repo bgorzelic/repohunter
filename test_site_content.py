@@ -75,6 +75,16 @@ class ScoreExplanation(unittest.TestCase):
         self.assertEqual(scorer.groups(), check.groups())
 
 
+class OneLogo(unittest.TestCase):
+    def test_every_page_uses_the_same_logo_link(self) -> None:
+        link = '<a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>'
+        for page in SITE_DIR.rglob("*.html"):
+            with self.subTest(page=page.name):
+                html = page.read_text(encoding="utf-8")
+                self.assertEqual(html.count(link), 1)
+                self.assertIn('<link rel="stylesheet" href="/brand.css">', html)
+
+
 class InstallPins(unittest.TestCase):
     def test_install_commands_pin_the_current_version(self) -> None:
         files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
