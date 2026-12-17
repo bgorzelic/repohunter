@@ -26,7 +26,6 @@
     notes[2].querySelector('p').innerHTML='<span class="v v-'+r.verdict+'">'+r.verdict+'</span> <b>'+r.score+'/100</b><br>'+r.why;
     score.textContent=r.score+'/100'; score.setAttribute('x',r.x); score.setAttribute('fill',r.color);
     $('verdict').setAttribute('x',{go:240,maybe:450,skip:660}[r.card]);
-    svg.style.setProperty('--tr',r.color);
   }
   function setAll(on,path){
     Array.prototype.forEach.call(notes,function(n){ n.classList.toggle('wait',!on); });
@@ -55,7 +54,8 @@
     Array.prototype.forEach.call(picks,function(b){ b.setAttribute('aria-pressed',String(b.getAttribute('data-trace')===key)); });
     fill(r);
     if(announce&&live) live.textContent=r.slug+': '+r.verdict+', '+r.score+' out of 100. '+r.reads+' '+r.why;
-    if(reduced.matches){ setAll(true,r.out); return; }
+    if(reduced.matches){ svg.style.setProperty('--tr',r.color); setAll(true,r.out); return; }
+    svg.style.setProperty('--tr','#38bdf8'); // cyan while checking; the verdict's color arrives with the verdict
     setAll(false);
     var steps=[
       function(){ return travel('M190 221H230',300,id); },
@@ -65,7 +65,7 @@
       function(){ return travel('M545 422V470',300,id); },
       function(){ stage('ask',false); stage('evaluate',true); return wait(200); },
       function(){ stage('reads',true); notes[1].classList.remove('wait'); return wait(700); },
-      function(){ stage('reads',false); stage('evaluate',false); return travel(r.out,620,id); },
+      function(){ stage('reads',false); stage('evaluate',false); svg.style.setProperty('--tr',r.color); return travel(r.out,620,id); },
       function(){ stage('verdict',true); score.classList.add('on'); notes[2].classList.remove('wait'); return wait(260); },
       function(){ dot.classList.remove('on'); }
     ];
