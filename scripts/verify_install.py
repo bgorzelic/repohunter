@@ -98,7 +98,23 @@ def m_claude_mcp_add(src, tmp):
         return False, "add failed: " + (r.stderr or r.stdout).strip()[-200:]
     ls = run(["claude", "mcp", "list"], env=e, cwd=tmp)
     line = next((l for l in ls.stdout.splitlines() if l.startswith("repohunter")), ls.stdout.strip()[-200:])
-    return ("Connected" in line), line
+    if "Connected" in line:
+        return True, line
+    if "Not checked" not in line:  # Claude Code tried and it failed: that is a real FAIL
+        return False, line
+    with open(os.path.join(e["CLAUDE_CONFIG_DIR"], ".claude.json")) as f:
+        saved = json.load(f)["mcpServers"]["repohunter"]
+    return _saved_handshake(saved, line)
+
+
+def _saved_handshake(saved, list_line, note=""):
+    """Claude Code won't start a server in a folder the user hasn't trusted, and this check
+    must not trust one for them. So start the command Claude Code saved, as the Codex and VS
+    Code checks do, and say which part was tested and which wasn't."""
+    ok, detail = handshake(saved["command"], saved.get("args", []))
+    why = list_line.rsplit(" - ", 1)[-1].lstrip("- ").strip()
+    return ok, "%s (saved command handshaken%s; Claude Code did not start it: %s)" % (
+        detail, note, why or "no status")
 
 
 def m_claude_plugin(src, tmp):
@@ -112,7 +128,18 @@ def m_claude_plugin(src, tmp):
         return False, "plugin install failed: " + (r.stderr or r.stdout).strip()[-200:]
     ls = run(["claude", "mcp", "list"], env=e, cwd=tmp)
     line = next((l for l in ls.stdout.splitlines() if "repohunter" in l), ls.stdout.strip()[-200:])
-    return ("Connected" in line), line
+    if "Connected" in line:
+        return True, line
+    if "Not checked" not in line:  # Claude Code tried and it failed: that is a real FAIL
+        return False, line
+    plugins = os.path.join(e["CLAUDE_CONFIG_DIR"], "plugins")
+    with open(os.path.join(plugins, "installed_plugins.json")) as f:
+        root = json.load(f)["plugins"]["repohunter@repohunter"][0]["installPath"]
+    with open(os.path.join(root, ".claude-plugin", "plugin.json")) as f:
+        saved = json.load(f)["mcpServers"]["repohunter"]
+    pin = next((a for a in saved.get("args", []) if "@" in a), "")
+    # The plugin manifest pins the released server, so this route never runs --source.
+    return _saved_handshake(saved, line, "; the plugin pins %s, not --source" % pin.split("/")[-1] if pin else "")
 
 
 def m_codex(src, tmp):

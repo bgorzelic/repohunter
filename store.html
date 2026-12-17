@@ -186,11 +186,11 @@ function sortKey(r){
   const s=r.scores;
   const mode = filter==='relevant' ? 'relevance' : sortMode;
   switch(mode){
-    case 'relevance': return s.relevance*1000+s.overall;
+    case 'relevance': return (s.relevance||0)*1000+s.overall;
     case 'stars':     return (r.stars||0);
     case 'maturity':  return (s.maturity||0)*1000+s.overall;
     case 'fresh':     return (s.freshness||0)*1000+s.overall;
-    default:          return s.overall*1000+s.relevance;
+    default:          return s.overall*1000+(s.relevance||0);
   }
 }
 
@@ -213,7 +213,7 @@ function card(r,i){
         <span class="verdict v-${v}">${v}</span>
         ${(r.integration&&r.integration.status&&r.integration.status!=='evaluated')?`<span class="fit" style="color:var(--cyan);border-color:#2b5a86">${esc(r.integration.status)}</span>`:''}
         <span class="fit">${esc((r.resource_fit||{}).verdict||'')}</span>
-        <span class="fit">relevance ${rel}</span>
+        ${rel==null?'':`<span class="fit">relevance ${rel}</span>`}
       </div>
     </div>
   </div>`;
@@ -233,7 +233,7 @@ function render(){
 function scoreKpis(r){
   const s=r.scores;
   const k=(l,v)=>`<div class="kpi">${l}<b>${v}</b></div>`;
-  return `<div class="kpis">${k('Relevance',s.relevance)}${k('Popularity',s.popularity)}${k('Health',s.health)}${k('Freshness',s.freshness)}</div>`;
+  return `<div class="kpis">${s.relevance==null?'':k('Relevance',s.relevance)}${k('Popularity',s.popularity)}${k('Health',s.health)}${k('Freshness',s.freshness)}</div>`;
 }
 const ADOPT={'integrate':'Integrate the code','discovery-source':'Add as a discovery source',
   'mine-for-candidates':'Mine it for candidate repos','reference-only':'Reference only — learn, don’t install','skip':'Skip'};
