@@ -275,6 +275,25 @@ class LlmFailureVisibility(unittest.TestCase):
             rh.CFG["llm"] = original
 
 
+class RepoSlug(unittest.TestCase):
+    """`.git` is a clone-URL suffix, not a substring: names that merely contain it must survive."""
+
+    def test_repo_slug_table(self):
+        cases = [
+            ("owner/name", "owner/name"),
+            ("owner/name.git", "owner/name"),
+            ("https://github.com/owner/name.git", "owner/name"),
+            ("https://github.com/owner/name/", "owner/name"),
+            ("bgorzelic/bgorzelic.github.io", "bgorzelic/bgorzelic.github.io"),
+            ("https://github.com/bgorzelic/bgorzelic.github.io.git", "bgorzelic/bgorzelic.github.io"),
+            ("org/.github", "org/.github"),
+            ("org/dotgit.gitignore-tools", "org/dotgit.gitignore-tools"),
+        ]
+        for given, want in cases:
+            with self.subTest(given=given):
+                self.assertEqual(rh._repo_slug(given), want)
+
+
 class ConfigLookup(unittest.TestCase):
     """_load_config order: ./config.json, $REPOHUNTER_CONFIG, ~/.config/repohunter/config.json, next to the module.
 

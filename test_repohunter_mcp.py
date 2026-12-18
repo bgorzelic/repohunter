@@ -621,6 +621,40 @@ class ReadmeRelevance(unittest.TestCase):
         self.assertIn("skills", kws)
 
 
+class RepoSlug(unittest.TestCase):
+    """`.git` is a clone-URL suffix, not a substring: names that merely contain it must survive."""
+
+    CASES = [
+        ("owner/name", "owner/name"),
+        ("owner/name.git", "owner/name"),
+        ("owner/name.git/", "owner/name"),
+        ("https://github.com/owner/name", "owner/name"),
+        ("https://github.com/owner/name.git", "owner/name"),
+        ("https://github.com/owner/name.git/tree/main", "owner/name"),
+        ("https://github.com/owner/name/tree/main", "owner/name"),
+        ("bgorzelic/bgorzelic.github.io", "bgorzelic/bgorzelic.github.io"),
+        ("https://github.com/bgorzelic/bgorzelic.github.io.git", "bgorzelic/bgorzelic.github.io"),
+        ("org/.github", "org/.github"),
+        ("org/dotgit.gitignore-tools", "org/dotgit.gitignore-tools"),
+    ]
+
+    def test_repo_slug_table(self):
+        for given, want in self.CASES:
+            with self.subTest(given=given):
+                self.assertEqual(mcp._repo_slug(given), want)
+
+    def test_repo_slug_rejects_non_repos(self):
+        for given in ("", "owner", "///", None):
+            with self.subTest(given=given):
+                self.assertIsNone(mcp._repo_slug(given))
+
+    @patch.object(mcp, "gh_text", return_value="")
+    @patch.object(mcp, "gh", return_value=REPO)
+    def test_evaluate_repo_fetches_the_repo_that_was_asked_for(self, gh, _txt):
+        mcp.skill_evaluate_repo({"repo": "bgorzelic/bgorzelic.github.io"})
+        self.assertEqual(gh.call_args_list[0].args[0], "/repos/bgorzelic/bgorzelic.github.io")
+
+
 class TokenFallback(unittest.TestCase):
     """gh() and gh_text() must pick up a token that appeared after the process started (a long-lived
     MCP server can predate `gh auth login`). The token values here are dummies."""
