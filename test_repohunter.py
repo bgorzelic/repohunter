@@ -219,6 +219,19 @@ class SafetyScan(unittest.TestCase):
         self.assertEqual(s["level"], "unknown")
         self.assertTrue(any("1 of 1" in g for g in s["gaps"]), s["gaps"])
 
+    def test_agent_file_cut_at_the_read_limit_is_a_gap(self):
+        """The size cap is 300 KB but only 200K characters are scanned; the rest must not pass as clean."""
+        from unittest.mock import patch, MagicMock
+        tree = {"tree": [{"type": "blob", "path": "AGENTS.md", "size": 250000}]}
+        resp = MagicMock()
+        resp.__enter__.return_value.read.return_value = b"a" * 250000
+        gaps = []
+        with patch.object(rh, "gh", lambda path, want_headers=False: tree), \
+                patch.object(rh.urllib.request, "urlopen", return_value=resp):
+            files = rh._fetch_agent_config_files("who/ever", gaps=gaps)
+        self.assertEqual(len(files[0][1]), 200000)
+        self.assertTrue(any("cut" in g and "200 KB" in g for g in gaps), gaps)
+
     def test_oversize_agent_file_is_a_gap_not_a_silent_skip(self):
         tree = {"tree": [{"type": "blob", "path": "AGENTS.md", "size": 900000}]}
         s = self._scan_with(lambda path, want_headers=False: tree)

@@ -587,15 +587,20 @@ def _fetch_agent_config_files(slug, cap=40, max_bytes=300000, gaps=None):
     picks.sort(reverse=True)
     if len(picks) > cap:
         gaps.append("only the largest %d of %d agent instruction files were read" % (cap, len(picks)))
-    failed = 0
+    failed = cut = 0
     for _, path in picks[:cap]:
         try:
             url = "https://raw.githubusercontent.com/%s/HEAD/%s" % (slug, urllib.parse.quote(path))
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=20) as r:
-                files.append((path, r.read().decode("utf-8", "ignore")[:200000]))
+                text = r.read().decode("utf-8", "ignore")
+            cut += len(text) > 200000
+            files.append((path, text[:200000]))
         except Exception:
             failed += 1
+    if cut:
+        gaps.append("%d agent instruction file%s cut at 200 KB, so the rest was not scanned"
+                    % (cut, "" if cut == 1 else "s"))
     if failed:
         gaps.append("%d of %d agent instruction files could not be downloaded"
                     % (failed, len(picks[:cap])))
