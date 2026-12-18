@@ -543,17 +543,25 @@ AGENT_CONFIG_NAMES = (
 AGENT_CONFIG_EXTS = (".md", ".mdx", ".json", ".toml", ".yaml", ".yml", ".txt")
 
 
-def _fetch_agent_config_files(slug, cap=40, max_bytes=300000):
+def _fetch_agent_config_files(slug, cap=40, max_bytes=300000, gaps=None):
     """Walk the repo tree for agent-directed instruction files.
 
     Separate from the top-level pass because these are the highest-risk text in
-    any repo: a human may never read them, but an agent will.
+    any repo: a human may never read them, but an agent will. Anything that could not be
+    read is appended to `gaps` so the caller can refuse to call the scan clean.
     """
+    gaps = gaps if gaps is not None else []
     files = []
     try:
-        tree = gh("/repos/%s/git/trees/HEAD?recursive=1" % slug).get("tree") or []
-    except Exception:
+        data = gh("/repos/%s/git/trees/HEAD?recursive=1" % slug)
+    except Exception as e:
+        gaps.append("agent instruction file listing failed (%s)"
+                    % ("HTTP %s" % e.code if getattr(e, "code", None) else type(e).__name__))
         return files
+    tree = data.get("tree") or []
+    if data.get("truncated"):
+        gaps.append("GitHub truncated the repo file tree, so some agent instruction files were not seen")
+    too_big = 0
     picks = []
     for node in tree:
         if node.get("type") != "blob":
@@ -569,18 +577,33 @@ def _fetch_agent_config_files(slug, cap=40, max_bytes=300000):
         if not low.endswith(AGENT_CONFIG_EXTS):
             continue
         if (node.get("size") or 0) > max_bytes:
+            too_big += 1
             continue
         picks.append((node.get("size") or 0, path))
+    if too_big:
+        gaps.append("%d agent instruction file%s too large to read (over %d KB)"
+                    % (too_big, " was" if too_big == 1 else "s were", max_bytes // 1000))
     # Biggest first: a 38KB command file is likelier to hide something than a stub.
     picks.sort(reverse=True)
+    if len(picks) > cap:
+        gaps.append("only the largest %d of %d agent instruction files were read" % (cap, len(picks)))
+    failed = cut = 0
     for _, path in picks[:cap]:
         try:
             url = "https://raw.githubusercontent.com/%s/HEAD/%s" % (slug, urllib.parse.quote(path))
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=20) as r:
-                files.append((path, r.read().decode("utf-8", "ignore")[:200000]))
+                text = r.read().decode("utf-8", "ignore")
+            cut += len(text) > 200000
+            files.append((path, text[:200000]))
         except Exception:
-            pass
+            failed += 1
+    if cut:
+        gaps.append("%d agent instruction file%s cut at 200 KB, so the rest was not scanned"
+                    % (cut, "" if cut == 1 else "s"))
+    if failed:
+        gaps.append("%d of %d agent instruction files could not be downloaded"
+                    % (failed, len(picks[:cap])))
     return files
 
 
@@ -636,7 +659,8 @@ def _why_unread(slug):
 def safety_scan(slug):
     files = _fetch_text_files(slug)
     seen = {n for n, _ in files}
-    for name, text in _fetch_agent_config_files(slug):
+    gaps = []
+    for name, text in _fetch_agent_config_files(slug, gaps=gaps):
         if name not in seen:
             files.append((name, text))
     findings = []
@@ -650,10 +674,16 @@ def safety_scan(slug):
         # Nothing was fetched — almost always a GitHub 403/404 (unauthenticated rate limit),
         # not a repo with no text in it. Reporting "clean" here is a FALSE clean, so don't.
         return {"level": "unknown", "risk": 0, "findings": [], "files_scanned": 0,
-                "note": _why_unread(slug)}
+                "complete": False, "gaps": gaps, "note": _why_unread(slug)}
+    note = ("Heuristic risk assessment, not a certification — a clean scan means these "
+            "checks found nothing, not that the repo is safe.")
+    if gaps:
+        # Reading some files is not reading all of them: never report "clean" over unread files.
+        if level == "clean":
+            level = "unknown"
+        note = "Scan incomplete (%s). This is NOT a clean result. %s" % ("; ".join(gaps), note)
     return {"level": level, "risk": risk, "findings": findings[:40], "files_scanned": len(files),
-            "note": "Heuristic risk assessment, not a certification — a clean scan means these "
-                    "checks found nothing, not that the repo is safe."}
+            "complete": not gaps, "gaps": gaps, "note": note}
 
 
 # ── License / resale gate ────────────────────────────────────────────────────
@@ -735,11 +765,13 @@ def apply_safety(meta):
         d["verdict"] = "SKIP"
         d["recommendation"] = ("⚠ SAFETY: high-risk findings (see safety scan) — verdict "
                                "downgraded to SKIP. ") + str(d.get("recommendation", ""))
-    elif s["level"] == "unknown" and d.get("verdict") == "GO":
+    elif (s["level"] == "unknown" or s.get("complete") is False) and d.get("verdict") == "GO":
+        # Unread files cap a GO whatever the findings in the files that were read: low and medium included.
         d["verdict"] = "MAYBE"
-        d["recommendation"] = ("⚠ SAFETY: scan read zero files (rate limit or missing repo) — "
-                               "verdict capped at MAYBE until a real scan runs. ") + str(
-            d.get("recommendation", ""))
+        why = ("scan incomplete (%s)" % "; ".join(s["gaps"]) if s.get("gaps")
+               else "scan read zero files (rate limit or missing repo)")
+        d["recommendation"] = ("⚠ SAFETY: %s — verdict capped at MAYBE until a full scan runs. "
+                               % why) + str(d.get("recommendation", ""))
     elif s["level"] == "medium" and d.get("verdict") == "GO":
         d["verdict"] = "MAYBE"
         d["recommendation"] = ("⚠ SAFETY: medium-risk findings (see safety scan) — verdict "
