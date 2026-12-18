@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How RepoHunter calculates web report scores</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="stylesheet" href="/brand.css">
+  <style>
+    body { max-width: 48rem; margin: 2rem auto; padding: 0 1.25rem; font: 1rem/1.6 system-ui, sans-serif; background: #070b16; color: #e6edf7; }
+    h1 { font-size: 2.25rem; line-height: 1.15; }
+    h2 { margin-top: 2rem; font-size: 1.5rem; line-height: 1.25; }
+    a { color: #38bdf8; text-underline-offset: .2em; }
+    nav { padding: .5rem 0; }
+    code { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a></nav>
+  <h1>How RepoHunter calculates web report scores</h1>
+  <p>This specification identifies the web report, card, and badge formula as <code>web-score-v1</code>.
+  It describes the scoring function in <code>worker/badge-worker.js</code>. The CLI, MCP tools, and other site views have separate scoring implementations.</p>
+  <h2>Formula</h2>
+  <p>The Worker reads repository metadata from GitHub. Missing stars default to zero. Age and time since the last push are measured in whole 24-hour periods from the time of scoring, with future dates treated as zero days old and missing or invalid dates treated as 9,999 days old. Rounding uses JavaScript’s <code>Math.round</code>.</p>
+  <ul>
+    <li><strong>Popularity (30%)</strong> is <code>min(100, round(log10(stars + 1) × 22))</code>.</li>
+    <li><strong>Freshness (25%)</strong> is 100 for a push less than 30 days ago, 80 for 30–89 days, 55 for 90–364 days, and 25 otherwise.</li>
+    <li><strong>Health (25%)</strong> starts at 70. Add 15 for a nonempty SPDX license identifier other than <code>NOASSERTION</code>, add 10 for more than 1,000 stars, and subtract 40 for an archived repository. Limit the result to 0–100.</li>
+    <li><strong>Maturity (20%)</strong> starts at 20 for repositories older than 365 days and 5 otherwise. Add <code>min(50, round(log10(stars + 1) × 12))</code>, then cap the total at 100.</li>
+  </ul>
+  <p>Add the weighted factors and round once to get the overall score. An archived repository receives SKIP. Otherwise, 68 or higher gives GO, 45–67 gives MAYBE, and below 45 gives SKIP. Missing or <code>NOASSERTION</code> SPDX metadata changes GO to MAYBE.</p>
+  <h2>Worked example: octocat/Hello-World</h2>
+  <p>GitHub metadata retrieved on December 7, 2026 showed 4,104 stars, creation at <code>2011-01-26T19:01:12Z</code>, last push at <code>2024-08-20T23:54:42Z</code>, archived set to false, and a null license field. <a href="https://api.github.com/repos/octocat/Hello-World">GitHub metadata source</a> · <a href="https://github.com/octocat/Hello-World">Original repository</a></p>
+  <ul>
+    <li>Popularity: 79 × 0.30 = 23.70</li>
+    <li>Freshness: 25 × 0.25 = 6.25</li>
+    <li>Health: 80 × 0.25 = 20.00</li>
+    <li>Maturity: 63 × 0.20 = 12.60</li>
+  </ul>
+  <p><strong>62.55 rounds to 63/100, giving MAYBE.</strong> The score falls in the MAYBE range before the license rule is applied.</p>
+  <h2>What the report checked</h2>
+  <p>GitHub’s star count, creation and last-push dates, archived status, and SPDX license metadata. Stars affect three factors and reflect visibility and participation as well as interest.</p>
+  <h2>What the report did not check</h2>
+  <p>Source code, tests, dependencies, advisories, release notes, license text or compatibility, and fit for a particular project. A null license field means the API response supplied no license metadata. The score describes repository signals and gives you a starting point for your own review.</p>
+</main>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"942706a7f7a74a36b1b326ee7131da37"}'></script>
+</body>
+</html>
