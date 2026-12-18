@@ -377,6 +377,13 @@ class LocalApiGuard(unittest.TestCase):
                     h["Host"] = host
                 self.assertEqual(self.err(h)[0], 403)
 
+    def test_malformed_origin_is_refused_not_a_crash(self):
+        for origin in ("http://[", "http://[::1", "://", ""):
+            with self.subTest(origin=origin):
+                got = self.err({"Host": "127.0.0.1:8130", "Origin": origin,
+                                "Content-Type": "application/json"})
+                self.assertEqual(got[0], 403)
+
     def test_foreign_origin_is_refused(self):
         for origin in ("https://evil.example", "http://evil.example:8130", "null", "http://127.0.0.1:9999",
                        "https://127.0.0.1:8130", "http://localhost.evil.example:8130"):

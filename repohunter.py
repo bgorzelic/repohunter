@@ -1269,7 +1269,10 @@ def _local_request_error(headers, port, post=True):
         return None
     origin = headers.get("Origin")
     if origin is not None:
-        o = urlsplit(origin)
+        try:
+            o = urlsplit(origin)
+        except ValueError:
+            return 403, "cross-origin request refused"
         if o.scheme != "http" or not loopback(o.netloc):
             return 403, "cross-origin request refused"
     if (headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
