@@ -961,8 +961,15 @@ def refresh():
     print("→ wrote %s (%d repos)" % (OUT, len(repos)))
 
 
+def _repo_slug(text):
+    """owner/name from 'owner/name' or a github.com URL. Only a .git that ends a path segment (the clone-URL
+    suffix) is dropped: names like bgorzelic.github.io must reach GitHub unchanged."""
+    s = re.sub(r".*github\.com/", "", text or "").strip("/")
+    return re.sub(r"\.git(?=/|$)", "", s)
+
+
 def evaluate(slug):
-    slug = re.sub(r".*github\.com/", "", slug).replace(".git", "").strip("/")
+    slug = _repo_slug(slug)
     specs = machine_specs()
     r = build_one({"slug": slug, "featured": True}, specs, deep=True)
     if not r:
@@ -1075,7 +1082,7 @@ def _carry_over(old, new):
 
 
 def plan_mode(slug):
-    rid = re.sub(r".*github\.com/", "", slug).replace(".git", "").strip("/")
+    rid = _repo_slug(slug)
     with store_txn() as store:
         repo = _find(store, rid)
         if not repo:
@@ -1114,7 +1121,7 @@ def plan_mode(slug):
 
 
 def scan_mode(slug, as_json=False):
-    slug = re.sub(r".*github\.com/", "", slug).replace(".git", "").strip("/")
+    slug = _repo_slug(slug)
     s = safety_scan(slug)
     if as_json:
         print(json.dumps({"repo": slug, **s}, indent=2)); return 0
@@ -1132,7 +1139,7 @@ def scan_mode(slug, as_json=False):
 def decide_mode(slug, decision):
     if decision not in ("approve", "reject"):
         print("decision must be approve or reject"); return 1
-    rid = re.sub(r".*github\.com/", "", slug).replace(".git", "").strip("/")
+    rid = _repo_slug(slug)
     with store_txn() as store:
         repo = _find(store, rid)
         if not repo:
@@ -1296,7 +1303,7 @@ def serve():
                 m = re.search(r"github\.com/([^/\s]+/[^/\s#?]+)", u) or re.match(r"^([\w.\-]+/[\w.\-]+)$", u)
                 if not m:
                     return self._send(400, {"error": "owner/repo or github URL"})
-                self._spawn("evaluate", m.group(1).replace(".git", ""))
+                self._spawn("evaluate", _repo_slug(m.group(1)))
                 return self._send(200, {"queued": True})
             if path == "/api/repo/ingest-video":
                 if not _is_youtube_url(body.get("url") or ""):

@@ -595,12 +595,18 @@ def _signal_result(future, name):
     return {"checked": False, "flags": [], "endpoints": [], "note": "%s check failed; not checked." % name}
 
 
+def _repo_slug(text):
+    """owner/name from 'owner/name' or a github.com URL, else None. Only a trailing .git (the clone-URL
+    suffix) is dropped: names like bgorzelic.github.io must reach GitHub unchanged."""
+    s = re.sub(r".*github\.com/", "", text if isinstance(text, str) else "").strip("/")
+    m = re.match(r"^([\w.\-]+/[\w.\-]+)", s)
+    return re.sub(r"\.git$", "", m.group(1)) if m else None
+
+
 def skill_evaluate_repo(args):
-    slug = re.sub(r".*github\.com/", "", args.get("repo", "")).replace(".git", "").strip("/")
-    m = re.match(r"^([\w.\-]+/[\w.\-]+)", slug)
-    if not m:
+    requested = _repo_slug(args.get("repo"))
+    if not requested:
         return {"error": "pass owner/name or a github.com URL"}
-    requested = m.group(1)
     endpoint = "/repos/" + requested
     d = gh(endpoint)
     kws = _kws_from(args.get("project"))
