@@ -368,6 +368,126 @@ class ConfigLookup(unittest.TestCase):
         self.assertEqual(cfg["port"], 8130)
 
 
+class LocalApiGuard(unittest.TestCase):
+    """The local API has no auth and no CORS, so it must refuse anything a web page could send it:
+    a foreign Origin, a Host that is not loopback (DNS rebinding), or a body that is not JSON."""
+
+    PORT = 8130
+
+    def err(self, headers, port=PORT):
+        return rh._local_request_error(headers, port)
+
+    def test_same_origin_json_post_is_allowed(self):
+        for host in ("127.0.0.1:8130", "localhost:8130", "[::1]:8130"):
+            with self.subTest(host=host):
+                self.assertIsNone(self.err({"Host": host, "Content-Type": "application/json"}))
+        self.assertIsNone(self.err({"Host": "127.0.0.1:8130", "Origin": "http://localhost:8130",
+                                    "Content-Type": "application/json; charset=utf-8"}))
+
+    def test_no_origin_header_is_allowed_for_the_cli_and_curl(self):
+        self.assertIsNone(self.err({"Host": "127.0.0.1:8130", "Content-Type": "application/json"}))
+
+    def test_foreign_host_is_refused(self):
+        for host in ("evil.example", "evil.example:8130", "127.0.0.1.evil.example:8130", "", None,
+                     "127.0.0.1:9999", "127.0.0.1"):  # a missing port means 80, which is not this server
+            with self.subTest(host=host):
+                h = {"Content-Type": "application/json"}
+                if host is not None:
+                    h["Host"] = host
+                self.assertEqual(self.err(h)[0], 403)
+
+    def test_malformed_origin_is_refused_not_a_crash(self):
+        for origin in ("http://[", "http://[::1", "://", ""):
+            with self.subTest(origin=origin):
+                got = self.err({"Host": "127.0.0.1:8130", "Origin": origin,
+                                "Content-Type": "application/json"})
+                self.assertEqual(got[0], 403)
+
+    def test_foreign_origin_is_refused(self):
+        for origin in ("https://evil.example", "http://evil.example:8130", "null", "http://127.0.0.1:9999",
+                       "https://127.0.0.1:8130", "http://localhost.evil.example:8130"):
+            with self.subTest(origin=origin):
+                got = self.err({"Host": "127.0.0.1:8130", "Origin": origin,
+                                "Content-Type": "application/json"})
+                self.assertEqual(got[0], 403)
+
+    def test_non_json_content_type_is_refused(self):
+        for ctype in ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data", "", None):
+            with self.subTest(ctype=ctype):
+                h = {"Host": "127.0.0.1:8130"}
+                if ctype is not None:
+                    h["Content-Type"] = ctype
+                self.assertEqual(self.err(h)[0], 415)
+
+    def test_get_only_needs_a_loopback_host(self):
+        self.assertIsNone(rh._local_request_error({"Host": "127.0.0.1:8130"}, 8130, post=False))
+        self.assertEqual(rh._local_request_error({"Host": "evil.example"}, 8130, post=False)[0], 403)
+
+
+class LocalApiGuardEndToEnd(unittest.TestCase):
+    """Start the real `repohunter.py serve` and send it what a hostile page would."""
+
+    @classmethod
+    def setUpClass(cls):
+        import socket, subprocess, sys, tempfile, time, json as _json
+        cls.tmp = tempfile.TemporaryDirectory()
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.port = s.getsockname()[1]; s.close()
+        with open(os.path.join(cls.tmp.name, "config.json"), "w") as f:
+            _json.dump({"port": cls.port, "output": "store.json"}, f)
+        cls.proc = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                                   "repohunter.py"), "serve"],
+                                    cwd=cls.tmp.name, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", cls.port), timeout=0.2).close(); break
+            except OSError:
+                time.sleep(0.1)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.proc.terminate(); cls.proc.wait(timeout=10); cls.tmp.cleanup()
+
+    def send(self, method, path, headers=None, body=b""):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+        h = {"Host": "127.0.0.1:%d" % self.port}
+        h.update(headers or {})
+        for k, v in h.items():
+            c.putheader(k, v)
+        c.putheader("Content-Length", str(len(body)))
+        c.endheaders(body)
+        status = c.getresponse().status
+        c.close()
+        return status
+
+    DECISION = b'{"id": "o/r", "decision": "nonsense"}'  # valid shape; the server ignores unknown decisions
+
+    def test_a_real_same_origin_post_still_works(self):
+        self.assertEqual(self.send("POST", "/api/repo/plan-decision",
+                                   {"Content-Type": "application/json",
+                                    "Origin": "http://127.0.0.1:%d" % self.port}, self.DECISION), 200)
+
+    def test_cross_site_simple_post_is_refused(self):
+        self.assertEqual(self.send("POST", "/api/repo/plan-decision",
+                                   {"Content-Type": "text/plain", "Origin": "https://evil.example"},
+                                   self.DECISION), 403)
+
+    def test_foreign_origin_json_post_is_refused(self):
+        self.assertEqual(self.send("POST", "/api/repo/plan-decision",
+                                   {"Content-Type": "application/json", "Origin": "https://evil.example"},
+                                   self.DECISION), 403)
+
+    def test_text_plain_post_without_origin_is_refused(self):
+        self.assertEqual(self.send("POST", "/api/repo/plan-decision", {"Content-Type": "text/plain"},
+                                   self.DECISION), 415)
+
+    def test_rebound_host_cannot_read_the_store(self):
+        self.assertEqual(self.send("GET", "/repostore.json", {"Host": "evil.example:%d" % self.port}), 403)
+        self.assertEqual(self.send("GET", "/repostore.json"), 200)
+        self.assertEqual(self.send("GET", "/"), 200)  # the UI page itself still loads
+
+
 class StoreConcurrency(unittest.TestCase):
     def test_txn_serializes_read_modify_write(self):
         """Two nested-in-sequence transactions must both survive."""

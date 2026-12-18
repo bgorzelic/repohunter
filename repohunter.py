@@ -1251,6 +1251,42 @@ def ingest_video(url):
 
 
 # ── Standalone server ─────────────────────────────────────────────────────────
+_LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def _local_request_error(headers, port, post=True):
+    """(status, message) when a request to the local API must be refused, else None.
+
+    The API has no auth and sends no CORS headers, so a web page can still reach it with a "simple" POST
+    (text/plain body, no preflight) or by DNS rebinding. Require a loopback Host, a same-origin Origin when
+    the browser sends one, and a JSON body, which a cross-site page cannot send without a preflight.
+    """
+    from urllib.parse import urlsplit
+
+    def loopback(netloc):
+        try:
+            u = urlsplit("//" + netloc)
+            return u.hostname in _LOOPBACK_HOSTS and u.port == port
+        except ValueError:
+            return False
+
+    if not loopback(headers.get("Host") or ""):
+        return 403, "bad Host"
+    if not post:
+        return None
+    origin = headers.get("Origin")
+    if origin is not None:
+        try:
+            o = urlsplit(origin)
+        except ValueError:
+            return 403, "cross-origin request refused"
+        if o.scheme != "http" or not loopback(o.netloc):
+            return 403, "cross-origin request refused"
+    if (headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
+        return 415, "Content-Type must be application/json"
+    return None
+
+
 def serve():
     import http.server
     from urllib.parse import urlparse
@@ -1274,7 +1310,15 @@ def serve():
         def do_OPTIONS(self):
             self._send(204, raw=b"")
 
+        def _refuse(self, post):
+            err = _local_request_error(self.headers, port, post=post)
+            if err:
+                self._send(err[0], {"error": err[1]})
+            return bool(err)
+
         def do_GET(self):
+            if self._refuse(post=False):
+                return
             path = urlparse(self.path).path
             if path in ("/", "/store.html"):
                 return self._send(200, raw=open(os.path.join(HERE, "store.html"), "rb").read(),
@@ -1293,6 +1337,8 @@ def serve():
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         def do_POST(self):
+            if self._refuse(post=True):
+                return
             path = urlparse(self.path).path
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
