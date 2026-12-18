@@ -262,6 +262,28 @@ class SafetyScan(unittest.TestCase):
         self.assertIn("incomplete", meta["dossier"]["recommendation"])
         self.assertIn("403", meta["dossier"]["recommendation"])
 
+    def test_incomplete_scan_caps_a_go_at_any_level(self):
+        """A 'low' finding plus unread agent files must not keep its GO."""
+        for level in ("clean", "low", "medium"):
+            with self.subTest(level=level):
+                meta = {"dossier": {"verdict": "GO", "recommendation": "adopt"},
+                        "safety": {"level": level, "complete": False, "gaps": ["listing failed (HTTP 403)"]}}
+                rh.apply_safety(meta)
+                self.assertEqual(meta["dossier"]["verdict"], "MAYBE")
+                self.assertIn("403", meta["dossier"]["recommendation"])
+
+    def test_incomplete_scan_still_skips_on_high(self):
+        meta = {"dossier": {"verdict": "GO", "recommendation": "adopt"},
+                "safety": {"level": "high", "complete": False, "gaps": ["x"]}}
+        rh.apply_safety(meta)
+        self.assertEqual(meta["dossier"]["verdict"], "SKIP")
+
+    def test_a_complete_low_scan_keeps_its_go(self):
+        meta = {"dossier": {"verdict": "GO", "recommendation": "adopt"},
+                "safety": {"level": "low", "complete": True, "gaps": []}}
+        rh.apply_safety(meta)
+        self.assertEqual(meta["dossier"]["verdict"], "GO")
+
     def test_scan_needs_arg(self):
         self.assertEqual(rh.main(["scan"]), 2)
 

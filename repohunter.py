@@ -760,7 +760,8 @@ def apply_safety(meta):
         d["verdict"] = "SKIP"
         d["recommendation"] = ("⚠ SAFETY: high-risk findings (see safety scan) — verdict "
                                "downgraded to SKIP. ") + str(d.get("recommendation", ""))
-    elif s["level"] == "unknown" and d.get("verdict") == "GO":
+    elif (s["level"] == "unknown" or s.get("complete") is False) and d.get("verdict") == "GO":
+        # Unread files cap a GO whatever the findings in the files that were read: low and medium included.
         d["verdict"] = "MAYBE"
         why = ("scan incomplete (%s)" % "; ".join(s["gaps"]) if s.get("gaps")
                else "scan read zero files (rate limit or missing repo)")
