@@ -102,6 +102,7 @@ def _load_config():
     cands = ["config.json", os.environ.get("REPOHUNTER_CONFIG", ""),
              os.path.expanduser("~/.config/repohunter/config.json"), os.path.join(HERE, "config.json")]
     path = next((c for c in cands if c and os.path.exists(c)), os.path.join(HERE, "config.json"))
+    user = {}
     if os.path.exists(path):
         try:
             user = json.load(open(path))
@@ -112,6 +113,13 @@ def _load_config():
                     defaults[k] = v
         except Exception as e:
             sys.stderr.write("config.json unreadable (%s); using defaults\n" % e)
+    # Mark what nobody configured. The project defaults are placeholders: scoring fit against
+    # them gave a new user MAYBE for a repo the site calls GO. The LLM default is a guess that
+    # local Ollama is running, so its failure is not an error the user needs to see.
+    if not isinstance(user, dict) or not (user.get("project") or user.get("profiles")):
+        defaults["project"]["_defaults_only"] = True
+    if not isinstance(user, dict) or "llm" not in user:
+        defaults["llm"]["_defaults_only"] = True
     return defaults
 
 
@@ -220,15 +228,23 @@ def llm(system, prompt, timeout=180, safe_errors=False):
 
 
 def _llm_once(backend, b, system, prompt, timeout, safe_errors=False):
+    # Nobody configured an LLM: the default is only a guess that local Ollama is running, so
+    # its failure is not an error. llm() still prints one quiet line on how to add one.
+    fail = (lambda *a: None) if b.get("_defaults_only") else _llm_fail
     if backend == "claude-cli":
         try:
             r = subprocess.run(["claude", "-p", "--append-system-prompt", system, prompt],
                                capture_output=True, text=True, timeout=timeout)
             if r.returncode != 0:
-                _llm_fail(backend, "exit %d: %s" % (r.returncode, _first_line(r.stderr, "no stderr")), safe_errors)
+                # The CLI can print its error on stdout ("Failed to authenticate: ..."). That is
+                # a reason, not an answer: report it and return nothing, so it never becomes the
+                # recommendation and the fallback backend gets its turn.
+                why = _first_line(r.stderr, "") or _first_line(r.stdout, "no output")
+                fail(backend, "exit %d: %s" % (r.returncode, why), safe_errors)
+                return ""
             return (r.stdout or "").strip()
         except Exception as e:
-            _llm_fail(backend, "%s: %s" % (type(e).__name__, e), safe_errors)
+            fail(backend, "%s: %s" % (type(e).__name__, e), safe_errors)
             return ""
     base = (b.get("base_url") or "http://localhost:11434/v1").rstrip("/")
     key = os.environ.get(b.get("api_key_env") or "", "")
@@ -245,10 +261,10 @@ def _llm_once(backend, b, system, prompt, timeout, safe_errors=False):
             d = json.loads(r.read().decode("utf-8", "ignore"))
         return (d["choices"][0]["message"]["content"] or "").strip()
     except urllib.error.HTTPError as e:
-        _llm_fail(backend, "HTTP %d: %s" % (e.code, e.reason), safe_errors)
+        fail(backend, "HTTP %d: %s" % (e.code, e.reason), safe_errors)
         return ""
     except Exception as e:
-        _llm_fail(backend, "%s: %s" % (type(e).__name__, e), safe_errors)
+        fail(backend, "%s: %s" % (type(e).__name__, e), safe_errors)
         return ""
 
 
@@ -332,9 +348,20 @@ def score(meta, why=""):
     c = meta.get("contributors", 0)
     mat = min(100, (30 if meta.get("latest_release") else 0) + min(50, c * 2)
               + (20 if _days_since(meta.get("created", "")) > 365 else 5))
+    if not fit_scored():
+        # No project configured: there is nothing to measure fit against, so leave it out
+        # rather than score it against placeholder keywords. Same weights as the MCP server
+        # uses when it is given no project.
+        return {"popularity": pop, "freshness": fresh, "health": health, "maturity": mat,
+                "overall": int(pop * 0.3 + fresh * 0.25 + health * 0.25 + mat * 0.2)}
     overall = int(rel * 0.4 + pop * 0.18 + fresh * 0.17 + health * 0.13 + mat * 0.12)
     return {"relevance": rel, "popularity": pop, "freshness": fresh,
             "health": health, "maturity": mat, "overall": overall}
+
+
+def fit_scored():
+    """False only when nobody configured a project (or profiles) to score fit against."""
+    return not (CFG.get("project") or {}).get("_defaults_only")
 
 
 def resource_fit(meta, specs):
@@ -953,6 +980,9 @@ def evaluate(slug):
     print("  safety       %s, %s file(s) scanned" % (str(safety.get("level", "?")).upper(),
                                                    safety.get("files_scanned", 0)))
     print("  fit          %s" % (fit.get("verdict") or "?"))
+    if "relevance" not in sc:
+        print("  project fit  not scored: no project in config.json "
+              "(https://github.com/bgorzelic/repohunter#quickstart)")
     for line in _signal_lines(slug, r.get("language"), r.get("pushed")):
         print(line)
     if d.get("recommendation"):

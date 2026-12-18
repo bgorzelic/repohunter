@@ -23,15 +23,6 @@ This repo is its own plugin marketplace, so both skills **and** the MCP server i
 That is the whole setup. Skills arrive namespaced as `/repohunter:repohunter` and
 `/repohunter:repo-intake`; the MCP server is wired from the bundled `.mcp.json`.
 
-## Or install the skills alone
-
-From a clone or an sdist:
-
-```
-repohunter install-skill            # -> ~/.claude/skills/
-repohunter install-skill ./somewhere-else
-```
-
 > Two skill stores exist and they do **not** sync. `~/.claude/skills/` serves Claude Code;
 > a chat profile store is separate. Installing to one does not make the skill appear in the
 > other — upload the `.skill` bundle from the release page for that.
@@ -67,4 +58,4 @@ your agent uses, and connect the MCP server per [MCP-INSTALL.md](../MCP-INSTALL.
 skill, every agent.
 
 > There is deliberately **no `curl | bash` universal installer** — that's the insecure pattern
-> RepoHunter itself flags. The closest to one-click is `npx @smithery/cli install repohunter`.
+> RepoHunter itself flags. The closest to one-click is the plugin install above.
