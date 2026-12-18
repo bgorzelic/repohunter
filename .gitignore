@@ -35,3 +35,10 @@ MONETIZATION_STRATEGY.md
 PRESALE_PAGE.md
 DOSSIER_TEMPLATE.md
 _killtests/
+# Added by code-review-graph
+.code-review-graph/
+# Local agent and tool config
+.claude/
+.mcp.json
+.playwright-mcp/
+CLAUDE.md
