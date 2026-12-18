@@ -275,6 +275,80 @@ class LlmFailureVisibility(unittest.TestCase):
             rh.CFG["llm"] = original
 
 
+class ConfigLookup(unittest.TestCase):
+    """_load_config order: ./config.json, $REPOHUNTER_CONFIG, ~/.config/repohunter/config.json, next to the module.
+
+    An installed copy run from another directory used to skip everything but the first and last of these
+    and silently fell back to the ollama/qwen2.5:7b default.
+    """
+
+    def setUp(self):
+        import tempfile
+        from unittest.mock import patch
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = os.path.realpath(tmp.name)
+        self.cwd, self.home, self.here, self.other = (os.path.join(root, d) for d in ("cwd", "home", "here", "other"))
+        for d in (self.cwd, self.home, self.here, self.other):
+            os.makedirs(d)
+        env = patch.dict(os.environ, {"HOME": self.home})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("REPOHUNTER_CONFIG", None)
+        here = patch.object(rh, "HERE", self.here)
+        here.start()
+        self.addCleanup(here.stop)
+        old_cwd = os.getcwd()
+        os.chdir(self.cwd)
+        self.addCleanup(os.chdir, old_cwd)
+
+    def _write(self, path, model):
+        import json
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            json.dump({"llm": {"model": model}}, f)
+
+    def _home_cfg(self, model="home-model"):
+        self._write(os.path.join(self.home, ".config", "repohunter", "config.json"), model)
+
+    def test_defaults_when_no_file_exists_anywhere(self):
+        self.assertEqual(rh._load_config()["llm"]["model"], "qwen2.5:7b")
+
+    def test_module_dir_config_is_the_last_resort(self):
+        self._write(os.path.join(self.here, "config.json"), "here-model")
+        self.assertEqual(rh._load_config()["llm"]["model"], "here-model")
+
+    def test_home_config_beats_module_dir(self):
+        self._write(os.path.join(self.here, "config.json"), "here-model")
+        self._home_cfg()
+        self.assertEqual(rh._load_config()["llm"]["model"], "home-model")
+
+    def test_env_var_beats_home_config(self):
+        self._home_cfg()
+        self._write(os.path.join(self.other, "c.json"), "env-model")
+        os.environ["REPOHUNTER_CONFIG"] = os.path.join(self.other, "c.json")
+        self.assertEqual(rh._load_config()["llm"]["model"], "env-model")
+
+    def test_cwd_config_beats_env_var(self):
+        self._write(os.path.join(self.cwd, "config.json"), "cwd-model")
+        self._write(os.path.join(self.other, "c.json"), "env-model")
+        os.environ["REPOHUNTER_CONFIG"] = os.path.join(self.other, "c.json")
+        self.assertEqual(rh._load_config()["llm"]["model"], "cwd-model")
+
+    def test_empty_or_dangling_env_var_falls_through(self):
+        self._home_cfg()
+        for value in ("", os.path.join(self.other, "missing.json")):
+            with self.subTest(value=value):
+                os.environ["REPOHUNTER_CONFIG"] = value
+                self.assertEqual(rh._load_config()["llm"]["model"], "home-model")
+
+    def test_partial_config_keeps_the_other_defaults(self):
+        self._write(os.path.join(self.cwd, "config.json"), "cwd-model")
+        cfg = rh._load_config()
+        self.assertEqual(cfg["llm"]["base_url"], "http://localhost:11434/v1")
+        self.assertEqual(cfg["port"], 8130)
+
+
 class StoreConcurrency(unittest.TestCase):
     def test_txn_serializes_read_modify_write(self):
         """Two nested-in-sequence transactions must both survive."""

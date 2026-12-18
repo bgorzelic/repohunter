@@ -1,7 +1,7 @@
 """Contract tests for RepoHunter's agent-facing evidence output (no network)."""
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import repohunter_mcp as mcp
 
@@ -618,6 +618,61 @@ class ReadmeRelevance(unittest.TestCase):
         for junk in ("user", "wanting", "solo", "consulting"):
             self.assertNotIn(junk, kws)
         self.assertIn("skills", kws)
+
+
+class TokenFallback(unittest.TestCase):
+    """gh() and gh_text() must pick up a token that appeared after the process started (a long-lived
+    MCP server can predate `gh auth login`). The token values here are dummies."""
+
+    def _auth_header(self, fn, *, startup, late):
+        seen = {}
+
+        def fake_urlopen(req, timeout=None):
+            seen["auth"] = req.get_header("Authorization")
+            resp = MagicMock()
+            resp.__enter__.return_value.read.return_value = b'{"ok": true}'
+            return resp
+
+        with patch.object(mcp, "GHTOK", startup), patch.object(mcp, "_token", return_value=late) as lookup, \
+                patch.object(mcp.urllib.request, "urlopen", fake_urlopen):
+            fn("/x")
+        return seen["auth"], lookup
+
+    def test_startup_token_is_used_without_a_second_lookup(self):
+        for fn in (mcp.gh, mcp.gh_text):
+            with self.subTest(fn=fn.__name__):
+                auth, lookup = self._auth_header(fn, startup="startup-dummy", late="late-dummy")
+                self.assertEqual(auth, "Bearer startup-dummy")
+                lookup.assert_not_called()
+
+    def test_token_that_appears_after_startup_is_picked_up(self):
+        for fn in (mcp.gh, mcp.gh_text):
+            with self.subTest(fn=fn.__name__):
+                auth, _ = self._auth_header(fn, startup="", late="late-dummy")
+                self.assertEqual(auth, "Bearer late-dummy")
+
+    def test_no_token_anywhere_sends_no_authorization_header(self):
+        for fn in (mcp.gh, mcp.gh_text):
+            with self.subTest(fn=fn.__name__):
+                auth, _ = self._auth_header(fn, startup="", late="")
+                self.assertIsNone(auth)
+
+    def _rate_limit_message(self, late):
+        from email.message import Message
+        hdrs = Message()
+        hdrs["X-RateLimit-Remaining"] = "0"
+        hdrs["X-RateLimit-Reset"] = "0"
+        err = mcp.urllib.error.HTTPError("https://api.github.com/x", 403, "rate limited", hdrs, None)
+        self.addCleanup(err.close)
+        with patch.object(mcp, "GHTOK", ""),patch.object(mcp, "_token", return_value=late), \
+                patch.object(mcp.urllib.request, "urlopen", side_effect=err):
+            with self.assertRaises(RuntimeError) as cm:
+                mcp.gh("/x")
+        return str(cm.exception)
+
+    def test_rate_limit_message_reflects_a_late_token(self):
+        self.assertIn("(authenticated)", self._rate_limit_message("late-dummy"))
+        self.assertIn("(unauthenticated:", self._rate_limit_message(""))
 
 
 class VersionsMatch(unittest.TestCase):
