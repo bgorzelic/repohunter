@@ -1,4 +1,5 @@
 """Contract tests for RepoHunter's agent-facing evidence output (no network)."""
+import io
 import time
 import unittest
 from unittest.mock import MagicMock, patch
@@ -662,7 +663,8 @@ class TokenFallback(unittest.TestCase):
         hdrs = Message()
         hdrs["X-RateLimit-Remaining"] = "0"
         hdrs["X-RateLimit-Reset"] = "0"
-        err = mcp.urllib.error.HTTPError("https://api.github.com/x", 403, "rate limited", hdrs, None)
+        # A real fp: with fp=None, HTTPError.close() raises KeyError on Python 3.9.
+        err = mcp.urllib.error.HTTPError("https://api.github.com/x", 403, "rate limited", hdrs, io.BytesIO(b""))
         self.addCleanup(err.close)
         with patch.object(mcp, "GHTOK", ""),patch.object(mcp, "_token", return_value=late), \
                 patch.object(mcp.urllib.request, "urlopen", side_effect=err):
