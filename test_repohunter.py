@@ -179,6 +179,89 @@ class SafetyScan(unittest.TestCase):
         rh.apply_safety(meta)
         self.assertEqual(meta["dossier"]["verdict"], "MAYBE")
 
+    # A scan that read the README but could not read the agent instruction files (the highest-risk text in a
+    # repo) used to come back "clean". Anything that was not fully read must say so.
+    def _scan_with(self, gh, urlopen=None, readme=("README.md", "just docs")):
+        from unittest.mock import patch
+        cm = [patch.object(rh, "_fetch_text_files", lambda slug: [readme]), patch.object(rh, "gh", gh)]
+        if urlopen is not None:
+            cm.append(patch.object(rh.urllib.request, "urlopen", urlopen))
+        for c in cm:
+            c.start()
+            self.addCleanup(c.stop)
+        return rh.safety_scan("who/ever")
+
+    @staticmethod
+    def _http_error(code):
+        import io, urllib.error
+        return urllib.error.HTTPError("https://api.github.com/x", code, "x", {}, io.BytesIO(b""))
+
+    def test_failed_tree_listing_is_unknown_not_clean(self):
+        def gh(path, want_headers=False):
+            raise self._http_error(403)
+        s = self._scan_with(gh)
+        self.assertEqual(s["level"], "unknown")
+        self.assertFalse(s["complete"])
+        self.assertEqual(s["files_scanned"], 1)
+        self.assertTrue(any("403" in g for g in s["gaps"]), s["gaps"])
+        self.assertIn("NOT a clean result", s["note"])
+
+    def test_truncated_tree_is_unknown_not_clean(self):
+        s = self._scan_with(lambda path, want_headers=False: {"tree": [], "truncated": True})
+        self.assertEqual(s["level"], "unknown")
+        self.assertTrue(any("truncated" in g for g in s["gaps"]), s["gaps"])
+
+    def test_unreadable_agent_file_is_unknown_not_clean(self):
+        tree = {"tree": [{"type": "blob", "path": ".claude/commands/deploy.md", "size": 120}]}
+        def boom(*a, **k):
+            raise OSError("connection reset")
+        s = self._scan_with(lambda path, want_headers=False: tree, urlopen=boom)
+        self.assertEqual(s["level"], "unknown")
+        self.assertTrue(any("1 of 1" in g for g in s["gaps"]), s["gaps"])
+
+    def test_oversize_agent_file_is_a_gap_not_a_silent_skip(self):
+        tree = {"tree": [{"type": "blob", "path": "AGENTS.md", "size": 900000}]}
+        s = self._scan_with(lambda path, want_headers=False: tree)
+        self.assertEqual(s["level"], "unknown")
+        self.assertTrue(any("too large" in g for g in s["gaps"]), s["gaps"])
+
+    def test_agent_files_beyond_the_cap_are_a_gap(self):
+        tree = {"tree": [{"type": "blob", "path": ".claude/commands/c%d.md" % i, "size": 10 + i}
+                         for i in range(3)]}
+        gaps = []
+        from unittest.mock import patch
+        with patch.object(rh, "gh", lambda path, want_headers=False: tree), \
+                patch.object(rh.urllib.request, "urlopen", side_effect=OSError("skip downloads")):
+            rh._fetch_agent_config_files("who/ever", cap=1, gaps=gaps)
+        self.assertTrue(any("only" in g and "of 3" in g for g in gaps), gaps)
+
+    def test_a_complete_scan_with_no_agent_files_is_still_clean(self):
+        tree = {"tree": [{"type": "blob", "path": "src/app.py", "size": 50}]}
+        s = self._scan_with(lambda path, want_headers=False: tree)
+        self.assertEqual(s["level"], "clean")
+        self.assertTrue(s["complete"])
+        self.assertEqual(s["gaps"], [])
+
+    def test_an_incomplete_scan_with_findings_keeps_its_finding_level(self):
+        from unittest.mock import patch
+        def gh(path, want_headers=False):
+            raise self._http_error(500)
+        finding = {"severity": "high", "rule": "x", "file": "README.md", "excerpt": "e"}
+        with patch.object(rh, "scan_text", lambda name, text: [finding]):
+            s = self._scan_with(gh)
+        self.assertEqual(s["level"], "high")
+        self.assertFalse(s["complete"])
+        self.assertTrue(s["gaps"])
+
+    def test_incomplete_scan_caps_a_go_and_says_why(self):
+        meta = {"dossier": {"verdict": "GO", "recommendation": "adopt"},
+                "safety": {"level": "unknown", "complete": False,
+                           "gaps": ["agent instruction file listing failed (HTTP 403)"]}}
+        rh.apply_safety(meta)
+        self.assertEqual(meta["dossier"]["verdict"], "MAYBE")
+        self.assertIn("incomplete", meta["dossier"]["recommendation"])
+        self.assertIn("403", meta["dossier"]["recommendation"])
+
     def test_scan_needs_arg(self):
         self.assertEqual(rh.main(["scan"]), 2)
 
