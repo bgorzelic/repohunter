@@ -978,6 +978,20 @@ function renderFiles() {
     list = $("file-list");
   list.replaceChildren();
   $("list-count").textContent = files.length + " of " + graph.nodes.length;
+  const order = $("file-order").value;
+  const importers = new Map(), dependencies = new Map();
+  for (const edge of graph.edges.filter(isImport)) {
+    if (!importers.has(edge.target)) importers.set(edge.target, new Set());
+    if (!dependencies.has(edge.source)) dependencies.set(edge.source, new Set());
+    importers.get(edge.target).add(edge.source);
+    dependencies.get(edge.source).add(edge.target);
+  }
+  const metric = (node) => order === "lines" ? node.lines :
+    (order === "importers" ? importers : dependencies).get(node.id)?.size || 0;
+  if (order !== "path") files.sort((a, b) =>
+    Number(b.analysis.endsWith("-ast") || order === "lines") -
+    Number(a.analysis.endsWith("-ast") || order === "lines") ||
+    metric(b) - metric(a) || a.id.localeCompare(b.id));
   files.forEach((n) => {
     const button = element("button", undefined, "file-row");
     button.type = "button";
@@ -991,7 +1005,11 @@ function renderFiles() {
       element("span", n.id),
       element(
         "small",
-        lens === "roles"
+        order !== "path"
+          ? order !== "lines" && !n.analysis.endsWith("-ast")
+            ? "Not analyzed"
+            : order === "lines" ? metric(n) + " L" : String(metric(n))
+          : lens === "roles"
           ? n.analysis === "untracked-metadata"
             ? "Untracked · not read"
             : n.lines + " L"
@@ -1162,6 +1180,7 @@ $("search").oninput = (e) => {
   layout();
   renderFiles();
 };
+$("file-order").onchange = () => { if (graph) renderFiles(); };
 $("role").onchange = (e) => {
   role = e.target.value;
   zoom = 1;
@@ -1347,6 +1366,25 @@ async function boot() {
         "Older snapshot: language omissions were not counted. This is an incomplete Python-only map; regenerate to analyze TypeScript.";
     warning.title = warning.textContent;
     $("download").disabled = false;
+    const roleSummary = $("role-summary");
+    for (const category of roles) {
+      const count = graph.nodes.filter((node) => node.role === category).length;
+      if (!count) continue;
+      const button = element("button", names[category] + " · " + count);
+      button.type = "button";
+      button.onclick = () => {
+        $("role").value = category;
+        $("role").dispatchEvent(new Event("change"));
+      };
+      roleSummary.append(button);
+    }
+    const all = element("button", "All files · " + graph.nodes.length);
+    all.type = "button";
+    all.onclick = () => {
+      $("role").value = "all";
+      $("role").dispatchEvent(new Event("change"));
+    };
+    roleSummary.prepend(all);
     layout();
     renderFiles();
     const initial =
