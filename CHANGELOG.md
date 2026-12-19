@@ -5,6 +5,19 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- `repohunter trending` (GitHub search by topic, language and period) and `repohunter report`
+  (markdown, JSON or HTML from trending or evaluate output).
+- MCP tools `research_topic`, `research_papers` and `research_book`: reading lists of books and papers
+  from arXiv, OpenAlex, Open Library and Project Gutenberg, with citations. They need
+  `skills/research-hunter/`, so they are listed only in a source checkout, not in a pip or uvx install.
+
+### Security
+- HTML reports escape every value, link only `https://` URLs and carry a no-script CSP, so a repo
+  description cannot inject script into `trending --format html` output.
+- Research tools send queries only to the named sources (no third-party proxy), cap `limit` at 50 and
+  mark their results untrusted.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

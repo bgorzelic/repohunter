@@ -854,6 +854,13 @@ SKILLS = {
          "required": ["query"]}),
 }
 
+# The research tools live in skills/research-hunter/, which only exists in a source
+# checkout — don't advertise tools a pip/uvx install can't run.
+if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                   "skills", "research-hunter", "research_hunter.py")):
+    for _name in ("research_topic", "research_papers", "research_book"):
+        SKILLS.pop(_name)
+
 
 # ── MCP stdio transport (newline-delimited JSON-RPC 2.0) ───────────────────────
 def _send(mid, result=None, error=None):
