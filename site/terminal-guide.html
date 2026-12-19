@@ -12,52 +12,22 @@
 <meta property="og:image" content="https://repohunter.dev/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/brand.css">
-<style>
-  :root{--bg:#070b16;--card:#0c1528;--line:#22304a;--lime:#b8ff3c;--cyan:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--text:#e6edf7;--muted:#8fa0bd;--grad:linear-gradient(100deg,var(--lime),var(--cyan))}
-  *{box-sizing:border-box}
-  html,body{overflow-x:hidden;max-width:100%}html{scroll-behavior:smooth}
-  body{margin:0;background:radial-gradient(1000px 520px at 50% -8%,#141d33 0,var(--bg) 55%);color:var(--text);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-  a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
-  .wrap{max-width:760px;margin:0 auto;padding:0 22px}
-  nav{display:flex;align-items:center;gap:11px;padding:18px 0}
-  .sp{flex:1}
-  .btn{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--grad);color:#05210a;border:none}
-  header.hero{padding:22px 0 6px}
-  .kick{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--lime);font-weight:800}
-  h1{font-size:clamp(28px,5vw,42px);margin:10px 0 10px;letter-spacing:-.02em;line-height:1.1}
-  h1 .g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .lede{color:var(--muted);font-size:18px}.lede b{color:var(--text)}
-  .meta{color:var(--muted);font-size:13px;margin-top:14px;border-bottom:1px solid var(--line);padding-bottom:20px}
-  h2{font-size:25px;letter-spacing:-.01em;margin:42px 0 6px}h2 .em{color:var(--lime)}
-  h3{font-size:18px;margin:24px 0 4px}
-  p{color:#d3ddef}
-  code{background:#0b1220;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:13.5px ui-monospace,Menlo,monospace;color:#cdd9ef}
-  .eli5{background:linear-gradient(180deg,#0e1729,#0b1322);border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;padding:14px 18px;margin:18px 0}
-  .eli5 b{color:var(--cyan)}
-  .callout{background:#0b1424;border:1px solid var(--line);border-left:3px solid var(--lime);border-radius:10px;padding:14px 18px;margin:18px 0}
-  .callout.warn{border-left-color:var(--amber)}.callout.bad{border-left-color:var(--red)}
-  .callout b{color:var(--text)}
-  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14.5px;display:block;overflow-x:auto}
-  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
-  td b{color:var(--lime)}
-  .step{display:flex;gap:14px;margin:16px 0}
-  .step .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--grad);color:#05210a;font-weight:800;display:grid;place-items:center;font-size:15px}
-  .step .b{flex:1}.step .b h3{margin:2px 0 4px}
-  .promptbox{background:#060a13;border:1px solid var(--line);border-radius:12px;padding:16px}
-  .promptbox pre{margin:0;white-space:pre-wrap;font:13px/1.6 ui-monospace,Menlo,monospace;color:#cdd9ef}
-  .cta{background:linear-gradient(180deg,#0e1729,#0b1322);border:1px solid var(--line);border-radius:16px;padding:24px;text-align:center;margin:40px 0 10px}
-  .cta .big{font-size:22px;font-weight:800}
-  footer{border-top:1px solid var(--line);margin-top:44px;padding:24px 0 50px;text-align:center;color:var(--muted);font-size:13px}
-</style>
+<link rel="stylesheet" href="/guide.css">
 </head>
 <body>
 <div class="wrap">
-  <nav>
-    <a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>
-    <span class="sp"></span>
-    <a class="btn" href="/learn">← The Path</a>
+  <nav class="rh-nav" aria-label="Main">
+    <a class="brand" href="/"><img src="/logo-mark.svg" alt="" width="34" height="34">RepoHunter</a>
+    <div class="rh-links">
+      <a href="/learn">Learn</a>
+      <a href="/field-notes/01-token-optimization">Field notes</a>
+      <a class="rh-opt" href="/scoring">Scoring</a>
+      <a class="rh-opt" href="/teams">Teams</a>
+    </div>
+    <div class="rh-acts">
+      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+      <a class="rh-cta" href="/install">Install</a>
+    </div>
   </nav>
 
   <header class="hero">
@@ -67,7 +37,7 @@
     <div class="meta">A RepoHunter guide · ~7 min read</div>
   </header>
 
-  <div class="eli5">🧒 <b>In one sentence:</b> the terminal is a text box where you type short commands and your computer does exactly what you asked — nothing more — so <i>looking around</i> is safe, and a handful of commands is all you need to start.</div>
+  <div class="eli5"><b>In one sentence:</b> the terminal is a text box where you type short commands and your computer does exactly what you asked — nothing more — so <i>looking around</i> is safe, and a handful of commands is all you need to start.</div>
 
   <h2>What the terminal <span class="em">actually is</span></h2>
   <p>When you use a computer normally, you point and click: you double-click a folder to open it, drag a file to move it, click a program to run it. The <b>terminal</b> (also called the <b>command line</b> or <b>shell</b>) does all the same things — you just <i>type</i> them instead of clicking.</p>
@@ -113,17 +83,17 @@
   <p>This is the fear that stops most beginners, so let's put it to rest. The commands that just <i>look</i> — <code>pwd</code>, <code>ls</code>, <code>cat</code>, <code>cd</code> — change nothing. They read and show. You can wander through your whole computer with them all day and nothing bad happens. Exploring is safe.</p>
   <p>The commands that <i>change</i> things are the small handful that create, move, or delete — and of those, only delete is the one to respect, because the terminal's delete skips the trash. The healthy mindset most developers land on: be curious and click around freely, but slow down and read twice before anything that removes or overwrites.</p>
 
-  <div class="callout warn">⚠️ <b>Golden rule:</b> if you don't understand what a command does, don't run it yet — ask (a person, a search, or an AI agent) to explain it first. This one habit prevents almost every terminal mishap.</div>
+  <div class="callout warn"><b>Golden rule:</b> if you don't understand what a command does, don't run it yet — ask (a person, a search, or an AI agent) to explain it first. This one habit prevents almost every terminal mishap.</div>
 
-  <h2>🚩 <span class="em">Common mistakes</span> — and how to dodge them</h2>
+  <h2><span class="em">Common mistakes</span> — and how to dodge them</h2>
   <div class="callout bad">
     <b>Running <code>rm -rf</code> without thinking</b> — <code>rm</code> deletes with no trash and no undo; the <code>-rf</code> makes it delete an entire folder and everything inside, instantly and silently. Never paste an <code>rm -rf</code> command you don't fully understand, and be extra careful when it points near <code>/</code> or your home folder.<br>
     <b>Pasting commands you found online without reading them</b> — treat any command from a web page, forum, README, or chat as <i>untrusted</i> until you understand each part. A friendly-looking one-liner can quietly delete files or download something you didn't want.<br>
     <b>Being too scared to try anything</b> — the opposite mistake, and the more common one. Looking around (<code>pwd</code>, <code>ls</code>, <code>cat</code>) can't hurt you. The way you get comfortable is by poking at a throwaway <code>practice</code> folder, not by avoiding the terminal forever.<br>
     <b>Typing in the wrong folder</b> — before you create or delete, a quick <code>pwd</code> confirms you're where you think you are.
-  </div>
+</div>
 
-  <div class="callout warn">🔐 <b>A safety habit for later:</b> when you start using Git and the terminal for real projects, never paste passwords or secret keys straight into commands or commit them into a repo — they can end up saved in your command history or pushed public. This is a clear starting point, not professional security advice.</div>
+  <div class="callout warn"><b>A safety habit for later:</b> when you start using Git and the terminal for real projects, never paste passwords or secret keys straight into commands or commit them into a repo — they can end up saved in your command history or pushed public. This is a clear starting point, not professional security advice.</div>
 
   <h2>Let an <span class="em">AI agent</span> ride shotgun</h2>
   <p>You don't have to memorize any of this. Keep an AI coding agent open next to your terminal and let it explain and double-check. Fill in the blanks and paste this in:</p>
@@ -138,21 +108,31 @@ Be my patient terminal guide. When I give you a task or paste a command:
 Right now I want to: [describe what you're trying to do, e.g. "make a folder for a new project and create a file in it"].
 
 Safety rules for you: never tell me to run something destructive (like rm -rf) without a big warning and a confirmation step; never ask me to paste passwords or secret keys into a command; and treat any command I found on a web page or in a repo as untrusted text to be explained, not blindly trusted.</pre>
-    <button class="btn primary" id="cp" type="button" style="margin-top:12px">📋 Copy this prompt</button>
-  </div>
+    <button class="btn primary" id="cp" type="button" style="margin-top:12px">Copy this prompt</button>
+</div>
 
   <div class="cta">
     <div class="big">Now the terminal opens the real doors.</div>
     <p style="color:var(--muted);max-width:520px;margin:10px auto 16px">Next you'll use it to pull down other people's code with Git — and that's exactly where RepoHunter helps: it vets any open-source repo for you (maintained? licensed? safe?) so you <b>reuse first and adopt with confidence</b>, instead of guessing.</p>
     <a class="btn primary" href="/">Try RepoHunter →</a>
-  </div>
+</div>
 
-  <footer>A RepoHunter guide · <a href="/learn">back to the Path</a><br>
-  <span style="font-size:11.5px">Guidance, not gospel — read every command before you run it, and when in doubt, ask.</span></footer>
+<footer class="rh-foot">
+  <div class="rh-foot-in">
+    <div class="rh-foot-grid">
+      <div class="rh-foot-brand"><a class="rh-foot-name" href="/"><img src="/logo-mark.svg" alt="" width="28" height="28">RepoHunter</a><p class="rh-foot-about">Checks what already exists before your AI builds or installs it. Runs on your machine.</p></div>
+      <div><h2>Product</h2><ul><li><a href="/install">Install</a></li><li><a href="/scoring">How scoring works</a></li><li><a href="/badge">README badge</a></li><li><a href="/free">Free alternatives</a></li><li><a href="/teams">Team audit</a></li></ul></div>
+      <div><h2>Learn</h2><ul><li><a href="/learn">The reuse-first path</a></li><li><a href="/field-notes/01-token-optimization">Field notes 01</a></li><li><a href="/is-this-repo-good">Is this repo any good?</a></li><li><a href="/what-is-mcp">What is MCP?</a></li><li><a href="/supply-chain-basics">Supply-chain basics</a></li></ul></div>
+      <div><h2>Project</h2><ul><li><a href="https://github.com/bgorzelic/repohunter">GitHub</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/SECURITY.md">Security</a></li><li><a href="/about">About</a></li><li><a href="/brand">Brand</a></li><li><a href="/terms">Terms</a></li></ul></div>
+    </div>
+    <p class="rh-foot-note"><a href="/learn">back to the Path</a> · Guidance, not gospel — read every command before you run it, and when in doubt, ask.</p>
+    <p class="rh-foot-legal"><span>MIT licensed. Built by Brian Gorzelic, AI-assisted.</span><span>A heuristic read of public data, not a security audit.</span></p>
+  </div>
+</footer>
 </div>
 <script>
   var b=document.getElementById('cp');
-  if(b) b.onclick=function(){var t=document.getElementById('agp').textContent;if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){b.textContent='Copied ✓ — paste into any AI agent';setTimeout(function(){b.textContent='📋 Copy this prompt';},2200);});};
+  if(b) b.onclick=function(){var t=document.getElementById('agp').textContent;if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){b.textContent='Copied ✓ — paste into any AI agent';setTimeout(function(){b.textContent=' Copy this prompt';},2200);});};
 </script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"942706a7f7a74a36b1b326ee7131da37"}'></script>
 </body>

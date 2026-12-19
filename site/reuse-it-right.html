@@ -12,67 +12,38 @@
 <meta property="og:image" content="https://repohunter.dev/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/brand.css">
-<style>
-  :root{--bg:#070b16;--card:#0c1528;--line:#22304a;--lime:#b8ff3c;--cyan:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--text:#e6edf7;--muted:#8fa0bd;--grad:linear-gradient(100deg,var(--lime),var(--cyan))}
-  *{box-sizing:border-box}
-  html,body{overflow-x:hidden;max-width:100%}html{scroll-behavior:smooth}
-  body{margin:0;background:radial-gradient(1000px 520px at 50% -8%,#141d33 0,var(--bg) 55%);color:var(--text);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-  a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
-  .wrap{max-width:760px;margin:0 auto;padding:0 22px}
-  nav{display:flex;align-items:center;gap:11px;padding:18px 0}
-  .sp{flex:1}
-  .btn{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--grad);color:#05210a;border:none}
-  header.hero{padding:22px 0 6px}
-  .kick{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--lime);font-weight:800}
-  h1{font-size:clamp(28px,5vw,42px);margin:10px 0 10px;letter-spacing:-.02em;line-height:1.1}
-  h1 .g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .lede{color:var(--muted);font-size:18px}.lede b{color:var(--text)}
-  .meta{color:var(--muted);font-size:13px;margin-top:14px;border-bottom:1px solid var(--line);padding-bottom:20px}
-  h2{font-size:25px;letter-spacing:-.01em;margin:42px 0 6px}h2 .em{color:var(--lime)}
-  h3{font-size:18px;margin:24px 0 4px}
-  p{color:#d3ddef}
-  code{background:#0b1220;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:13.5px ui-monospace,Menlo,monospace;color:#cdd9ef}
-  .eli5{background:linear-gradient(180deg,#0e1729,#0b1322);border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;padding:14px 18px;margin:18px 0}
-  .eli5 b{color:var(--cyan)}
-  .callout{background:#0b1424;border:1px solid var(--line);border-left:3px solid var(--lime);border-radius:10px;padding:14px 18px;margin:18px 0}
-  .callout.warn{border-left-color:var(--amber)}.callout.bad{border-left-color:var(--red)}
-  .callout b{color:var(--text)}
-  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;display:block;overflow-x:auto}
-  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
-  td b{color:var(--lime)}
-  .chk{list-style:none;padding:0}.chk li{padding:7px 0 7px 30px;position:relative;color:#d3ddef}
-  .chk li:before{content:"✓";position:absolute;left:0;color:var(--lime);font-weight:800}
-  .promptbox{background:#060a13;border:1px solid var(--line);border-radius:12px;padding:16px}
-  .promptbox pre{margin:0;white-space:pre-wrap;font:13px/1.6 ui-monospace,Menlo,monospace;color:#cdd9ef}
-  .cta{background:linear-gradient(180deg,#0e1729,#0b1322);border:1px solid var(--line);border-radius:16px;padding:24px;text-align:center;margin:40px 0 10px}
-  .cta .big{font-size:22px;font-weight:800}
-  footer{border-top:1px solid var(--line);margin-top:44px;padding:24px 0 50px;text-align:center;color:var(--muted);font-size:13px}
-</style>
+<link rel="stylesheet" href="/guide.css">
 </head>
 <body>
 <div class="wrap">
-  <nav>
-    <a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>
-    <span class="sp"></span>
-    <a class="btn" href="/learn">← The Path</a>
+  <nav class="rh-nav" aria-label="Main">
+    <a class="brand" href="/"><img src="/logo-mark.svg" alt="" width="34" height="34">RepoHunter</a>
+    <div class="rh-links">
+      <a href="/learn">Learn</a>
+      <a href="/field-notes/01-token-optimization">Field notes</a>
+      <a class="rh-opt" href="/scoring">Scoring</a>
+      <a class="rh-opt" href="/teams">Teams</a>
+    </div>
+    <div class="rh-acts">
+      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+      <a class="rh-cta" href="/install">Install</a>
+    </div>
   </nav>
 
   <header class="hero">
-    <div class="kick">⚖️ Guide · reuse-first · tier 1</div>
+    <div class="kick">Guide · reuse-first · tier 1</div>
     <h1>Reuse it <span class="g">right</span></h1>
     <p class="lede">Open source is free to use — but "free" comes with rules, and getting them wrong can bite you. Here's how to reuse someone's code <b>with integrity</b>: check the license, credit the author, and never get burned. In clear, accessible language.</p>
     <div class="meta">A RepoHunter guide · ~7 min read · <b>clear starting point, not legal advice</b></div>
   </header>
 
-  <div class="eli5">🧒 <b>In one sentence:</b> almost all open source is free to use <i>if</i> you keep the license file, credit the author, and — for "copyleft" licenses — keep your own changes open. "No license" means you actually <i>can't</i> use it at all.</div>
+  <div class="eli5"><b>In one sentence:</b> almost all open source is free to use <i>if</i> you keep the license file, credit the author, and — for "copyleft" licenses — keep your own changes open. "No license" means you actually <i>can't</i> use it at all.</div>
 
   <h2>The right way to reuse — <span class="em">the checklist</span></h2>
   <ul class="chk">
     <li><b>Check the license first</b>, before you build on it — not after you're committed.</li>
     <li><b>Keep the LICENSE file</b> and any copyright notices. Removing them is the #1 mistake — and a real violation.</li>
-    <li><b>Credit the author</b> — a line in your README/NOTICE, and a ⭐ on their repo. It costs nothing and it's the whole point.</li>
+    <li><b>Credit the author</b> — a line in your README/NOTICE, and a  on their repo. It costs nothing and it's the whole point.</li>
     <li><b>Obey the license's terms</b> (some require you to share your changes — see below).</li>
     <li><b>Contribute back</b> when you can: report bugs, send fixes. Reuse, with gratitude — not strip-mining.</li>
     <li><b>Don't relicense or claim authorship</b> of code that isn't yours.</li>
@@ -89,10 +60,10 @@
     <tr><td><b>AGPL</b></td><td>Strong copyleft</td><td>Like GPL, but the "share your source" trigger also fires if users just <b>use it over a network</b> (a web app). Watch this one for SaaS.</td></tr>
     <tr><td><b>LGPL / MPL</b></td><td>Weak copyleft</td><td>The <b>library</b> stays open, but <b>your app can stay closed</b>. A middle ground.</td></tr>
     <tr><td><b>Unlicense / CC0</b></td><td>Public domain</td><td>"Do whatever, no attribution needed." Rare, maximally free.</td></tr>
-    <tr><td><b>No license</b></td><td>⚠️ All rights reserved</td><td><b>You cannot legally reuse it</b>, even though it's public on GitHub. Ask the author to add one, or move on.</td></tr>
+    <tr><td><b>No license</b></td><td>All rights reserved</td><td><b>You cannot legally reuse it</b>, even though it's public on GitHub. Ask the author to add one, or move on.</td></tr>
   </table>
 
-  <div class="callout warn">⚠️ <b>The #1 misconception:</b> "it's public on GitHub, so it's free to use." <b>False.</b> Public ≠ open-source. With <b>no license</b>, default copyright applies and all rights are reserved. Look for a LICENSE file <i>every time</i>.</div>
+  <div class="callout warn"><b>The #1 misconception:</b> "it's public on GitHub, so it's free to use." <b>False.</b> Public ≠ open-source. With <b>no license</b>, default copyright applies and all rights are reserved. Look for a LICENSE file <i>every time</i>.</div>
 
   <h2>How to <span class="em">actually credit</span> someone</h2>
   <p>Attribution isn't vague — it's concrete:</p>
@@ -116,21 +87,31 @@ Please:
 4. Warn me about anything I must NOT do.
 
 This is for my understanding, not legal advice — flag if I should consult a lawyer.</pre>
-    <button class="btn primary" id="cp" type="button" style="margin-top:12px">📋 Copy this prompt</button>
-  </div>
+    <button class="btn primary" id="cp" type="button" style="margin-top:12px">Copy this prompt</button>
+</div>
 
   <div class="cta">
     <div class="big">Know the license before you adopt.</div>
     <p style="color:var(--muted);max-width:520px;margin:10px auto 16px">RepoHunter surfaces every repo's license on its report — and links right back here so "MIT" actually <i>means</i> something to you.</p>
     <a class="btn primary" href="/">Open RepoHunter →</a>
-  </div>
+</div>
 
-  <footer>A RepoHunter guide · <a href="/learn">back to the Path</a> · <a href="/is-this-repo-good">← is this repo any good?</a><br>
-  <span style="font-size:11.5px">Clear starting point, <b>not legal advice</b>. Go deeper at <a href="https://choosealicense.com" target="_blank" rel="noopener">choosealicense.com</a>, <a href="https://spdx.org/licenses/" target="_blank" rel="noopener">SPDX</a>, and <a href="https://tldrlegal.com" target="_blank" rel="noopener">tldrlegal.com</a>.</span></footer>
+<footer class="rh-foot">
+  <div class="rh-foot-in">
+    <div class="rh-foot-grid">
+      <div class="rh-foot-brand"><a class="rh-foot-name" href="/"><img src="/logo-mark.svg" alt="" width="28" height="28">RepoHunter</a><p class="rh-foot-about">Checks what already exists before your AI builds or installs it. Runs on your machine.</p></div>
+      <div><h2>Product</h2><ul><li><a href="/install">Install</a></li><li><a href="/scoring">How scoring works</a></li><li><a href="/badge">README badge</a></li><li><a href="/free">Free alternatives</a></li><li><a href="/teams">Team audit</a></li></ul></div>
+      <div><h2>Learn</h2><ul><li><a href="/learn">The reuse-first path</a></li><li><a href="/field-notes/01-token-optimization">Field notes 01</a></li><li><a href="/is-this-repo-good">Is this repo any good?</a></li><li><a href="/what-is-mcp">What is MCP?</a></li><li><a href="/supply-chain-basics">Supply-chain basics</a></li></ul></div>
+      <div><h2>Project</h2><ul><li><a href="https://github.com/bgorzelic/repohunter">GitHub</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/SECURITY.md">Security</a></li><li><a href="/about">About</a></li><li><a href="/brand">Brand</a></li><li><a href="/terms">Terms</a></li></ul></div>
+    </div>
+    <p class="rh-foot-note"><a href="/learn">back to the Path</a> · <a href="/is-this-repo-good">← is this repo any good?</a> · Clear starting point, <b>not legal advice</b>. Go deeper at <a href="https://choosealicense.com" target="_blank" rel="noopener">choosealicense.com</a>, <a href="https://spdx.org/licenses/" target="_blank" rel="noopener">SPDX</a>, and <a href="https://tldrlegal.com" target="_blank" rel="noopener">tldrlegal.com</a>.</p>
+    <p class="rh-foot-legal"><span>MIT licensed. Built by Brian Gorzelic, AI-assisted.</span><span>A heuristic read of public data, not a security audit.</span></p>
+  </div>
+</footer>
 </div>
 <script>
   var b=document.getElementById('cp');
-  if(b) b.onclick=function(){var t=document.getElementById('agp').textContent;if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){b.textContent='Copied ✓ — paste into any AI agent';setTimeout(function(){b.textContent='📋 Copy this prompt';},2200);});};
+  if(b) b.onclick=function(){var t=document.getElementById('agp').textContent;if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){b.textContent='Copied ✓ — paste into any AI agent';setTimeout(function(){b.textContent=' Copy this prompt';},2200);});};
 </script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"942706a7f7a74a36b1b326ee7131da37"}'></script>
 </body>

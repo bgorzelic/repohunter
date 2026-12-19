@@ -1,4 +1,4 @@
-/* RepoHunter shared styles: tokens, nav, buttons, code blocks, footer. Page-specific rules stay in each page. */
+/* RepoHunter shared styles: tokens, type, buttons, code blocks. The header and footer live in brand.css. Page-specific rules stay in each page. */
 :root{
   --bg:#070b16; --bg2:#0b1220; --well:#060a13; --card:#111a2b; --line:#22304a; --line2:#2e4064;
   --lime:#b8ff3c; --cyan:#38bdf8; --green:#34d399; --amber:#fbbf24; --red:#fb7185;
@@ -17,19 +17,6 @@ a:hover{text-decoration:underline}
 code,kbd,pre{font-family:var(--mono)}
 kbd{font-size:12px;border:1px solid var(--line2);border-radius:6px;padding:1px 6px;color:var(--soft)}
 .wrap{max-width:1140px;margin:0 auto;padding:0 24px}
-
-/* nav */
-nav{display:flex;align-items:center;gap:24px;padding:16px 0;border-bottom:1px solid var(--line)}
-nav .spacer{flex:1}
-nav .links{display:flex;gap:20px;font-size:15px}
-nav .links a{color:var(--soft)}
-nav .links a:hover{color:var(--text);text-decoration:none}
-nav .links a[aria-current="page"]{color:var(--text)}
-.navcheck{display:flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:3px 3px 3px 10px}
-.navcheck input{width:170px;background:transparent;border:0;color:var(--text);font:14px var(--mono);outline:none}
-.navcheck input::placeholder{color:var(--muted)}
-.navcheck:focus-within{border-color:var(--lime)}
-.navcheck button{background:var(--card);border:1px solid var(--line2);color:var(--text);border-radius:8px;padding:4px 10px;font:600 13px/1.4 var(--sans);cursor:pointer}
 
 /* type */
 h1{font-size:clamp(34px,4.4vw,54px);line-height:1.06;letter-spacing:-.03em;margin:0 0 18px;font-weight:800;text-wrap:balance}
@@ -73,20 +60,8 @@ section{padding:72px 0;border-top:1px solid var(--line)}
 .v-CLEAN{background:rgba(52,211,153,.14);color:var(--green)}
 .ok{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}
 
-footer{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
-footer .spacer{flex:1}
-footer a{color:var(--soft)}
-
-@media(max-width:760px){
-  .navcheck{display:none}
-}
 @media(max-width:560px){
   .wrap{padding:0 18px}
-  nav{gap:14px}
-  nav .links{gap:14px;font-size:14px}
-  nav .links .hide-sm{display:none}
   section{padding:56px 0}
-  footer{flex-direction:column;align-items:flex-start;gap:10px}
-  footer .spacer{display:none}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
