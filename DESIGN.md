@@ -309,5 +309,5 @@ A muted line (13.5px, Muted Text) placed directly under a claim. Examples: "Guid
 - **Don't** wrap explanatory content in a grid of feature cards.
 - **Don't** pick or self-host a display face until the owner closes that open decision.
 
-### Drift on older surfaces (observation only, not rules)
-Recorded 2026-10-04 from site/r.html and site/learn.html, which were not rebuilt with the homepage. They use a radial-gradient page ground and a `--grad` lime-to-cyan gradient on primary buttons and score bars (learn.html also uses it as gradient text on the h1). learn.html has an uppercase lime "kick" eyebrow with an emoji. Muted Text is #8fa0bd there, not #94a5c2. learn.html's card is #0c1528. The body stack omits "SF Pro Text", and r.html uses a short `ui-monospace, monospace` stack. Each of these conflicts with the rules above. Reconcile them when those pages are rebuilt.
+### Older surfaces
+The guides share one stylesheet, site/guide.css, built on the same tokens as the homepage. The report page (site/r.html), learn, free, lineage, about, terms and the Dickie page keep their own inline styles but were reconciled with this system on 2026-12-19: flat page ground, flat lime primary button, no gradient text, no uppercase eyebrows, no emoji, no shadows, Muted Text #94a5c2. The report page's score-composition bar keeps its four-hue ramp, because it encodes data. site/field-notes/ has its own editorial layout and was left as it is.

@@ -13,24 +13,24 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/brand.css">
 <style>
-  :root{--bg:#070b16;--card:#0c1528;--line:#22304a;--lime:#b8ff3c;--cyan:#38bdf8;--green:#34d399;--red:#fb7185;--amber:#fbbf24;--text:#e6edf7;--muted:#8fa0bd;--grad:linear-gradient(100deg,var(--lime),var(--cyan))}
+  :root{--bg:#070b16;--card:#111a2b;--line:#22304a;--lime:#b8ff3c;--cyan:#38bdf8;--green:#34d399;--red:#fb7185;--amber:#fbbf24;--text:#e6edf7;--muted:#94a5c2;--grad:linear-gradient(100deg,var(--lime),var(--cyan))}
   *{box-sizing:border-box}
   html,body{overflow-x:hidden;max-width:100%}
-  body{margin:0;background:radial-gradient(1100px 560px at 50% -8%,#141d33 0,var(--bg) 52%);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
   a{color:var(--cyan);text-decoration:none}
   .wrap{max-width:960px;margin:0 auto;padding:0 20px}
   nav{display:flex;align-items:center;gap:11px;padding:18px 0}
   .sp{flex:1}
-  .btn{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--text)}
-  .btn.primary{background:var(--grad);color:#05210a;border:none}
+  .btn{display:inline-flex;align-items:center;gap:7px;border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  .btn.primary{background:var(--lime);color:#08101f;border-color:var(--lime)}
   header.hero{text-align:center;padding:26px 0 8px}
-  .kick{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--lime);font-weight:800}
+  .kick{font-size:14px;color:var(--muted)}
   h1{font-size:clamp(30px,6vw,56px);margin:12px 0 8px;letter-spacing:-.02em;line-height:1.05}
-  h1 .g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h1 .g{color:inherit}
   .lede{max-width:620px;margin:0 auto;color:var(--muted);font-size:17px}
   .lede b{color:var(--text)}
   .tally{display:flex;justify-content:center;gap:26px;flex-wrap:wrap;margin:22px 0 6px}
-  .tally .n{font:800 26px ui-monospace,monospace;color:var(--lime)}
+  .tally .n{font:800 26px ui-monospace,monospace;color:var(--text)}
   .tally .l{font-size:12px;color:var(--muted)}
   .disc{max-width:640px;margin:16px auto 0;text-align:center;font-size:12.5px;color:var(--muted)}
   .disc b{color:var(--text)}
@@ -42,7 +42,7 @@
   .arrow{text-align:center;color:var(--muted);font-size:18px}
   .oss{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .oss .of{min-width:0}
-  .oss .name{font-weight:800;font-size:15.5px;color:var(--lime)}
+  .oss .name{font-weight:800;font-size:15.5px;color:var(--text)}
   .oss .slug{font-size:11.5px;color:var(--muted);font-family:ui-monospace,monospace}
   .oss img.badge{height:20px;flex:none}
   @media(max-width:560px){
@@ -73,15 +73,15 @@
   </nav>
 
   <header class="hero">
-    <div class="kick">🪲 The reuse-first receipts</div>
+    <div class="kick">The reuse-first receipts</div>
     <h1>Stop paying for software<br>that's <span class="g">already free.</span></h1>
     <p class="lede">For nearly every SaaS you're billed for, there's open-source that goes toe-to-toe with it —
-      <b>and every alternative below is a live RepoHunter <span style="color:var(--green)">GO</span></b>. Reuse, don't reinvent. 🌳</p>
+      <b>and every alternative below is a live RepoHunter <span style="color:var(--green)">GO</span></b>. Reuse, don't reinvent.</p>
     <div class="tally">
       <div><div class="n" id="t-tools">—</div><div class="l">paid tools replaced</div></div>
       <div><div class="n" id="t-go">100%</div><div class="l">score a RepoHunter GO</div></div>
       <div><div class="n">$0</div><div class="l">to run them yourself</div></div>
-    </div>
+</div>
     <p class="disc">Honest framing: these are <b>strong open-source alternatives</b>, not always 100% feature-identical —
       but close enough to cancel the subscription. Prices are approximate retail and change; the badges are live.</p>
   </header>
@@ -92,7 +92,7 @@
     <div class="big">Found one worth adopting?</div>
     <p>Run it through RepoHunter first — get the full dossier: does it fit your project, your machine, and what will it cost to integrate.</p>
     <a class="btn primary" href="/">Open RepoHunter →</a>
-  </div>
+</div>
 </div>
 
 <footer class="rh-foot rh-foot-full">
@@ -110,14 +110,14 @@
 
 <script>
 var DATA=[
- {cat:'🤖 AI tools', rows:[
+ {cat:'AI tools', rows:[
    {paid:'ChatGPT Plus', price:'~$20/mo', oss:'Open WebUI + Ollama', slug:'open-webui/open-webui'},
    {paid:'GitHub Copilot', price:'~$10/mo', oss:'Continue', slug:'continuedev/continue'},
    {paid:'Midjourney', price:'~$10/mo', oss:'ComfyUI', slug:'comfyanonymous/ComfyUI'},
    {paid:'Perplexity Pro', price:'~$20/mo', oss:'Perplexica', slug:'ItzCrazyKns/Perplexica'},
    {paid:'Zapier (AI/agents)', price:'~$20+/mo', oss:'Dify', slug:'langgenius/dify'},
  ]},
- {cat:'🛠️ Developer & infrastructure', rows:[
+ {cat:'Developer & infrastructure', rows:[
    {paid:'Vercel / Heroku', price:'~$20+/mo', oss:'Coolify', slug:'coollabsio/coolify'},
    {paid:'Firebase', price:'usage', oss:'Supabase', slug:'supabase/supabase'},
    {paid:'Auth0 / Okta', price:'$$$', oss:'Keycloak', slug:'keycloak/keycloak'},
@@ -125,7 +125,7 @@ var DATA=[
    {paid:'Postman', price:'~$14/mo', oss:'Hoppscotch', slug:'hoppscotch/hoppscotch'},
    {paid:'Datadog', price:'$$$', oss:'Grafana', slug:'grafana/grafana'},
  ]},
- {cat:'📊 Productivity', rows:[
+ {cat:'Productivity', rows:[
    {paid:'Notion', price:'~$10/user/mo', oss:'AppFlowy', slug:'AppFlowy-IO/AppFlowy'},
    {paid:'Airtable', price:'~$20/user/mo', oss:'NocoDB', slug:'nocodb/nocodb'},
    {paid:'Jira', price:'~$8/user/mo', oss:'Plane', slug:'makeplane/plane'},
@@ -133,7 +133,7 @@ var DATA=[
    {paid:'Miro', price:'~$8/user/mo', oss:'Excalidraw', slug:'excalidraw/excalidraw'},
    {paid:'Calendly', price:'~$10/mo', oss:'Cal.com', slug:'calcom/cal.com'},
  ]},
- {cat:'💼 Business & communication', rows:[
+ {cat:'Business & communication', rows:[
    {paid:'Slack', price:'~$8/user/mo', oss:'Mattermost', slug:'mattermost/mattermost'},
    {paid:'Zoom', price:'~$15/mo', oss:'Jitsi Meet', slug:'jitsi/jitsi-meet'},
    {paid:'Salesforce / HubSpot', price:'$$$', oss:'Twenty', slug:'twentyhq/twenty'},

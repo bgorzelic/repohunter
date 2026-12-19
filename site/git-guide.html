@@ -12,52 +12,7 @@
 <meta property="og:image" content="https://repohunter.dev/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/brand.css">
-<style>
-  :root{--bg:#070b16;--card:#0c1528;--line:#22304a;--lime:#b8ff3c;--cyan:#38bdf8;--green:#34d399;--amber:#fbbf24;--text:#e6edf7;--muted:#8fa0bd;--grad:linear-gradient(100deg,var(--lime),var(--cyan))}
-  *{box-sizing:border-box}
-  html,body{overflow-x:hidden;max-width:100%} html{scroll-behavior:smooth}
-  body{margin:0;background:radial-gradient(1000px 520px at 50% -8%,#141d33 0,var(--bg) 55%);color:var(--text);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-  a{color:var(--cyan);text-decoration:none} a:hover{text-decoration:underline}
-  .wrap{max-width:760px;margin:0 auto;padding:0 22px}
-  nav{display:flex;align-items:center;gap:11px;padding:18px 0}
-  .sp{flex:1}
-  .btn{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--grad);color:#05210a;border:none}
-  header.hero{padding:22px 0 6px}
-  .kick{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--lime);font-weight:800}
-  h1{font-size:clamp(30px,5.5vw,46px);margin:10px 0 10px;letter-spacing:-.02em;line-height:1.08}
-  h1 .g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .lede{color:var(--muted);font-size:18px;max-width:640px}
-  .lede b{color:var(--text)}
-  .meta{color:var(--muted);font-size:13px;margin-top:14px;border-bottom:1px solid var(--line);padding-bottom:20px}
-  h2{font-size:26px;letter-spacing:-.01em;margin:44px 0 6px;scroll-margin-top:20px}
-  h2 .em{color:var(--lime)}
-  h3{font-size:18px;margin:26px 0 6px}
-  p{color:#d3ddef}
-  .toc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:26px 0}
-  .toc b{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-  .toc ol{margin:10px 0 0;padding-left:20px;columns:2;column-gap:26px}
-  .toc a{color:var(--text)}
-  code{background:#0b1220;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:13.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#cdd9ef}
-  pre{background:#060a13;border:1px solid var(--line);border-radius:12px;padding:15px 17px;overflow-x:auto;margin:14px 0}
-  pre code{background:none;border:0;padding:0;color:#cdd9ef;font-size:13.5px;line-height:1.7}
-  pre .c{color:var(--muted)} pre .k{color:var(--lime)}
-  .callout{background:linear-gradient(180deg,#0e1729,#0b1322);border:1px solid var(--line);border-left:3px solid var(--lime);border-radius:10px;padding:14px 18px;margin:18px 0}
-  .callout.warn{border-left-color:var(--amber)}
-  .callout b{color:var(--text)}
-  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14.5px;display:block;overflow-x:auto}
-  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
-  td b{color:var(--lime)}
-  .step{display:flex;gap:14px;margin:18px 0}
-  .step .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--grad);color:#05210a;font-weight:800;display:grid;place-items:center;font-size:15px}
-  .step .b{flex:1}.step .b h3{margin:2px 0 4px}
-  .promptbox{background:#060a13;border:1px solid var(--line);border-radius:12px;padding:16px;position:relative}
-  .promptbox pre{background:none;border:0;margin:0;white-space:pre-wrap}
-  .cta{background:linear-gradient(180deg,#0e1729,#0b1322);border:1px solid var(--line);border-radius:16px;padding:24px;text-align:center;margin:40px 0 10px}
-  .cta .big{font-size:22px;font-weight:800}
-  footer{border-top:1px solid var(--line);margin-top:44px;padding:24px 0 50px;text-align:center;color:var(--muted);font-size:13px}
-</style>
+<link rel="stylesheet" href="/guide.css">
 </head>
 <body>
 <div class="wrap">
@@ -76,7 +31,7 @@
   </nav>
 
   <header class="hero">
-    <div class="kick">🌱 Guide · for beginners</div>
+    <div class="kick">Guide · for beginners</div>
     <h1>Git, <span class="g">explained plainly</span></h1>
     <p class="lede">Most guides assume you already know half of it. This one doesn't. If you've never used <b>version control</b> — the thing that saves and tracks every version of your code — start here. In clear, accessible language, one step at a time.</p>
     <div class="meta">A RepoHunter guide · written by a first-time developer, for first-time developers · ~12 min read</div>
@@ -97,7 +52,7 @@
       <li><a href="#cheat">The cheat sheet</a></li>
       <li><a href="#prompt">Let an AI walk you through it</a></li>
     </ol>
-  </div>
+</div>
 
   <h2 id="why">Why <span class="em">version control</span> exists</h2>
   <p>Ever had a folder like <code>project_final</code>, <code>project_final_v2</code>, <code>project_final_REALLY_final</code>? That's version control done by hand — badly. It loses history, breaks collaboration, and there's no "undo" when something goes wrong.</p>
@@ -128,7 +83,7 @@ git init</code></pre>
     <pre><code>git add .            <span class="c"># stage everything (mark it to be saved)</span>
 git commit -m <span class="k">"First commit"</span>   <span class="c"># save the snapshot with a message</span></code></pre>
     <p>You just created your first checkpoint. <code>git status</code> shows what's changed; <code>git log</code> shows your history.</p></div></div>
-  <div class="callout warn">⚠️ <b>Never commit secrets.</b> API keys, passwords, <code>.env</code> files — once committed and pushed, they live in history forever, even if you delete them later. Add a <code>.gitignore</code> file listing things to skip (like <code>.env</code>, <code>node_modules/</code>). When in doubt, don't commit it.</div>
+  <div class="callout warn"><b>Never commit secrets.</b> API keys, passwords, <code>.env</code> files — once committed and pushed, they live in history forever, even if you delete them later. Add a <code>.gitignore</code> file listing things to skip (like <code>.env</code>, <code>node_modules/</code>). When in doubt, don't commit it.</div>
 
   <h2 id="remote">Push it to <span class="em">the cloud</span></h2>
   <p>Now back it up and share it. Create an empty repo on your host (see <a href="#hosting">Where to host it</a>), then connect and push:</p>
@@ -144,7 +99,7 @@ git push -u origin main</code></pre>
 git add .           <span class="c"># stage your changes</span>
 git commit -m <span class="k">"what you changed"</span>
 git push            <span class="c"># send it up</span></code></pre>
-  <div class="callout">💡 <b>Commit often, in small chunks, with clear messages.</b> "Fixed login bug" beats "stuff." Future-you (and anyone reading) will thank you.</div>
+  <div class="callout"><b>Commit often, in small chunks, with clear messages.</b> "Fixed login bug" beats "stuff." Future-you (and anyone reading) will thank you.</div>
 
   <h2 id="branch">Branches &amp; <span class="em">pull requests</span></h2>
   <p>When you want to try something risky — or work with others — make a branch:</p>
@@ -213,14 +168,14 @@ Please:
 5. Explain branches and pull requests once I'm comfortable.
 
 Explain each command in clear, accessible language BEFORE I run it, tell me what to expect, and warn me about anything I should NOT do — especially committing secrets, API keys, or passwords.</pre>
-    <button class="btn primary" id="cp" type="button" style="margin-top:12px">📋 Copy this prompt</button>
-  </div>
+    <button class="btn primary" id="cp" type="button" style="margin-top:12px">Copy this prompt</button>
+</div>
 
   <div class="cta">
     <div class="big">Now go reuse, don't reinvent.</div>
     <p style="color:var(--muted);max-width:520px;margin:10px auto 16px">You know Git. The next skill is knowing what's worth cloning in the first place — RepoHunter tells you honestly, before you adopt it.</p>
     <a class="btn primary" href="/">Open RepoHunter →</a>
-  </div>
+</div>
 
 <footer class="rh-foot">
   <div class="rh-foot-in">
@@ -238,7 +193,7 @@ Explain each command in clear, accessible language BEFORE I run it, tell me what
 <script>
   var b=document.getElementById('cp');
   if(b) b.onclick=function(){ var t=document.getElementById('agp').textContent;
-    if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ b.textContent='Copied ✓ — paste into any AI agent'; setTimeout(function(){ b.textContent='📋 Copy this prompt'; },2200); }); };
+    if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ b.textContent='Copied ✓ — paste into any AI agent'; setTimeout(function(){ b.textContent=' Copy this prompt'; },2200); }); };
 </script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"942706a7f7a74a36b1b326ee7131da37"}'></script>
 </body>

@@ -115,6 +115,29 @@ class SharedChrome(unittest.TestCase):
         self.assertEqual(check.returncode, 0, check.stderr)
 
 
+class InnerPages(unittest.TestCase):
+    GUIDES = ("ai-agent-safely ai-gave-you-code dependency-hell deploy-free dont-reinvent first-contribution "
+              "is-this-repo-good read-a-readme read-errors self-hosting-101 stop-leaking-secrets "
+              "supply-chain-basics terminal-guide vibe-coding-safely what-is-mcp git-guide reuse-it-right").split()
+    RESTYLED = ("learn", "free", "lineage", "r", "about", "terms", "dickie-integration")
+
+    def test_guides_share_one_stylesheet(self) -> None:
+        for name in self.GUIDES:
+            with self.subTest(page=name):
+                html = (ROOT / "site" / f"{name}.html").read_text(encoding="utf-8")
+                self.assertIn('<link rel="stylesheet" href="/guide.css">', html)
+                self.assertNotIn("<style>", html)
+
+    def test_inner_pages_keep_to_the_design_system(self) -> None:
+        emoji = re.compile("[\U0001F000-\U0001FAFF\u2600-\u26FF\u2B50]")
+        for name in self.GUIDES + list(self.RESTYLED):
+            with self.subTest(page=name):
+                html = (ROOT / "site" / f"{name}.html").read_text(encoding="utf-8")
+                self.assertIsNone(emoji.search(html))
+                for banned in ("background:var(--grad)", "radial-gradient", "text-transform:uppercase", "box-shadow", "border-radius:999px"):
+                    self.assertNotIn(banned, html)
+
+
 class InstallPins(unittest.TestCase):
     def test_install_commands_pin_the_current_version(self) -> None:
         files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
