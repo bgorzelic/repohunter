@@ -55,6 +55,13 @@ Each control has a linked explanation. The larger-file option is a review prompt
 missing tests. Detailed parser limitations and provenance remain in **Technical evidence**, closed
 by default; the main warning still states that the picture is partial and names missing code types.
 
+## Review the most connected files
+
+Use the role inventory above the map to filter the included files. In the file
+list, sort by direct importers, direct dependencies, or physical lines. Import
+counts are distinct files in the observed static graph, and files without AST
+analysis display “Not analyzed” in the import-based sorts.
+
 ## What the view means
 
 - Each building is one included file; eligible untracked paths are metadata-only and explicitly

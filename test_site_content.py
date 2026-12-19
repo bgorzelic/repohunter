@@ -77,6 +77,20 @@ class ScoreExplanation(unittest.TestCase):
         self.assertEqual(scorer.groups(), check.groups())
 
 
+class PublicExplorer(unittest.TestCase):
+    def test_public_demo_uses_native_assets(self) -> None:
+        demo = SITE_DIR / "explorer"
+        native = ROOT / "repohunter_explorer" / "static"
+        for name in ("app.js", "style.css"):
+            self.assertEqual((demo / name).read_bytes(), (native / name).read_bytes())
+        graph = json.loads((demo / "api" / "map.json").read_text())
+        self.assertEqual(graph["schema"], "repohunter.map.v1")
+        self.assertEqual(graph["snapshot"]["state"], "clean")
+        self.assertTrue(graph["nodes"])
+        self.assertTrue(graph["edges"])
+        self.assertIn('href="/explorer/"', (SITE_DIR / "index.html").read_text())
+
+
 class OneLogo(unittest.TestCase):
     def test_every_page_uses_the_same_logo_link(self) -> None:
         link = '<a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>'

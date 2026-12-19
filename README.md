@@ -151,6 +151,10 @@ Claude Code. Same engine, wired into your agent instead of your terminal.
 
 ## Explore any local repository in 3-D
 
+[Try the interactive public demo](https://repohunter.dev/explorer/) on a pinned
+RepoHunter source snapshot. Sort visible files by observed direct importers,
+dependencies or line count, and select a file role to filter the map.
+
 ```sh
 cd your-repo
 repohunter explore

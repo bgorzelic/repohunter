@@ -977,3 +977,24 @@ select {
     font-size: 12px;
   }
 }
+
+#file-order {
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  border-radius: 6px;
+  max-width: 100%;
+  margin-left: 8px;
+}
+
+.role-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.role-summary button {
+  font-size: 13px;
+  padding: 4px 10px;
+}

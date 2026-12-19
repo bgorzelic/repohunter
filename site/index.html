@@ -42,6 +42,13 @@
 <link rel="stylesheet" href="/brand.css">
 <link rel="stylesheet" href="/rh.css">
 <style>
+  .explorer-hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:32px;align-items:center;padding:52px 0 36px;border-bottom:1px solid var(--line)}
+  .explorer-hero h1{font-size:clamp(36px,5vw,62px)}
+  .explorer-hero figure{margin:0;border:1px solid var(--line2);border-radius:14px;overflow:hidden;background:var(--well)}
+  .explorer-hero img{width:100%;display:block;height:auto}
+  .explorer-hero figcaption{padding:10px 14px;color:var(--muted);font-size:13px}
+  .explorer-hero .actions{display:flex;gap:12px;flex-wrap:wrap}
+  @media(max-width:760px){.explorer-hero{grid-template-columns:1fr;padding-top:30px;gap:18px}}
   /* hero */
   .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px;align-items:start;padding:60px 0 72px}
   .lede{color:var(--soft);font-size:18px;line-height:1.55;margin:0 0 26px;max-width:44ch}
@@ -195,6 +202,7 @@
     <a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>
     <span class="spacer"></span>
     <div class="links">
+      <a href="/explorer/">3-D Explorer</a>
       <a href="/install">Install</a>
       <a href="/field-notes/01-token-optimization">Field notes</a>
       <a class="hide-sm" href="/teams">Teams</a>
@@ -203,9 +211,19 @@
     </div>
   </nav>
 
-  <header class="hero">
+  <header class="explorer-hero">
+    <div>
+      <p class="lede" style="color:var(--lime);font-weight:700;margin-bottom:12px">Interactive repository explorer</p>
+      <h1>See inside the <em>code.</em></h1>
+      <p class="lede">Find files, follow static import connections and identify files to review before making a change. Explore RepoHunter itself in 3-D, then run it locally on your own checkout.</p>
+      <div class="actions"><a class="btn primary" href="/explorer/">Explore the 3-D map</a><a class="btn ghost" href="#check">Check a repository</a></div>
+    </div>
+    <figure><a href="/explorer/"><img src="/img/explorer-preview.png" alt="RepoHunter native map with highlighted direct import connections and the selected file inspector" width="1208" height="570"></a><figcaption>Interactive public source snapshot · file connections are observed static imports.</figcaption></figure>
+  </header>
+
+  <section class="hero" aria-label="Repository adoption check">
     <div class="copy-col">
-      <h1>Before your AI builds it, check what <em>already exists</em>.</h1>
+      <h2>Before your AI builds it, check what <em>already exists</em>.</h2>
       <p class="lede">Every feature your agent writes from scratch costs tokens, time and new bugs. RepoHunter finds the maintained open-source version first and flags what to check before you install it.</p>
       <div class="install-wrap">
         <div class="install" data-picker>
@@ -265,7 +283,7 @@
       </form>
       <div class="provenance">The rtk output above is real, captured 2026-10-04. The conversation is illustrative.</div>
     </div>
-  </header>
+  </section>
 
   <section id="how">
     <h2>What RepoHunter does</h2>

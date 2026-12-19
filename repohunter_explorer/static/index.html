@@ -50,6 +50,7 @@
           <div id="gap-list"></div>
         </details>
       </div>
+      <div id="role-summary" class="role-summary" aria-label="Files by role"></div>
       <div class="toolbar" aria-label="Explorer controls">
         <label class="search"
           >Find a file
@@ -178,6 +179,14 @@
             The same evidence, without the camera. File roles are layout
             categories, not quality judgments.
           </p>
+          <label for="file-order">Sort visible files</label>
+          <select id="file-order">
+            <option value="path">File path</option>
+            <option value="importers">Most direct importers</option>
+            <option value="dependencies">Most direct dependencies</option>
+            <option value="lines">Most lines</option>
+          </select>
+          <p id="file-order-note" class="muted">Counts reflect observed static imports within the snapshot.</p>
           <div id="file-list" class="file-list"></div>
         </div>
         <details class="method" id="technical-evidence">
