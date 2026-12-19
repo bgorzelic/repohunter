@@ -55,6 +55,30 @@
   .install .caption{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 16px 14px;font-size:13px;color:var(--muted)}
   .install .caption a{color:var(--soft);text-decoration:underline;text-decoration-color:var(--line2)}
 
+  .facts{display:flex;flex-wrap:wrap;gap:6px 0;list-style:none;margin:18px 0 0;padding:0;font-size:13.5px;color:var(--muted)}
+  .facts li{padding:0 14px;border-left:1px solid var(--line2)}
+  .facts li:first-child{padding-left:0;border-left:0}
+
+  /* the checks and the three answers */
+  .checks{border-top:1px solid var(--line)}
+  .chk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px 56px;align-items:baseline;padding:22px 0;border-bottom:1px solid var(--line)}
+  .chk code{font-size:14px;color:var(--cyan);overflow-wrap:anywhere}
+  .chk code span{color:var(--muted)}
+  .chk h3{margin:0 0 4px;font-size:16px}
+  .chk p{margin:0;color:var(--soft);font-size:15px}
+  .answers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px;margin-top:44px}
+  .answers h3{margin:0 0 14px;font-size:16px;grid-column:1/-1}
+  .ans{border-top:1px solid var(--line);padding:16px 0 0}
+  .ans .at{font:13px var(--mono);color:var(--muted);margin-left:8px}
+  .ans p{margin:10px 0 0;color:var(--soft);font-size:15px}
+  .ans p b{color:var(--text)}
+
+  /* closing call */
+  .close{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px 56px;align-items:center}
+  .close h2{margin:0}
+  .close p{margin:0 0 20px;color:var(--soft);font-size:17px;max-width:52ch}
+  .close .acts{display:flex;flex-wrap:wrap;gap:10px}
+
   /* the check panel */
   .panel{background:var(--well);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column}
   .panel .top{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
@@ -171,14 +195,17 @@
     .hero{grid-template-columns:minmax(0,1fr);gap:32px;padding:40px 0 56px}
     .hero .copy-col{display:contents}
     .hero h1{order:1}.hero .lede{order:2}.panel{order:3}.hero .install-wrap{order:4}
-        .use{grid-template-columns:minmax(0,1fr);gap:8px}
+    .use,.chk,.close{grid-template-columns:minmax(0,1fr);gap:8px}
+    .close{gap:18px}
+    .answers{grid-template-columns:minmax(0,1fr)}
+    .ans{margin-bottom:18px}
     .proof{grid-template-columns:minmax(0,1fr);padding:24px}
     .trace{grid-template-columns:minmax(0,1fr)}
     .tr-notes{order:1;display:grid;gap:12px;margin-bottom:16px}
     .tr-note{position:static}
     .stackfig{order:2}.tr-src{order:3}
   }
-  @media(max-width:560px){.stats{grid-template-columns:minmax(0,1fr)}.tr-note:nth-child(3){min-height:112px}}
+  @media(max-width:560px){.facts{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}.facts li{padding:0;border:0}.stats{grid-template-columns:minmax(0,1fr)}.tr-note:nth-child(3){min-height:112px}}
   @media(hover:none){.drag-only{display:none}}
   @media(prefers-reduced-motion:reduce){
     .turn,.res .row-in,.tr-note,.tr-overlay *,.duo .bar,.pips i::after{transition:none}
@@ -191,15 +218,17 @@
 <script>document.documentElement.classList.add('js')</script>
 <div class="sr-only" id="rh-live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>
 <div class="wrap">
-  <nav aria-label="Main">
-    <a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>
-    <span class="spacer"></span>
-    <div class="links">
-      <a href="/install">Install</a>
-      <a href="/field-notes/01-token-optimization">Field notes</a>
-      <a class="hide-sm" href="/teams">Teams</a>
+  <nav class="rh-nav" aria-label="Main">
+    <a class="brand" href="/"><img src="/logo-mark.svg" alt="" width="34" height="34">RepoHunter</a>
+    <div class="rh-links">
       <a href="/learn">Learn</a>
-      <a class="hide-sm" href="https://github.com/bgorzelic/repohunter">GitHub</a>
+      <a href="/field-notes/01-token-optimization">Field notes</a>
+      <a class="rh-opt" href="/scoring">Scoring</a>
+      <a class="rh-opt" href="/teams">Teams</a>
+    </div>
+    <div class="rh-acts">
+      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+      <a class="rh-cta" href="/install">Install</a>
     </div>
   </nav>
 
@@ -226,6 +255,7 @@
 <pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.4.0 repohunter-mcp</pre>
           <div class="caption"><span data-next>Your agent can now check what exists before it builds or installs.</span><span>Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> · <a href="/install">all install options</a></span></div>
         </div>
+        <ul class="facts"><li>MIT licensed</li><li>Runs on your machine</li><li>Read-only</li><li>No account</li></ul>
       </div>
     </div>
 
@@ -267,6 +297,29 @@
     </div>
   </header>
 
+  <section id="checks">
+    <h2>Three checks, one install</h2>
+    <p class="sub">Your agent calls them over MCP when it is about to build or install something. You can run the same checks from a terminal.</p>
+    <div class="checks">
+      <div class="chk"><code>find_repos<span>(</span>"markdown renderer"<span>)</span></code>
+        <div><h3>Does it already exist?</h3><p>A live GitHub search, ranked for what you asked for.</p></div></div>
+      <div class="chk"><code>evaluate_repo<span>(</span>"owner/name"<span>)</span></code>
+        <div><h3>Should I adopt it?</h3><p>Maintenance, license and how easily it runs, with a verdict and the reasons behind it.</p></div></div>
+      <div class="chk"><code>repohunter scan owner/name</code>
+        <div><h3>Is anything risky in it?</h3><p>Prompt injection, hidden text, installs piped into a shell and leaked secrets. This one runs in the CLI.</p></div></div>
+    </div>
+    <div class="answers">
+      <h3>Every check ends in one of three answers</h3>
+      <div class="ans"><span class="v v-GO">GO</span><span class="at">68 and up</span>
+        <p><b>Reuse it.</b> Install the library, pinned to a version.</p></div>
+      <div class="ans"><span class="v v-MAYBE">MAYBE</span><span class="at">45 to 67</span>
+        <p><b>Check first.</b> Read the license or the scan finding. A repo with no identified license stops here, whatever it scores.</p></div>
+      <div class="ans"><span class="v v-SKIP">SKIP</span><span class="at">under 45, or archived</span>
+        <p><b>Build it or pick another.</b> Archived, unlicensed or weak signals.</p></div>
+    </div>
+    <p class="note">Heuristic checks over public GitHub data, not a security audit. <a href="/scoring">How the score is calculated</a></p>
+  </section>
+
   <section id="how">
     <h2>What RepoHunter does</h2>
     <p class="sub">It sits between your agent's plan and the install. One question, asked every time: does a good version of this already exist, and is it safe to bring in?</p>
@@ -300,8 +353,8 @@
         <p class="ex"><code>rtk</code>: GO, but its README installs by piping a script into your shell; use Homebrew instead.</p></div>
       <div class="use"><div><h3>Before you ship something you sell</h3><p>Some popular repos aren't licensed for that.</p></div>
         <p class="ex"><code>context-mode</code>: GitHub can't identify its license; the file is Elastic-2.0, source-available.</p></div>
-      <div class="use"><div><h3>Researching a topic <span class="soon">0.3.0</span></h3><p>Papers and free books, as a cited reading list.</p></div>
-        <p class="ex">arXiv and OpenAlex papers, plus public-domain books from Open Library and Project Gutenberg. Ships in the next release.</p></div>
+      <div class="use"><div><h3>Researching a topic <span class="soon">planned</span></h3><p>Papers and free books, as a cited reading list.</p></div>
+        <p class="ex">arXiv and OpenAlex papers, plus public-domain books from Open Library and Project Gutenberg. Not shipped yet.</p></div>
     </div>
   </section>
 
@@ -345,18 +398,27 @@
     </details>
   </section>
 
-  <footer>
-    <span>RepoHunter · MIT · built by Brian Gorzelic, AI-assisted</span>
-    <span class="spacer"></span>
-    <a href="/install">Install</a>
-    <a href="/field-notes/01-token-optimization">Field notes</a>
-    <a href="/teams">Teams</a>
-    <a href="/badge">Badge</a>
-    <a href="/learn">Learn</a>
-    <a href="/about">About</a>
-    <a href="/terms">Terms</a>
-    <a href="https://github.com/bgorzelic/repohunter">GitHub</a>
-  </footer>
+  <section id="start">
+    <div class="close">
+      <h2>Put the check in front of your next install.</h2>
+      <div>
+        <p>One command adds RepoHunter to Claude Code, Cursor, VS Code, Codex or any MCP client. Nothing to sign up for.</p>
+        <div class="acts"><a class="btn primary" href="/install">Install RepoHunter</a><a class="btn ghost" href="https://github.com/bgorzelic/repohunter">View the source</a></div>
+      </div>
+    </div>
+  </section>
+
+<footer class="rh-foot">
+  <div class="rh-foot-in">
+    <div class="rh-foot-grid">
+      <div class="rh-foot-brand"><a class="rh-foot-name" href="/"><img src="/logo-mark.svg" alt="" width="28" height="28">RepoHunter</a><p class="rh-foot-about">Checks what already exists before your AI builds or installs it. Runs on your machine.</p></div>
+      <div><h2>Product</h2><ul><li><a href="/install">Install</a></li><li><a href="/scoring">How scoring works</a></li><li><a href="/badge">README badge</a></li><li><a href="/free">Free alternatives</a></li><li><a href="/teams">Team audit</a></li></ul></div>
+      <div><h2>Learn</h2><ul><li><a href="/learn">The reuse-first path</a></li><li><a href="/field-notes/01-token-optimization">Field notes 01</a></li><li><a href="/is-this-repo-good">Is this repo any good?</a></li><li><a href="/what-is-mcp">What is MCP?</a></li><li><a href="/supply-chain-basics">Supply-chain basics</a></li></ul></div>
+      <div><h2>Project</h2><ul><li><a href="https://github.com/bgorzelic/repohunter">GitHub</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/SECURITY.md">Security</a></li><li><a href="/about">About</a></li><li><a href="/brand">Brand</a></li><li><a href="/terms">Terms</a></li></ul></div>
+    </div>
+    <p class="rh-foot-legal"><span>MIT licensed. Built by Brian Gorzelic, AI-assisted.</span><span>A heuristic read of public data, not a security audit.</span></p>
+  </div>
+</footer>
 </div>
 <script src="/rh.js"></script>
 <script src="/trace.js" defer></script>

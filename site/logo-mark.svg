@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="20 30 200 200" role="img" aria-label="RepoHunter">
+  <!-- The dragonfly from logo.svg without its tile, cropped close, for the site header and other small sizes.
+       Same geometry as the master. Lighter glow and a heavier wing outline so it stays sharp at 16 to 40px. -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d4ff7a"/><stop offset=".5" stop-color="#b8ff3c"/><stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b8ff3c"/><stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+    <radialGradient id="eye" cx=".4" cy=".35" r=".8">
+      <stop offset="0" stop-color="#f0ffd6"/><stop offset=".5" stop-color="#b8ff3c"/><stop offset="1" stop-color="#2f9e5a"/>
+    </radialGradient>
+  </defs>
+  <g fill="url(#wing)" fill-opacity=".34" stroke="url(#wing)" stroke-width="4.5">
+    <g transform="rotate(-15 120 96)"><ellipse cx="74" cy="88" rx="48" ry="14"/></g>
+    <g transform="rotate(15 120 96)"><ellipse cx="74" cy="118" rx="42" ry="12"/></g>
+    <g transform="rotate(15 120 96)"><ellipse cx="166" cy="88" rx="48" ry="14"/></g>
+    <g transform="rotate(-15 120 96)"><ellipse cx="166" cy="118" rx="42" ry="12"/></g>
+  </g>
+  <ellipse cx="120" cy="96" rx="12" ry="18" fill="url(#body)"/>
+  <path d="M110 104 Q120 100 130 104 L125 196 Q120 206 115 196 Z" fill="url(#body)"/>
+  <ellipse cx="120" cy="70" rx="15" ry="11" fill="url(#body)"/>
+  <circle cx="112" cy="66" r="7.5" fill="url(#eye)"/>
+  <circle cx="128" cy="66" r="7.5" fill="url(#eye)"/>
+</svg>

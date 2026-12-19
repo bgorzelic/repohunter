@@ -1,4 +1,4 @@
-/* RepoHunter shared behaviour: copy buttons, the install picker, and the nav "check a repo" box. */
+/* RepoHunter shared behaviour: copy buttons and the install picker. */
 (function(){
   var GIT='git+https://github.com/bgorzelic/repohunter@v0.4.0';
 
@@ -52,10 +52,4 @@
     if(b&&pre&&!b.hasAttribute('data-copy')) wire(b,function(){ return pre.textContent; });
   });
 
-  // Nav box on sub-pages: route to the home page's check panel.
-  var nf=document.getElementById('navcheck');
-  if(nf) nf.addEventListener('submit',function(e){
-    e.preventDefault(); var v=(nf.querySelector('input').value||'').trim();
-    if(v) location.href='/?q='+encodeURIComponent(v)+'#check';
-  });
 })();
