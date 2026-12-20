@@ -1,15 +1,19 @@
+/* Geist and Geist Mono, SIL Open Font License 1.1 (see /fonts/OFL.txt). Served from this site. */
+@font-face{font-family:"Geist";src:url("/fonts/geist.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Geist";src:url("/fonts/geist-italic.woff2") format("woff2");font-weight:100 900;font-style:italic;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("/fonts/geist-mono.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 /* RepoHunter site chrome, the same on every page: logo link, header and footer.
    Self-contained (no variables) because older pages define their own tokens and their own nav/footer rules.
    The markup is stamped into each page by scripts/site_chrome.py. Edit it there, not per page. */
 
 /* Logo link: the dragonfly mark, then the wordmark. */
 .brand,.brand:hover{display:inline-flex;align-items:center;gap:9px;color:#f4f6fa;text-decoration:none;white-space:nowrap}
-.brand{font:800 18px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:-.02em}
+.brand{font:800 18px/1.2 "Geist",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:-.02em}
 nav .brand img,.brand img{display:block;width:34px;height:34px;flex:none}
 
 /* Header */
 nav.rh-nav{container-type:inline-size;display:flex;align-items:center;justify-content:flex-start;gap:28px;padding:14px 0;border-bottom:1px solid #49515e;
-  font:500 14.5px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:0;color:#d8dee9}
+  font:500 14.5px/1.2 "Geist",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:0;color:#d8dee9}
 .rh-nav .rh-links{display:flex;align-items:center;gap:4px;flex:1;min-width:0}
 .rh-nav .rh-links a{display:inline-block;color:#d8dee9;font-weight:500;padding:8px 10px;border-radius:8px;text-decoration:none;white-space:nowrap}
 .rh-nav .rh-links a:hover{color:#f4f6fa;background:#2f343c;text-decoration:none}
@@ -18,9 +22,9 @@ nav.rh-nav{container-type:inline-size;display:flex;align-items:center;justify-co
 .rh-nav .rh-gh,.rh-nav .rh-cta{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 13px;border-radius:10px;border:1px solid #5f697a;
   font-weight:600;font-size:14px;color:#f4f6fa;text-decoration:none;white-space:nowrap;transition:border-color .15s,background-color .15s}
 .rh-nav .rh-gh svg{width:17px;height:17px;fill:currentColor;flex:none}
-.rh-nav .rh-cta{background:#b8ff3c;border-color:#b8ff3c;color:#14161a;font-weight:700}
+.rh-nav .rh-cta{background:transparent;border-color:#b8ff3c;color:#b8ff3c;font-weight:600}
 .rh-nav .rh-gh:hover{border-color:#b8ff3c;text-decoration:none}
-.rh-nav .rh-cta:hover{background:#c9ff66;border-color:#c9ff66;text-decoration:none}
+.rh-nav .rh-cta:hover{background:rgba(184,255,60,.12);text-decoration:none}
 .rh-nav .rh-cta[aria-current="page"]{border-color:#b8ff3c}
 @container (max-width:820px){ .rh-nav .rh-links .rh-opt{display:none} }
 @container (max-width:640px){ .rh-nav .rh-links a{display:none} .rh-nav .rh-gh span{display:none} .rh-nav .rh-gh{padding:0 9px} }
@@ -28,14 +32,14 @@ nav.rh-nav{container-type:inline-size;display:flex;align-items:center;justify-co
 
 /* Footer */
 footer.rh-foot{display:block;margin-top:72px;padding:44px 0 40px;border-top:1px solid #49515e;text-align:left;
-  font:400 14px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:0;color:#a9b3c4}
+  font:400 14px/1.6 "Geist",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:0;color:#a9b3c4}
 footer.rh-foot.rh-foot-full{padding-left:24px;padding-right:24px}
 .rh-foot .rh-foot-in{max-width:1140px;margin:0 auto}
 .rh-foot .rh-foot-grid{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:32px 40px}
 .rh-foot .rh-foot-name,.rh-foot .rh-foot-name:hover{display:inline-flex;align-items:center;gap:8px;color:#f4f6fa;font-weight:800;font-size:16px;letter-spacing:-.02em;text-decoration:none}
 .rh-foot .rh-foot-name img{display:block;width:28px;height:28px}
 .rh-foot .rh-foot-about{margin:10px 0 0;max-width:34ch;color:#a9b3c4;font-size:14px}
-.rh-foot h2{margin:0 0 10px;padding:0;border:0;font:600 13px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:0;text-transform:none;color:#f4f6fa}
+.rh-foot h2{margin:0 0 10px;padding:0;border:0;font:600 13px/1.6 "Geist",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:0;text-transform:none;color:#f4f6fa}
 .rh-foot ul{list-style:none;margin:0;padding:0;columns:auto}
 .rh-foot li{margin:0;padding:0;border:0;background:none}
 .rh-foot li::before,.rh-foot li::marker{content:none}

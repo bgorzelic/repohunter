@@ -16,7 +16,7 @@
   :root{--bg:#272b32;--card:#383e48;--line:#49515e;--lime:#b8ff3c;--cyan:#38bdf8;--green:#34d399;--red:#fb7185;--amber:#fbbf24;--text:#f4f6fa;--muted:#a9b3c4;--grad:linear-gradient(100deg,var(--lime),var(--cyan))}
   *{box-sizing:border-box}
   html,body{overflow-x:hidden;max-width:100%}
-  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
   a{color:var(--cyan);text-decoration:none}
   .wrap{max-width:960px;margin:0 auto;padding:0 20px}
   nav{display:flex;align-items:center;gap:11px;padding:18px 0}
@@ -30,7 +30,7 @@
   .lede{max-width:620px;margin:0 auto;color:var(--muted);font-size:17px}
   .lede b{color:var(--text)}
   .tally{display:flex;justify-content:center;gap:26px;flex-wrap:wrap;margin:22px 0 6px}
-  .tally .n{font:800 26px ui-monospace,monospace;color:var(--text)}
+  .tally .n{font:800 26px "Geist Mono",ui-monospace,monospace;color:var(--text)}
   .tally .l{font-size:12px;color:var(--muted)}
   .disc{max-width:640px;margin:16px auto 0;text-align:center;font-size:12.5px;color:var(--muted)}
   .disc b{color:var(--text)}
@@ -38,12 +38,12 @@
   .cat h2{font-size:19px;margin:0}.cat .line{flex:1;height:1px;background:var(--line)}
   .row{display:grid;grid-template-columns:1fr 30px 1.25fr;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 16px;margin-bottom:10px}
   .paid .name{font-weight:700;font-size:15.5px;color:var(--text)}
-  .paid .price{font-size:12px;color:var(--red);font-family:ui-monospace,monospace;margin-top:2px}
+  .paid .price{font-size:12px;color:var(--red);font-family:"Geist Mono",ui-monospace,monospace;margin-top:2px}
   .arrow{text-align:center;color:var(--muted);font-size:18px}
   .oss{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .oss .of{min-width:0}
   .oss .name{font-weight:800;font-size:15.5px;color:var(--text)}
-  .oss .slug{font-size:11.5px;color:var(--muted);font-family:ui-monospace,monospace}
+  .oss .slug{font-size:11.5px;color:var(--muted);font-family:"Geist Mono",ui-monospace,monospace}
   .oss img.badge{height:20px;flex:none}
   @media(max-width:560px){
     .row{grid-template-columns:1fr;gap:6px;text-align:left}

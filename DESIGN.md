@@ -168,7 +168,7 @@ This system was recorded from the shipped homepage (site/index.html, 2026-10-04)
 
 **Key Characteristics:**
 - Navy ground with tonal layering. No shadows.
-- Lime is rationed to verdicts, primary actions, interaction state, the key phrase of a page headline (`h1 em`) and the header Install button.
+- Lime is rationed to verdicts, primary actions, interaction state, and the key phrase of a headline (`h1 em`, `h2 em`). A solid lime fill belongs to the primary action alone; the header Install button is a lime outline. Type is Geist and Geist Mono, self-hosted from `site/fonts/`, with the system stack as fallback.
 - Agent-session panels with monospace tool calls are the signature component.
 - Hairline ledger rows instead of card grids for explanatory content.
 - Mono for machine text, system sans for human text.
