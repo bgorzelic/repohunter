@@ -94,7 +94,7 @@ class CheckoutMCP(unittest.TestCase):
         for name, args in [('get_blast_radius', {'file_path': 'engine.py'}),
                            ('agent_scope', {'file_path': 'engine.py'}), ('verify_scope', {'scope_id': handle})]:
             response = self.call(name, **args)
-            self.assertIn('error', response)
+            self.assertEqual('unsafe_git_config', response['error'])
             self.assertNotIn(str(self.root), json.dumps(response))
 
     def test_second_repo_is_rejected(self):
@@ -118,6 +118,22 @@ class CheckoutMCP(unittest.TestCase):
         info.mkdir(exist_ok=True)
         (info / 'alternates').write_text('../external-objects\n')
         self.assertIn('error', self.call('agent_scope', file_path='engine.py'))
+
+    def test_refuse_repository_transport_configuration(self):
+        for key, value in [('remote.origin.uploadpack', 'x'), ('remote.origin.promisor', 'true'),
+                           ('core.sshCommand', 'ssh'), ('credential.helper', 'store'),
+                           ('credential.https://example.org.helper', 'store')]:
+            with self.subTest(key=key):
+                self.git('config', key, value)
+                run = subprocess.run([sys.executable, '-m', 'repohunter_mcp'], input='', text=True,
+                                     env=self.env(), capture_output=True, timeout=10)
+                self.assertNotEqual(0, run.returncode)
+                self.assertNotIn(str(self.root), run.stderr + run.stdout)
+                self.git('config', '--unset', key)
+        self.start()
+        self.assertIn('scope_id', self.call('agent_scope', file_path='engine.py'))
+        self.git('config', 'remote.origin.promisor', 'true')
+        self.assertEqual('unsafe_git_config', self.call('agent_scope', file_path='engine.py')['error'])
 
     def test_linked_worktree_is_supported(self):
         with tempfile.TemporaryDirectory() as temp:
