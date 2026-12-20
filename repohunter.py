@@ -384,14 +384,16 @@ def _url(v):
     return _h(v) if v.startswith("https://") else "#"
 
 
-def generate_report(data, format="markdown", title=None):
+def generate_report(data, format="markdown", title=None, *, baseline=None):
     """Generate a report from repo data in various formats."""
     if isinstance(data, dict) and {"title", "generated_at", "data"} <= data.keys():
         title = title or data["title"]
         data = data["data"]
     if isinstance(data, dict) and data.get("schema") == "repohunter.map.v1" and format == "html":
         from repohunter_explorer.report import report_html
-        return report_html(data)
+        return report_html(data, baseline=baseline)
+    if baseline is not None:
+        raise ValueError("Comparison requires a map and HTML output.")
     title = title or "RepoHunter Report"
     timestamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(NOW))
 
@@ -1647,6 +1649,7 @@ def report_mode(argv):
     ap.add_argument("--format", choices=["markdown", "json", "html"], default="markdown")
     ap.add_argument("--output", "-o", help="Output file (default: stdout)")
     ap.add_argument("--title", help="Report title")
+    ap.add_argument("--compare", metavar="EARLIER.json", help="Embed an earlier map in an HTML map report")
     args = ap.parse_args(argv)
     try:
         if args.input == "-":
@@ -1657,7 +1660,20 @@ def report_mode(argv):
     except (OSError, ValueError):
         ap.error("Cannot read input. Supply a valid JSON file or pipe JSON to stdin.")
     try:
-        report = generate_report(data, args.format, args.title)
+        baseline = None
+        if args.compare is not None:
+            if args.format != "html":
+                ap.error("--compare requires --format html and two map exports.")
+            with open(args.compare, "rb") as source:
+                raw = source.read(50 * 1024 * 1024 + 1)
+            if len(raw) > 50 * 1024 * 1024:
+                ap.error("Comparison map exceeds 50 MB.")
+            baseline = json.loads(raw.decode("utf-8"))
+            if not isinstance(baseline, dict):
+                ap.error("Expected a RepoHunter map for --compare.")
+        report = generate_report(data, args.format, args.title, baseline=baseline)
+    except OSError:
+        ap.error("Cannot read comparison map.")
     except (TypeError, ValueError, AttributeError, KeyError):
         ap.error("Unrecognized report data. Use a complete map or trending JSON export.")
     if args.output:
@@ -1679,6 +1695,8 @@ USAGE = """RepoHunter — reuse, don't reinvent.
   repohunter scan <owner/repo> [--json]  safety scan only: prompt-injection, hidden
                                          text, piped installs, leaked secrets
   repohunter trending [topic]            search trending GitHub repos (topic, language, since)
+  repohunter badge --repo PATH -o badge.svg   static badge for a private README
+  repohunter diligence (--repo PATH | --github OWNER/REPO) -o review.html   offline code due diligence
   repohunter report <file|->             generate report from JSON (stdin or file) in md/json/html
   repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
   repohunter explore [--repo PATH | --github OWNER/REPO] [--no-open] [--port N] [--trust-repo-typescript]
@@ -1699,6 +1717,7 @@ Report options:
   --format <fmt>       markdown, json, html (default: markdown)
   --output <file>      Write to file instead of stdout
   --title <title>      Report title
+  --compare <file>     Embed earlier map JSON in an HTML map report
 
 Global:
   --profile <name>     evaluate against a named profile from config.json
@@ -1711,6 +1730,12 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     cmd = argv[0] if argv else "refresh"
     a = argv[1:]
+    if cmd == "badge":
+        from repohunter_explorer.badge import badge_mode
+        return badge_mode(a)
+    if cmd == "diligence":
+        from repohunter_explorer.report import diligence_mode
+        return diligence_mode(a)
     if cmd == "explore":
         from repohunter_explorer import main as explore
         return explore(a)

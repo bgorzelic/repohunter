@@ -1,0 +1,39 @@
+# Optional workflow for a private repository. Install in .github/workflows/.
+name: Update RepoHunter badge
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['.github/repohunter-badge.svg']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: repohunter-badge
+  cancel-in-progress: true
+jobs:
+  badge:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Generate static SVG outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          python3 -m venv badge-env
+          badge-env/bin/pip install --no-deps repohunter==0.8.1
+          badge-env/bin/repohunter badge --repo "$GITHUB_WORKSPACE" -o badge.svg
+      - name: Commit only the generated badge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test ! -L .github
+          mkdir -p .github
+          test ! -L .github/repohunter-badge.svg
+          install -m 0644 "$RUNNER_TEMP/badge.svg" .github/repohunter-badge.svg
+          git add -- .github/repohunter-badge.svg
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "chore: refresh RepoHunter badge"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/main

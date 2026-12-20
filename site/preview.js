@@ -13,7 +13,7 @@ async function mountPreview() {
     styles.onerror = reject;
   });
   root.append(styles, document.getElementById("preview-controls").content.cloneNode(true));
-  root.prepend(page.querySelector(".masthead"), page.querySelector("main"));
+  root.prepend(page.querySelector(".masthead"), page.querySelector("#release-diff"), page.querySelector("main"));
   host.addEventListener("map-ready", () => {
     host.hidden = false;
     document.getElementById("map-fallback").hidden = true;

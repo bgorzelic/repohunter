@@ -5,6 +5,34 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-20
+
+### Added
+- Compare repository evidence in a personalized, downloadable brief. Review static risk changes, aggregate commit concentration and optional npm audit or pip-audit summaries.
+- Check private GitHub metadata with one direct browser request or run the interactive report locally.
+- Generate a static README badge with `repohunter badge`. An opt-in GitHub Actions example keeps the SVG in a private repository.
+
+
+## [0.8.0] - 2026-12-20
+
+### Added
+- Explore the [live visual diff](https://repohunter.dev/explorer/) between v0.7.0 and v0.8.0. Step through files and inspect changes in file size and direct test evidence.
+- Compare file changes and improvement signals on the 3D map. Bundle both snapshots offline with `report current.json --format html --compare earlier.json`.
+
+### Fixed
+- Preserve Git isolation for an existing checkout session if another session fails to start on the same root.
+
+## [0.7.0] - 2026-12-20
+
+### Added
+- Open **Due diligence** from the 3-D explorer or run `repohunter diligence --repo . -o review.html`. Export an executive brief, developer evidence and current action plan as script-free HTML or print to PDF.
+- Inspect license text cues and SPDX headers, declared AI assistance, optional shared-code comparisons, dependency cycles, import hotspots and test review candidates. Follow findings into the map or prepare assignments.
+- GitLab provider (`GitLabProvider` in `repohunter_providers.py`) reads gitlab.com projects, including
+  nested groups: metadata, contributor count, releases, file tree, files, README, commits, and issues with
+  merge requests, all returned in GitHub's shape. It is not reachable from the CLI or MCP tools yet.
+  Fields GitLab does not show without a token (such as `archived`) come back as unknown, not false.
+  Set `GITLAB_TOKEN` to send a token.
+
 ## [0.6.0] - 2026-12-20
 
 ### Changed

@@ -46,6 +46,9 @@ class PagesWorkUnderTheirOwnPolicy(unittest.TestCase):
 
     def test_every_page_has_one_beacon_with_the_site_token(self) -> None:
         for page in sorted(SITE_DIR.rglob("*.html")):
+            if page.name == "r.html":
+                self.assertNotIn("cloudflareinsights", page.read_text())
+                continue
             if page.name == "404.html":
                 continue
             with self.subTest(page=page.name):
@@ -60,6 +63,11 @@ class ScoreExplanation(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.report = (SITE_DIR / "r.html").read_text(encoding="utf-8")
         cls.worker = (ROOT / "worker" / "badge-worker.js").read_text(encoding="utf-8")
+
+    def test_browser_metadata_scorer_matches_worker(self):
+        lookup = (SITE_DIR / "lookup.js").read_text()
+        for start, end in (("function days(", "const vColor"), ("function apiJSON(", "function notFound(")):
+            self.assertIn(self.worker[self.worker.index(start):self.worker.index(end)].strip(), lookup)
 
     def test_weights_match_the_scorer(self) -> None:
         scorer = re.search(r"pop \* ([\d.]+) \+ fresh \* ([\d.]+) \+ health \* ([\d.]+) \+ mat \* ([\d.]+)", self.worker)
@@ -82,7 +90,7 @@ class PublicExplorer(unittest.TestCase):
     def test_public_demo_uses_native_assets(self) -> None:
         demo = SITE_DIR / "explorer"
         native = ROOT / "repohunter_explorer" / "static"
-        for name in ("app.js", "style.css", "review.js", "recommend.js", "assignment.js"):
+        for name in ("app.js", "style.css", "review.js", "recommend.js", "assignment.js", "metrics.js", "diligence.js"):
             self.assertEqual((demo / name).read_bytes(), (native / name).read_bytes())
         graph = json.loads((demo / "api" / "map.json").read_text())
         self.assertEqual(graph["schema"], "repohunter.map.v1")

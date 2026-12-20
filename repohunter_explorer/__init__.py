@@ -22,6 +22,7 @@ from .decisions import annotate, agent_scope
 from .tsconfig import AliasResolver
 from .provenance import parse_declarations
 from .fingerprints import fingerprints
+from .license_evidence import ROOT_LICENSE_FILES, license_signal
 
 MAX_BYTES = 512_000
 MAX_FILES = 4000
@@ -60,7 +61,7 @@ def _analyzer_id():
     """Identity of the extraction code: editing the parser changes evidence without changing file bytes."""
     files = resources.files(__package__)
     return hashlib.sha256(b'\0'.join(files.joinpath(name).read_bytes()
-                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py', 'provenance.py', 'fingerprints.py'))).hexdigest()
+                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py', 'provenance.py', 'fingerprints.py', 'license_evidence.py'))).hexdigest()
 
 
 def map_digest(nodes, edges, analyzer, typescript_version):
@@ -169,7 +170,15 @@ def _classify_commits(root):
                '--format=%H%x00%at%x00%an <%ae>%x00%B%x00%(trailers:only)').decode('utf-8', 'replace')
     fields = iter(raw.split('\0'))
     parsed, declarations = [], {}
+    recent = Counter()
+    latest = None
     for sha, when, author, body, trailers in zip(fields, fields, fields, fields, fields):
+        # Aggregate only. Never include an identity or a per-person breakdown in a map.
+        if len(parsed) < 100:
+            latest = max(latest or 0, int(when))
+            email = author.rpartition('<')[2].rstrip('>').strip().casefold()
+            if email and not BOT_AUTHOR.search(author):
+                recent[email] += 1
         declaration = parse_declarations(trailers)
         if any(declaration.values()):
             declarations[sha] = declaration
@@ -183,7 +192,11 @@ def _classify_commits(root):
     for sha, when, is_ai, is_bot in parsed:
         classes[sha] = ('ai' if is_ai else 'bot' if is_bot
                         else 'unmarked' if era_start is not None and when >= era_start else 'human')
-    return classes, era_start, declarations
+    sample = sum(recent.values())
+    continuity = {'sample': sample, 'window': min(100, len(parsed)),
+                  'largest_share_pct': round(100 * max(recent.values()) / sample) if sample >= 5 else None,
+                  'latest_author_time': latest}
+    return classes, era_start, declarations, continuity
 
 
 def _summary(records):
@@ -221,7 +234,7 @@ def _git_timeout(root, seconds, *args):
 def _authorship(root, nodes):
     """Add per-file line counts: ai, human, unmarked, bot, unknown. Counts only; no identities leave Git."""
     try:
-        classes, era_start, declarations = _classify_commits(root)
+        classes, era_start, declarations, continuity = _classify_commits(root)
         shallow = _git(root, 'rev-parse', '--is-shallow-repository').decode().strip() == 'true'
     except (subprocess.CalledProcessError, OSError):
         return {'available': False, 'ai_commits': 0, 'commits_scanned': 0, 'shallow': False,
@@ -256,7 +269,9 @@ def _authorship(root, nodes):
                 node['declarations'] = _summary(retained)
     ai = sum(k == 'ai' for k in classes.values())
     in_era = ai + sum(k == 'unmarked' for k in classes.values())
-    return {'available': True, 'ai_commits': ai, 'commits_scanned': len(classes), 'shallow': shallow,
+    if shallow:
+        continuity['largest_share_pct'] = None
+    return {'available': True, 'continuity': continuity, 'ai_commits': ai, 'commits_scanned': len(classes), 'shallow': shallow,
             'unattributed_files': unattributed, 'declarations': _summary(declarations.values()),
             'era_start': datetime.fromtimestamp(era_start, timezone.utc).date().isoformat()
             if era_start is not None else None,
@@ -401,6 +416,8 @@ def build_map(root, *, reuse=False):
                    {p for p in FEATURE_FILES if (root / p).is_file()})
     nodes, excluded, trees, scripts = [], [], {}, []
     script_bytes = budget_skipped = 0
+    signals = []
+    checked_sources = 0
     reuse_bytes = reuse_skipped = reuse_count = 0
     for path in paths[:MAX_FILES]:
         p = Path(path)
@@ -436,6 +453,11 @@ def build_map(root, *, reuse=False):
                 'sha256': hashlib.sha256(raw).hexdigest(), 'symbols': [],
                 'modified': path in changed or path not in tracked,
                 'analysis': 'structure-only'}
+        if path in tracked and (p.suffix in SOURCE_EXTENSIONS or path in ROOT_LICENSE_FILES):
+            checked_sources += int(p.suffix in SOURCE_EXTENSIONS)
+            signal = license_signal(path, text)
+            if signal:
+                signals.append(signal)
         if reuse and p.suffix in SOURCE_EXTENSIONS and path in tracked:
             # Limit input work and the resulting JSON independently.
             if reuse_bytes + len(raw) > SCRIPT_BUDGET_BYTES or reuse_count >= 150_000:
@@ -569,6 +591,7 @@ def build_map(root, *, reuse=False):
     graph['test_runners'] = _test_runners(root, tracked)
     graph['scope']['untracked_metadata'] = sum(n['analysis'] == 'untracked-metadata' for n in nodes)
     graph['scope']['deleted_paths'] = sum('D' in xy for xy in statuses.values())
+    graph['scope']['licensing'] = {'sources_checked': checked_sources, 'signals': signals}
     graph['scope']['authorship'] = _authorship(root, nodes)
     if reuse:
         graph['scope']['reuse'] = {'method': 'lines-v1', 'hashes': reuse_count, 'skipped': reuse_skipped}
@@ -587,7 +610,7 @@ SECURITY_POLICY = ("default-src 'self'; connect-src 'self'; script-src 'self'; s
                    "base-uri 'none'; form-action 'none'")
 
 
-VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'review.js')
+VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'review.js', 'metrics.js', 'diligence.js')
 
 
 def export_map(graph, destination):

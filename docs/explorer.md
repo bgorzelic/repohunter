@@ -1,7 +1,34 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.6.0, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.8.1, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+
+## Code due diligence
+
+[Open the demo](https://repohunter.dev/explorer/#diligence). Select **Due diligence** in any current explorer or create an offline interactive file directly.
+
+```sh
+repohunter diligence --repo . --reuse -o review.html
+repohunter diligence --github bgorzelic/repohunter -o public.html
+```
+
+Use one source and a new .html path. The public option downloads a temporary shallow clone. Local analysis uses working files, including tracked edits. For an existing snapshot, run `repohunter report map.json --format html -o map.html`, then choose **Due diligence**. Older maps can lack license or test evidence.
+
+- **Executive brief** identifies the most widely imported file and where to start review. Planned and deferred actions from Improvements appear when you reopen the brief in the same session.
+- **License evidence** checks included tracked source files for comment-style SPDX identifiers in the first 40 lines. Complex or unknown identifiers stay unresolved. Text cues in a root LICENSE or LICENSE.md can suggest MIT, Apache-2.0 or BSD-3-Clause. Read the complete terms, dependencies and notices independently. Modified terms and unconventional headers can be missed.
+- **Origin** summarizes declarations from scanned commits. Markers cannot establish who wrote a line. Load another map in Compare before opening the report to see identical nonempty files. Use --reuse on both maps for candidate partial matches. Shared templates can match, and direction is unknown.
+- **Developer evidence** counts unique directed file pairs separately from resolved source-to-target references. One statement can create several references. Unresolved import records cover JS/TS. Python separately records the first top-level name for import statements with no local match, including standard library imports. Self and mock edges are excluded. Each cyclic group is a strongly connected component with at least two files. The test review lists parsed engine, tooling and interface files over 100 lines with known analysis and no direct test imports. Indirect tests can exist. Run the tests to determine actual coverage.
+- **Export** saves a script-free HTML brief including comparison paths and current decisions. Print to PDF from the browser. Review all exports before sharing. The interactive file also contains the map, including paths, hashes and identifiers. No source bodies are embedded.
+
+## Private workflows
+
+- Start at [Private lookup](https://repohunter.dev/r#private). A name in a public report URL reaches the host. The private form sends the name and a short-lived, single-repository token directly to GitHub. Read-only [Metadata](https://docs.github.com/en/rest/repos/repos#get-a-repository) is sufficient. The field clears on submit. GitHub can require organization approval. No source files are requested. Public popularity is a poor proxy for private adoption.
+- For offline source analysis install RepoHunter, then run `repohunter diligence --repo . -o review.html` from the checkout. Use a new filename. Package installation can contact the registry. A full checkout with all history gives the most useful signal. Use the existing trusted compiler setup for TypeScript and JavaScript.
+- Use **Compare map** or add `--compare previous.json` to embed another map exported by **Export evidence**. Differences are open minus comparison. A dash indicates an unavailable measure. File changes reflect path and hash, and parser differences can shift counts. For different projects compare scope before drawing conclusions.
+- Choose **Customize** to credit the team and name the audience, or pass `--prepared-by` and `--prepared-for`. These labels are user supplied. Download the brief or print after applying. Interactive reports include both maps and can expose paths, symbols and hashes.
+- For dependency evidence, pass `--audit audit.json` with existing npm audit v2 or pip-audit JSON up to 10 MB. The report stores aggregate package counts and the supplied file digest. It cannot attest to the scanner, audit date, lockfile or revision. Check these separately. Missing evidence never implies a clean scan.
+- The maintenance panel uses the latest author timestamp among the first 100 Git log entries. Largest commit share groups lowercased author addresses after recognized bots are excluded. It is hidden for shallow histories and samples under five. No identities are exported. Squashing, bots, shared addresses and incomplete history limit interpretation. Ask for a handover demonstration before relying on a continuity claim.
+- Generate a new SVG with `repohunter badge --repo . -o badge.svg`. The denominator is all mapped files, including structure-only files. The numerator counts Python and JS/TS files parsed for imports. The optional [workflow](../examples/private-badge.yml) belongs in a private repository under `.github/workflows/`. It checks out main, generates the SVG in a temporary directory, and commits only `.github/repohunter-badge.svg` using the workflow token. It needs contents write and an allowed push. If branch protection prevents this, commit the file through your normal PR. Reference it with `![RepoHunter](./.github/repohunter-badge.svg)` in the root README. The displayed SHA refers to the analyzed revision before the badge commit.
 
 ## Run RepoHunter on itself
 
@@ -37,6 +64,23 @@ and accepts map v1 exports up to 50 MB. Select an added or changed path to inspe
 Paths match by name and bytes by SHA-256. A rename can appear as a removal and an addition.
 Missing hashes are skipped. Differences in indexing scope can also change the path list.
 The display limits each group to 500 paths. Exported paths and identifiers may be sensitive.
+
+### Visual differences between two maps
+
+```sh
+repohunter report current.json --format html --compare earlier.json -o changes.html
+```
+
+The report embeds both maps and opens in **Changes between maps**. The same view is available
+after loading an earlier JSON file in the explorer. Teal marks added paths and amber marks files
+with changed bytes. Removed paths appear in the list. The working-tree view still shows Git
+status at scan time. Review both maps for sensitive filenames and metadata before sharing.
+
+The comparison runs the current recommendation rules on both maps. Select a current path to
+inspect its connections, even if only a test file changed. **No longer flagged** describes the
+signal, not a verified fix. **Signal changed** means another rule now takes priority for that path.
+**Check manually** marks missing paths, hashes, analysis or differing repository names or analyzers.
+A direct test import alone cannot establish coverage.
 
 ### Share an offline map and check for shared code
 

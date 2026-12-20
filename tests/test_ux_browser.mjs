@@ -146,6 +146,20 @@ test('improvement decisions and AI tasks follow the selected file and snapshot',
       await page.click('#plan-fix');
       const planned = await download('#plan-export');
       assert.ok(planned.includes(first) && planned.includes('## Planned'));
+      await page.click('#diligence-open');
+      assert.match(await page.innerText('#dd-report'), /LICENSE:5 · MIT/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const brief = await download('#dd-save');
+      assert.ok(brief.includes(first) && brief.includes('Planned') && brief.includes('Map digest'));
+      assert.ok(brief.includes('resolved source-to-target references'));
+      assert.ok(brief.includes('unresolved JS/TS import records'));
+      assert.ok(brief.includes('distinct top-level names recorded outside the map'));
+      assert.doesNotMatch(brief, /<script|<button/i);
+      await page.keyboard.press('Escape');
+      assert.ok(await page.isHidden('#diligence'));
+      await page.click('#diligence-open');
+      await page.locator('.dd-item button').first().click();
+      assert.equal(await selectedId(page), first);
       await page.reload();
       await page.click('#review-open');
       assert.match(await page.innerText('#review-count'), /1 planned/);
@@ -176,4 +190,90 @@ test('improvement decisions and AI tasks follow the selected file and snapshot',
       assert.equal(await selectedId(page), 'repohunter_explorer/__init__.py');
       assert.deepEqual(errors, []);
     } finally {await browser.close();}
+  });
+
+test('visual comparison distinguishes snapshot changes from working-tree status and resets',
+  { skip: !url || !library }, async () => {
+    const { chromium } = await import(pathToFileURL(resolve(library)).href);
+    const {browser, page, errors} = await open(chromium, {width: 390, height: 844});
+    try {
+      const map = await page.request.get(url + 'api/map.json').then(r => r.json());
+      const [changed, added] = map.nodes.filter(n => n.sha256);
+      assert.ok(changed && added);
+      changed.sha256 = changed.sha256 === 'a'.repeat(64) ? 'b'.repeat(64) : 'a'.repeat(64);
+      map.nodes = map.nodes.filter(n => n !== added);
+      map.nodes.push({id: '<b>removed</b>', sha256: 'f'.repeat(64)});
+      const upload = data => page.locator('#compare-file').setInputFiles({
+        name: 'earlier.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+      });
+      await upload(map);
+      await page.locator('.visual-diff').waitFor();
+      assert.deepEqual((await page.locator('.diff-stats strong').allTextContents()).slice(0, 3),
+        ['1', '1', '1']);
+      assert.equal(await page.locator('.compare-list b').count(), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await page.getByRole('button', {name: 'Show changes on map'}).click();
+      await page.locator('#map[data-lens="changes"]').waitFor();
+      assert.equal(await selectedId(page), changed.id);
+      await page.locator('#compare-clear').click();
+      assert.equal(await page.locator('#lens').inputValue(), 'roles');
+      assert.equal(await page.locator('#changes-option').evaluate(option => option.disabled), true);
+      await upload(map);
+      await page.locator('.visual-diff').waitFor();
+      await upload({schema: 'repohunter.map.v1', nodes: [changed, changed]});
+      await page.locator('.visual-diff').waitFor({state: 'detached'});
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
+test('the homepage and public explorer start with a usable release diff',
+  { skip: !url || !library }, async () => {
+    const { chromium } = await import(pathToFileURL(resolve(library)).href);
+    const {browser, page, errors} = await open(chromium, {width: 390, height: 844});
+    try {
+      // Exercise the committed static site in isolation from the checkout server and analytics.
+      const origin = new URL(url).origin;
+      await page.route(origin + '/**', route => {
+        const pathname = new URL(route.request().url()).pathname;
+        if (!/^\/(explorer\/)?([a-z-]+\.(js|css)|api\/(map|baseline)\.json)?$/.test(pathname))
+          return route.abort();
+        return route.fulfill({path: resolve('site' + pathname + (pathname.endsWith('/') ? 'index.html' : ''))});
+      });
+      for (const path of ['/', '/explorer/']) {
+        await page.goto(origin + path);
+        await page.locator('#map[data-lens="changes"]').waitFor({timeout: 8000});
+        assert.ok((await page.locator('#map').boundingBox()).y < 700);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        const file = page.locator(path === '/' ? '#selection' : '#detail code').first();
+        const before = await file.innerText();
+        await page.locator('#next-change').click();
+        assert.notEqual(await file.innerText(), before);
+        assert.match(await page.locator('#changed-count').innerText(), /^[1-9]\d* changed$/);
+      }
+      await page.click('#diligence-open');
+      assert.ok(await page.isHidden('main'), 'mobile brief hides the map');
+      await page.emulateMedia({media: 'print'});
+      assert.ok(await page.isHidden('main'), 'PDF excludes the underlying diff');
+      await page.emulateMedia({media: 'screen'});
+      await page.click('#dd-back');
+      await page.locator('#compare-clear').click();
+      assert.ok(await page.locator('#release-diff').isHidden());
+      // An explicit upload wins even if the built-in comparison arrives afterwards.
+      const waiting = page.waitForRequest('**/api/baseline.json');
+      let resume;
+      const blocked = new Promise(resolve => { resume = resolve; });
+      await page.route('**/api/baseline.json', async route => {
+        await blocked;
+        await route.fulfill({path: resolve('site/explorer/api/baseline.json')});
+      });
+      await page.reload({waitUntil: 'domcontentloaded'});
+      await waiting;
+      await page.locator('#compare-file').setInputFiles(resolve('site/explorer/api/map.json'));
+      await page.getByText('0 differences', {exact: true}).waitFor();
+      resume();
+      await page.locator('#review-open:enabled').waitFor();
+      assert.equal(await page.locator('#compare-count').innerText(), '0 differences');
+      assert.ok(await page.locator('#release-diff').isHidden());
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
   });
