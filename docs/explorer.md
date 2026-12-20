@@ -300,6 +300,13 @@ REPOHUNTER_TYPESCRIPT=/absolute/path/to/typescript/lib/typescript.js \
   python3 -m repohunter_explorer --repo /absolute/path/to/project --port 8770
 ```
 
+If a native TypeScript 7 installation lacks `lib/typescript.js`, use the
+[dedicated compiler setup](#enable-script-imports). The map warning and
+`scope.typescript_status` report compiler problems and suggest the setup command when the JS API is missing.
+They omit local file paths.
+`scope.script_budget_skipped` counts files beyond the aggregate script input budget.
+Reinstalling TypeScript cannot recover files beyond that limit.
+
 This path is executable tooling: choose a compiler installation you trust, not a file from an unknown
 repository. Node and compiler packages must already be installed; no network or model is used.
 The helper has a 30-second timeout and 16 MB aggregate source-input budget. Without a working parser,
