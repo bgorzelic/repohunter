@@ -162,6 +162,18 @@ class InnerPages(unittest.TestCase):
                     self.assertNotIn(banned, html)
 
 
+class StartPage(unittest.TestCase):
+    def test_plain_language_page_is_wired_in(self) -> None:
+        html = (ROOT / "site" / "start.html").read_text(encoding="utf-8")
+        for verdict in ("Fine to build on", "Check this first", "Avoid, or look for another"):
+            self.assertIn(verdict, html)
+        self.assertIn("not a security check", html)
+        for href in ("/free", "/learn", "/explorer/", "/install", "/is-this-repo-good"):
+            self.assertIn('href="%s"' % href, html)
+        self.assertIn("https://repohunter.dev/start<", (ROOT / "site" / "sitemap.xml").read_text(encoding="utf-8"))
+        self.assertIn('href="/start"', (ROOT / "site" / "index.html").read_text(encoding="utf-8"))
+
+
 class InstallPins(unittest.TestCase):
     def test_install_commands_pin_the_current_version(self) -> None:
         files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")

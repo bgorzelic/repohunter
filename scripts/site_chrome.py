@@ -40,6 +40,7 @@ NAV_LINKS = [
 
 FOOTER_COLUMNS = [
     ("Product", [
+        ("/start", "Start here"),
         ("/install", "Install"),
         ("/scoring", "How scoring works"),
         ("/badge", "README badge"),
