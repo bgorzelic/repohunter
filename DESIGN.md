@@ -3,17 +3,17 @@ name: RepoHunter
 description: Check a repo before your AI agent installs it. Reuse, don't reinvent.
 colors:
   lime: "#b8ff3c"
-  on-lime: "#1a1c21"
+  on-lime: "#22252b"
   cyan: "#38bdf8"
   green: "#34d399"
   amber: "#fbbf24"
   red: "#fb7185"
-  navy-ground: "#1e2127"
-  terminal-well: "#17191e"
-  navy-raised: "#252930"
-  navy-card: "#2d323b"
-  hairline: "#3d4450"
-  hairline-strong: "#525b6b"
+  navy-ground: "#272b32"
+  terminal-well: "#1e2127"
+  navy-raised: "#2f343c"
+  navy-card: "#383e48"
+  hairline: "#49515e"
+  hairline-strong: "#5f697a"
   text: "#f4f6fa"
   text-soft: "#d8dee9"
   text-muted: "#a9b3c4"
@@ -292,7 +292,7 @@ A muted line (13.5px, Muted Text) placed directly under a claim. Examples: "Guid
 
 ### Do:
 - **Do** keep lime to a GO verdict, one primary action per section, and interaction feedback (focus ring, hover border, copied state, caret, selection).
-- **Do** put Ink on Lime (#1a1c21) on every lime fill.
+- **Do** put Ink on Lime (#22252b) on every lime fill.
 - **Do** set displayed machine output and input (verdict chips, tool calls, key/value output, code blocks, repo inputs, inline code) in the mono stack; verdict names inside prose stay sans.
 - **Do** separate surfaces with tone steps and 1px hairlines; keep the session panel darker than the page.
 - **Do** lay out explanatory content as hairline-divided ledger rows; reserve boxes for output and code.
