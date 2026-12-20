@@ -67,7 +67,7 @@ plugin, CLI.
 ## Brand Commitments
 
 - Name: RepoHunter. Line: "Reuse, don't reinvent."
-- Dragonfly logo (site/logo.svg, site/logo-live.svg).
+- Dragonfly logo (logo.svg is the master; site/logo.svg copies it, site/logo-mark.svg is the header mark, site/logo-live.svg the animated one).
 - Voice: plain, direct, honest about limits ("guidance, not a guarantee"). No unprovable
   superlatives, no hype.
 - Authorship: built by Brian Gorzelic, AI-assisted. Details belong on /about, not the homepage.

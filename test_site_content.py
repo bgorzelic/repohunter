@@ -2,6 +2,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from urllib.parse import urlparse
@@ -101,12 +102,64 @@ class PublicExplorer(unittest.TestCase):
 
 class OneLogo(unittest.TestCase):
     def test_every_page_uses_the_same_logo_link(self) -> None:
-        link = '<a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>'
+        link = '<a class="brand" href="/"><img src="/logo-mark.svg" alt="" width="34" height="34">RepoHunter</a>'
         for page in SITE_DIR.rglob("*.html"):
+            if page.relative_to(SITE_DIR).parts[0] == "explorer":
+                continue  # the exported explorer app carries its own header
             with self.subTest(page=page.name):
                 html = page.read_text(encoding="utf-8")
                 self.assertEqual(html.count(link), 1)
                 self.assertIn('<link rel="stylesheet" href="/brand.css">', html)
+
+    def test_site_logo_is_the_master_logo(self) -> None:
+        self.assertEqual((SITE_DIR / "logo.svg").read_bytes(), (ROOT / "logo.svg").read_bytes())
+
+    def test_header_mark_keeps_the_master_geometry(self) -> None:
+        shapes = re.compile(r'<(?:ellipse|circle) [^>]*?(?= fill=|/>)')
+        master = set(shapes.findall((ROOT / "logo.svg").read_text(encoding="utf-8")))
+        mark = set(shapes.findall((SITE_DIR / "logo-mark.svg").read_text(encoding="utf-8")))
+        # Wings, head and eyes are the master's. Only the thorax is drawn a touch heavier for small sizes.
+        self.assertGreaterEqual(len(master & mark), 7)
+
+    def test_raster_icons_are_whole_images(self) -> None:
+        sizes = {"favicon-16.png": 16, "favicon-32.png": 32, "apple-touch-icon.png": 180, "icon-512.png": 512}
+        for name, size in sizes.items():
+            with self.subTest(icon=name):
+                data = (SITE_DIR / name).read_bytes()
+                self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+                self.assertEqual((int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")), (size, size))
+
+
+class SharedChrome(unittest.TestCase):
+    def test_every_page_carries_the_current_header_and_footer(self) -> None:
+        check = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "site_chrome.py"), "--check"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(check.returncode, 0, check.stderr)
+
+
+class InnerPages(unittest.TestCase):
+    GUIDES = ("ai-agent-safely ai-gave-you-code dependency-hell deploy-free dont-reinvent first-contribution "
+              "is-this-repo-good read-a-readme read-errors self-hosting-101 stop-leaking-secrets "
+              "supply-chain-basics terminal-guide vibe-coding-safely what-is-mcp git-guide reuse-it-right").split()
+    RESTYLED = ("learn", "free", "lineage", "r", "about", "terms", "dickie-integration")
+
+    def test_guides_share_one_stylesheet(self) -> None:
+        for name in self.GUIDES:
+            with self.subTest(page=name):
+                html = (ROOT / "site" / f"{name}.html").read_text(encoding="utf-8")
+                self.assertIn('<link rel="stylesheet" href="/guide.css">', html)
+                self.assertNotIn("<style>", html)
+
+    def test_inner_pages_keep_to_the_design_system(self) -> None:
+        emoji = re.compile("[\U0001F000-\U0001FAFF\u2600-\u26FF\u2B50]")
+        for name in self.GUIDES + list(self.RESTYLED):
+            with self.subTest(page=name):
+                html = (ROOT / "site" / f"{name}.html").read_text(encoding="utf-8")
+                self.assertIsNone(emoji.search(html))
+                for banned in ("background:var(--grad)", "radial-gradient", "text-transform:uppercase", "box-shadow", "border-radius:999px"):
+                    self.assertNotIn(banned, html)
 
 
 class InstallPins(unittest.TestCase):
