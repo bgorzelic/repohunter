@@ -239,7 +239,7 @@ cannot widen its own gate. It checks which paths changed, not what the change do
 
 ## Roadmap
 
-- Multi-source providers beyond GitHub (GitLab, package registries)
+- More hosts: `evaluate_repo` reads gitlab.com today; the CLI, the explorer and package registries are next
 - **Submit your own repo to get it graded** (two-sided)
 - Release cadence and trend lines (bus factor, responsiveness and "used by" have shipped)
 - **Smart one-click adopt** that auto-detects the agent + OS it's installing into (and falls back to

@@ -6,6 +6,12 @@ All notable changes to RepoHunter are documented here. Format follows
 ## [Unreleased]
 
 ### Added
+- MCP `evaluate_repo` accepts gitlab.com URLs, nested groups included, and runs the same checks through
+  the GitLab provider. The verdict is held at MAYBE when GitLab does not say whether a project is archived
+  (set `GITLAB_TOKEN`), advisories are reported as not checked, and evidence names the GitLab API.
+  GitLab licenses with an unambiguous SPDX id now count as identified.
+- The CLI (`evaluate`, `plan`, `scan`, `decide`) and `explore --github` refuse gitlab.com URLs with a
+  clear message instead of passing them to GitHub as a misread name.
 - GitLab provider (`GitLabProvider` in `repohunter_providers.py`) reads gitlab.com projects, including
   nested groups: metadata, contributor count, releases, file tree, files, README, commits, and issues with
   merge requests, all returned in GitHub's shape. It is not reachable from the CLI or MCP tools yet.
