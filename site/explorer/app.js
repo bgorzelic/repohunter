@@ -1,6 +1,8 @@
 /* RepoHunter file terrain. Perspective projection of real file geometry; no external runtime. */
 "use strict";
-const $ = (id) => document.getElementById(id);
+const preview = document.getElementById("map-preview")?.shadowRoot;
+const root = preview || document;
+const $ = (id) => root.getElementById(id);
 const canvas = $("map");
 const ctx = canvas.getContext("2d");
 const colors = {
@@ -772,6 +774,11 @@ function selectFile(id, announce = true) {
       graph.edges.filter((e) => e.target === id),
       "source",
     );
+  if (preview) {
+    $("selection").textContent = node.id;
+    $("links").textContent = incoming.length + " incoming · " + outgoing.length + " outgoing";
+    $("inspect").href = "/explorer/?file=" + encodeURIComponent(id);
+  }
   const evidence = node.decisions;
   box.append(
     element("span", names[node.role], "role-label"),
@@ -1134,6 +1141,7 @@ canvas.addEventListener("pointercancel", () => {
 canvas.addEventListener(
   "wheel",
   (e) => {
+    if (preview && preview.activeElement !== canvas) return;
     e.preventDefault();
     zoom = Math.max(0.45, Math.min(2.8, zoom - e.deltaY * 0.001));
     draw();
@@ -1202,7 +1210,7 @@ $("connections").onchange = (e) => {
 };
 const controlHint = $("control-hint");
 const defaultHint = controlHint.textContent;
-document.querySelectorAll(".secondary-controls label").forEach((label) => {
+root.querySelectorAll(".secondary-controls label").forEach((label) => {
   const control = label.querySelector("[aria-describedby]");
   const help = control && $(control.getAttribute("aria-describedby"));
   if (!help) return;
@@ -1295,9 +1303,163 @@ $("download").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
+// Snapshot comparison: a local, read-only diff of file SHA-256 values. The chosen file is
+// untrusted input; it is parsed as JSON, validated, and only ever rendered with textContent.
+const COMPARE_MAX_BYTES = 50 * 1024 * 1024;
+const COMPARE_MAX_ROWS = 500;
+const SHA256 = /^[0-9a-f]{64}$/;
+
+function hashIndex(nodes) {
+  const index = new Map();
+  const unhashed = new Set();
+  for (const node of nodes) {
+    if (!node || typeof node.id !== "string" || !node.id || index.has(node.id) || unhashed.has(node.id))
+      throw new Error("Missing or duplicate path");
+    if (typeof node.sha256 === "string" && SHA256.test(node.sha256)) index.set(node.id, node.sha256);
+    else if (node.sha256 === null) unhashed.add(node.id);
+    else throw new Error("Invalid SHA-256");
+  }
+  return { index, unhashed };
+}
+
+function compareSnapshots(current, earlier) {
+  const now = hashIndex(current.nodes), before = hashIndex(earlier.nodes);
+  const added = [], removed = [], changed = [];
+  let unchanged = 0;
+  for (const [id, sha] of now.index) {
+    if (before.unhashed.has(id)) continue;
+    if (!before.index.has(id)) added.push(id);
+    else if (before.index.get(id) !== sha) changed.push(id);
+    else unchanged += 1;
+  }
+  for (const id of before.index.keys()) if (!now.index.has(id) && !now.unhashed.has(id)) removed.push(id);
+  const byPath = (a, b) => a.localeCompare(b);
+  return {
+    added: added.sort(byPath),
+    removed: removed.sort(byPath),
+    changed: changed.sort(byPath),
+    unchanged,
+    unhashedNow: now.unhashed.size,
+    unhashedBefore: before.unhashed.size,
+  };
+}
+
+let comparisonId = 0;
+function clearComparison(message) {
+  comparisonId++;
+  $("compare-file").value = "";
+  $("compare-results").replaceChildren();
+  $("compare-results").hidden = true;
+  $("compare-count").textContent = "";
+  $("compare-clear").disabled = true;
+  $("compare-status").textContent =
+    message || "No comparison loaded. Choose an earlier map JSON to compare.";
+}
+
+function compareGroup(title, ids, note, selectable) {
+  const group = element("details", undefined, "compare-group");
+  group.open = ids.length > 0 && ids.length <= 50;
+  group.append(element("summary", `${title} · ${ids.length}`), element("p", note, "muted"));
+  const list = element("ul", undefined, "compare-list");
+  for (const id of ids.slice(0, COMPARE_MAX_ROWS)) {
+    const item = element("li");
+    if (selectable && graph.nodes.some((n) => n.id === id)) {
+      const button = element("button", id, "file-row");
+      button.type = "button";
+      button.title = "Select " + id + " in the open snapshot";
+      button.onclick = () => {
+        selectFile(id);
+        $("detail").closest(".inspector").scrollIntoView({ block: "nearest" });
+      };
+      item.append(button);
+    } else {
+      item.append(element("span", id));
+    }
+    list.append(item);
+  }
+  group.append(list);
+  if (ids.length > COMPARE_MAX_ROWS)
+    group.append(element("p", `Showing the first ${COMPARE_MAX_ROWS} of ${ids.length} paths.`, "muted"));
+  return group;
+}
+
+function showComparison(earlier, fileName) {
+  const result = compareSnapshots(graph, earlier);
+  const results = $("compare-results");
+  const short = (value) => (typeof value === "string" ? value.slice(0, 9) : "unknown");
+  const label = typeof earlier.repository === "string" ? earlier.repository.slice(0, 200) : "unnamed";
+  results.replaceChildren(
+    element(
+      "p",
+      `Earlier: ${label} · HEAD ${short(earlier.snapshot?.head)} · map ${short(earlier.snapshot?.digest)}. ` +
+        `Open: ${graph.repository} · HEAD ${short(graph.snapshot.head)} · map ${short(graph.snapshot.digest)}.`,
+      "compare-meta",
+    ),
+    compareGroup("Added", result.added,
+      "Hashed in the open snapshot, absent in the earlier export. Select one to inspect it.", true),
+    compareGroup("Changed", result.changed,
+      "Same path, different SHA-256. Bytes differ. Inspect the file to assess the impact.", true),
+    compareGroup("Removed", result.removed,
+      "Hashed in the earlier export only. A path can also drop out of scope. Renames appear as one removed and one added path.", false),
+  );
+  const nameMismatch = typeof earlier.repository === "string" && earlier.repository !== graph.repository;
+  const notes = [
+    `Compared ${fileName}: ${result.added.length} added, ${result.changed.length} changed, ` +
+      `${result.removed.length} removed, ${result.unchanged} identical.`,
+    `${result.unhashedNow} open and ${result.unhashedBefore} earlier entries had no file hash and were skipped.` +
+      " excluded and ignored paths were never listed.",
+    ["analyzer", "digest_version"].some((key) => earlier.snapshot?.[key] !== graph.snapshot[key]) ||
+      earlier.scope?.typescript_version !== graph.scope?.typescript_version
+      ? "Analysis tools or versions differ. Map digests can change even when file hashes match." : "",
+    nameMismatch ? "Repository names differ. Check that this export is from the same project." : "",
+    earlier.snapshot?.digest === graph.snapshot.digest ? "Both maps share the same digest." : "",
+  ];
+  $("compare-status").textContent = notes.filter(Boolean).join(" ");
+  $("compare-count").textContent =
+    `${result.added.length + result.changed.length + result.removed.length} differences`;
+  results.hidden = false;
+  $("compare-clear").disabled = false;
+}
+
+$("compare-file").onchange = async (event) => {
+  const file = event.target.files?.[0];
+  if (!file || !graph) return;
+  const fileName = file.name.slice(0, 120);
+  if (file.size > COMPARE_MAX_BYTES) {
+    clearComparison(`${fileName} is larger than 50 MB and was not read.`);
+    return;
+  }
+  const request = ++comparisonId;
+  let text;
+  try {
+    text = await file.text();
+  } catch {
+    if (request === comparisonId) clearComparison("Could not read the selected file.");
+    return;
+  }
+  if (request !== comparisonId) return;
+  let earlier;
+  try {
+    earlier = JSON.parse(text);
+  } catch {
+    clearComparison(`${fileName} is not valid JSON. Nothing was compared.`);
+    return;
+  }
+  if (!earlier || earlier.schema !== "repohunter.map.v1" || !Array.isArray(earlier.nodes)) {
+    clearComparison(`${fileName} is not a RepoHunter map export (repohunter.map.v1). Nothing was compared.`);
+    return;
+  }
+  try {
+    showComparison(earlier, fileName);
+  } catch {
+    clearComparison("Invalid map. Check for duplicate paths, missing paths or invalid file hashes.");
+  }
+};
+$("compare-clear").onclick = () => clearComparison();
+
 async function boot() {
   try {
-    const response = await fetch("./api/map.json");
+    const response = await fetch(preview ? "/explorer/api/map.json" : "./api/map.json");
     if (!response.ok) throw Error("snapshot unavailable");
     graph = await response.json();
     if (graph.schema !== "repohunter.map.v1") throw Error("unsupported map");
@@ -1366,6 +1528,8 @@ async function boot() {
         "Older snapshot: language omissions were not counted. This is an incomplete Python-only map; regenerate to analyze TypeScript.";
     warning.title = warning.textContent;
     $("download").disabled = false;
+    $("compare-file").disabled = false;
+    clearComparison();
     const roleSummary = $("role-summary");
     for (const category of roles) {
       const count = graph.nodes.filter((node) => node.role === category).length;
@@ -1387,12 +1551,20 @@ async function boot() {
     roleSummary.prepend(all);
     layout();
     renderFiles();
+    const requested = preview ? "repohunter_explorer/__init__.py" : new URLSearchParams(location.search).get("file");
+    if (preview) zoom = window.innerWidth > 760 ? 1.24 : 1.08;
+    if (requested && !preview) {
+      lens = "blast";
+      $("lens").value = lens;
+    }
     const initial =
+      graph.nodes.find((n) => n.id === requested) ||
       graph.nodes.find((n) => n.id.endsWith("intelligence/src/index.ts")) ||
       graph.nodes.find((n) => n.id === "repohunter_mcp.py") ||
       graph.nodes.find((n) => n.role === "engine") ||
       graph.nodes[0];
     if (initial) selectFile(initial.id, false);
+    if (preview && ctx) preview.host.dispatchEvent(new Event("map-ready"));
     new ResizeObserver(resize).observe(canvas);
     resize();
     if (!ctx) {
@@ -1407,6 +1579,7 @@ async function boot() {
         ? "This is the interface file, not a running explorer. Open the local http://127.0.0.1 preview, or run python3 -m repohunter_explorer --repo /path/to/repository from the RepoHunter checkout."
         : "Could not load the local map. Start the explorer from a Git checkout, then reload this page.";
     $("repo-name").textContent = "Map unavailable";
+    $("compare-status").textContent = "Comparison unavailable: no open snapshot to compare against.";
   }
 }
 boot();
