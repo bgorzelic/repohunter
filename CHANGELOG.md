@@ -18,6 +18,12 @@ All notable changes to RepoHunter are documented here. Format follows
 - Research tools send queries only to the named sources (no third-party proxy), cap `limit` at 50 and
   mark their results untrusted.
 
+## [0.5.1] - 2026-12-20
+
+- **Review a local change from your MCP client.** Set `REPOHUNTER_REPO` to one checkout. Inspect dependencies with `get_blast_radius`, save a scope with `agent_scope`, and pass its session ID to `verify_scope` after editing. The checks are advisory. [Setup and limits](https://github.com/bgorzelic/repohunter/blob/v0.5.1/MCP-INSTALL.md#optional-single-checkout-mode).
+- **Follow more TypeScript and JavaScript imports.** The explorer reads tracked tsconfig/jsconfig aliases and base URLs, follows bounded relative configuration inheritance, and labels literal CommonJS require calls. Static references do not prove runtime use.
+- **Understand gaps in a map.** The explorer distinguishes a missing compiler from the 16 MB script input limit and reports how many files exceeded it. [Explorer guide](https://github.com/bgorzelic/repohunter/blob/v0.5.1/docs/explorer.md).
+
 ## [0.5.0] - 2026-12-20
 
 - Explore a real file map on the [homepage](https://repohunter.dev/). Select a building and open its file inspector.

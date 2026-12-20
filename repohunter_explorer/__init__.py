@@ -19,6 +19,7 @@ import tempfile
 import time
 import webbrowser
 from .decisions import annotate, agent_scope
+from .tsconfig import AliasResolver
 
 MAX_BYTES = 512_000
 MAX_FILES = 4000
@@ -31,6 +32,7 @@ PRIVATE = {'data', '.cache', '.git', '.claude', '.agents', 'node_modules', 'buil
 FEATURE_FILES = ('repohunter_explorer/__init__.py', 'repohunter_explorer/__main__.py',
                  'repohunter_explorer/static/index.html', 'repohunter_explorer/static/app.js',
                  'repohunter_explorer/static/style.css', 'repohunter_explorer/typescript.cjs',
+                 'repohunter_explorer/tsconfig.py', 'test_explorer_tsconfig.py',
                  'test_explorer.py', 'test_explorer_typescript.py', 'test_explorer_geometry.py',
                  'tests/test_map_geometry.cjs', 'tests/test_explorer_browser.mjs',
                  'tests/TEST_PLAN.md', 'docs/explorer.md')
@@ -56,7 +58,7 @@ def _analyzer_id():
     """Identity of the extraction code: editing the parser changes evidence without changing file bytes."""
     files = resources.files(__package__)
     return hashlib.sha256(b'\0'.join(files.joinpath(name).read_bytes()
-                                      for name in ('__init__.py', 'typescript.cjs'))).hexdigest()
+                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py'))).hexdigest()
 
 
 def map_digest(nodes, edges, analyzer, typescript_version):
@@ -83,19 +85,19 @@ class RepoCommandConfig(OSError):
 
 # Blame workers also need the anonymous Git environment. Leave unrelated local
 # checkouts alone so their global ignore rules still apply.
-_public_roots = set()
+_isolated_roots = set()
 
 
 def _git_env(root):
-    if root not in _public_roots:
+    if root not in _isolated_roots:
         return dict(os.environ, GIT_OPTIONAL_LOCKS='0')
-    return _anonymous_env()
+    return dict(_anonymous_env(), GIT_ALLOW_PROTOCOL="")
 
 
 def _anonymous_env():
     return dict(PATH=os.environ.get('PATH', os.defpath), GIT_OPTIONAL_LOCKS='0',
                 GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
-                GIT_TERMINAL_PROMPT='0', GIT_ALLOW_PROTOCOL='https')
+                GIT_TERMINAL_PROMPT='0', GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='https')
 
 
 def _git(root, *args):
@@ -311,12 +313,8 @@ def _typescript(sources):
         return None
 
 
-def _script_target(source, specifier, included):
-    if not specifier.startswith(('./', '../')):
-        return None
-    base = posixpath.normpath(posixpath.join(posixpath.dirname(source), specifier))
-    if base.startswith('../') or base.startswith('/'):
-        return None
+def _script_matches(base, included):
+    """Included script files a module path could name, before any ambiguity rule."""
     suffix = Path(base).suffix
     replacements = {'.js': ('.ts', '.tsx'), '.jsx': ('.tsx',), '.mjs': ('.mts',), '.cjs': ('.cts',)}
     candidates = [base]
@@ -325,9 +323,52 @@ def _script_target(source, specifier, included):
     elif not suffix:
         candidates += [base + ext for ext in sorted(SCRIPT_EXTENSIONS)]
         candidates += [base + '/index' + ext for ext in sorted(SCRIPT_EXTENSIONS)]
-    matches = {p for p in candidates if p in included}
+    return {p for p in candidates if p in included}
+
+
+def _script_target(source, specifier, included):
+    if not specifier.startswith(('./', '../')):
+        return None
+    base = posixpath.normpath(posixpath.join(posixpath.dirname(source), specifier))
+    if base.startswith('../') or base.startswith('/'):
+        return None
+    matches = _script_matches(base, included)
     # Ambiguity is not evidence. Do not guess TypeScript/project-specific precedence.
     return next(iter(matches)) if len(matches) == 1 else None
+
+
+def _resolve_script(source, specifier, included, aliases=None):
+    """Return ``(target, reason)``; reason names why an import stayed unresolved."""
+    if specifier.startswith('.'):
+        target = _script_target(source, specifier, included)
+        return target, None if target else 'relative-unresolved'
+    bases, matched = aliases.candidates(source, specifier) if aliases else ([], False)
+    for base in bases:
+        found = _script_matches(base, included)
+        if found:
+            return (next(iter(found)), None) if len(found) == 1 else (None, 'alias-ambiguous')
+    return None, 'alias-target-not-included' if matched else 'package-or-alias-not-resolved'
+
+
+def _alias_resolver(root, tracked):
+    """tsconfig/jsconfig reader limited to tracked, non-private, non-symlink JSON inside the repository."""
+    def allowed(path):
+        p = Path(path)
+        return (p.suffix == '.json' and not set(p.parts) & PRIVATE
+                and not any(word in p.name.lower() for word in ('secret', 'credential', '.env', '.key')))
+    names = {p for p in tracked if p and allowed(p)}
+
+    def read(path):
+        target = root / path
+        try:
+            if any(parent.is_symlink() for parent in [target, *target.parents] if parent != root):
+                return None
+            if not target.is_file() or root not in target.resolve().parents or target.stat().st_size > MAX_BYTES:
+                return None
+            return target.read_text(encoding='utf-8')
+        except (OSError, UnicodeError):
+            return None
+    return AliasResolver(names, read)
 
 
 def build_map(root):
@@ -422,6 +463,7 @@ def build_map(root):
         reasons.append(f'{budget_skipped} script {"file" if budget_skipped == 1 else "files"} exceeded the '
                        f'{SCRIPT_BUDGET_BYTES:,}-byte input budget.')
     ts_status = ' '.join(reasons) or None
+    aliases = _alias_resolver(root, tracked)
     if parser:
         by_id = {n['id']: n for n in nodes}
         for record in parser['files']:
@@ -429,16 +471,14 @@ def build_map(root):
             node['analysis'] = 'parse-error' if record.get('error') else 'typescript-ast'
             node['symbols'] = record['symbols']
             for declaration in record['imports']:
-                target = _script_target(node['id'], declaration['specifier'], by_id)
+                target, reason = _resolve_script(node['id'], declaration['specifier'], by_id, aliases)
                 if target and target != node['id']:
                     edges.append({'source': node['id'], 'target': target, 'line': declaration['line'],
                                   'kind': declaration['kind'], 'evidence': 'typescript-ast'})
                     if declaration.get('type_only') is True:
                         edges[-1]['type_only'] = True  # erased at compile time; still a declaration
                 elif not target:
-                    unresolved.append({'source': node['id'], **declaration,
-                                       'reason': 'relative-unresolved' if declaration['specifier'].startswith('.')
-                                       else 'package-or-alias-not-resolved'})
+                    unresolved.append({'source': node['id'], **declaration, 'reason': reason})
     for source, tree in trees.items():
         package = source[:-3].replace('/', '.').split('.')[:-1]
         for item in ast.walk(tree):
@@ -485,13 +525,15 @@ def build_map(root):
                       'typescript_version': parser['version'] if parser else None,
                       'typescript_status': ts_status,
                       'script_budget_skipped': budget_skipped,
-                      'unresolved_relative': sum(d['reason'] == 'relative-unresolved' for d in unresolved)},
+                      'unresolved_relative': sum(d['reason'] == 'relative-unresolved' for d in unresolved),
+                      'unresolved_alias': sum(d['reason'].startswith('alias-') for d in unresolved),
+                      'alias_configs': dict(aliases.stats)},
             'limits': [
                 'Static Python and optional TypeScript/JavaScript AST declarations, not calls, execution traces, or test coverage.',
-                'TypeScript/JavaScript needs Node and a trusted installed compiler (tsc or REPOHUNTER_TYPESCRIPT). No project code, plugins or tsconfig are executed.',
-                'Only unambiguous included relative script imports resolve; package aliases and tsconfig paths are not resolved.',
+                'TypeScript/JavaScript needs Node and a trusted installed compiler (tsc or REPOHUNTER_TYPESCRIPT). No project code or plugins are executed; tsconfig/jsconfig files are read as plain JSON data.',
+                'Only unambiguous included script imports resolve: relative paths, and baseUrl/paths aliases from the nearest tsconfig.json or jsconfig.json (relative extends inside tracked files only). Package extends, project references, package.json imports/exports and node_modules are not resolved; anything else stays under unresolved_imports with its reason.',
                 'HTML, CSS, shell and docs are structure-only. Unsupported source types and parser gaps are reported above the map.',
-                'Literal import() and vi.mock/jest.mock targets are labelled; computed imports, require(), runtime resolution, generated code and external packages are not mapped.',
+                'Literal import(), require(\'literal\') and vi.mock/jest.mock targets are labelled; computed imports or require(), runtime resolution, generated code and external packages are not mapped.',
                 'Layout groups are presentation rules; building height is line count, not code quality.',
                 'Only allowlisted Git-indexed text plus explicit new explorer files are read; eligible untracked paths are metadata-only.',
                 'File paths, identifiers and hashes are exported; source bodies and exception text are not.',
@@ -636,11 +678,11 @@ def github_map(slug):
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except (OSError, subprocess.SubprocessError) as exc:
             raise RepoCommandConfig('Cannot clone public GitHub repository. Check the URL, network and Git installation.') from exc
-        _public_roots.add(root)
+        _isolated_roots.add(root)
         try:
             graph = build_map(root)
         finally:
-            _public_roots.discard(root)
+            _isolated_roots.discard(root)
         graph['repository'] = slug
         graph['limits'].append('Public default branch, shallow clone. Earlier commit history is unavailable.')
         return graph

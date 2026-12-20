@@ -106,7 +106,8 @@ def _load_config():
     user = {}
     if os.path.exists(path):
         try:
-            user = json.load(open(path))
+            with open(path) as config_file:
+                user = json.load(config_file)
             for k, v in user.items():
                 if isinstance(v, dict) and isinstance(defaults.get(k), dict):
                     defaults[k].update(v)
@@ -345,13 +346,13 @@ def search_trending(topic=None, language=None, since="daily", limit=20):
     if language:
         parts.append(f"language:{language}")
     parts.append("stars:>10")  # minimum stars to filter noise
-    
-    query = "+".join(parts)
-    # Sort by stars for "trending" feel, or by updated for recency
-    sort = "stars" if since in ("monthly", "yearly") else "updated"
-    
-    # Don't double-encode: gh() puts the path directly in the URL
-    path = f"/search/repositories?q={query}&sort={sort}&order=desc&per_page={limit}"
+
+    days = {"daily": 1, "weekly": 7, "monthly": 30, "yearly": 365}[since]
+    cutoff = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - days * 86400))
+    parts.append(f"pushed:>={cutoff}")
+    query = " ".join(parts)
+    path = "/search/repositories?" + urllib.parse.urlencode(
+        {"q": query, "sort": "stars", "order": "desc", "per_page": limit})
     try:
         data = gh(path)
         repos = []
@@ -387,16 +388,19 @@ def _url(v):
 
 def generate_report(data, format="markdown", title=None):
     """Generate a report from repo data in various formats."""
+    if isinstance(data, dict) and {"title", "generated_at", "data"} <= data.keys():
+        title = title or data["title"]
+        data = data["data"]
     title = title or "RepoHunter Report"
     timestamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(NOW))
-    
+
     if format == "json":
         return json.dumps({
             "title": title,
             "generated_at": timestamp,
             "data": data
         }, indent=2)
-    
+
     elif format == "markdown":
         lines = [f"# {title}", f"\n*Generated: {timestamp} UTC*\n"]
         if isinstance(data, dict) and "repos" in data:
@@ -444,7 +448,7 @@ def generate_report(data, format="markdown", title=None):
             lines.append(json.dumps(data, indent=2))
             lines.append("```")
         return "\n".join(lines)
-    
+
     elif format == "html":
         html = [
             "<!DOCTYPE html>", "<html><head>",
@@ -514,7 +518,7 @@ def generate_report(data, format="markdown", title=None):
             html.append("<pre>" + _h(json.dumps(data, indent=2)) + "</pre>")
         html.append("</body></html>")
         return "\n".join(html)
-    
+
     else:
         return f"Unknown format: {format}. Supported: markdown, json, html"
 
@@ -996,7 +1000,8 @@ def make_dossier(meta, specs):
     cp = _cache(meta["id"], "dossier")
     if os.path.exists(cp) and os.path.getsize(cp) > 0:
         try:
-            cached = json.load(open(cp))
+            with open(cp) as cache_file:
+                cached = json.load(cache_file)
             # Older versions cached the no-LLM placeholder; never serve it as a real dossier.
             if not (cached.get("scores_only") or "No LLM configured" in str(cached.get("recommendation", ""))):
                 return cached
@@ -1018,7 +1023,8 @@ def make_dossier(meta, specs):
                 "recommendation": out[:400] or "Scores only (no AI write-up). Set an LLM backend "
                 "in config.json for the full dossier."}
     try:
-        json.dump(d, open(cp, "w"), indent=2)
+        with open(cp, "w") as cache_file:
+            json.dump(d, cache_file, indent=2)
     except Exception:
         pass
     return d
@@ -1083,7 +1089,8 @@ def _flock(timeout=180):
 def _load_store():
     if os.path.exists(OUT):
         try:
-            return json.load(open(OUT))
+            with open(OUT) as store_file:
+                return json.load(store_file)
         except Exception:
             pass
     return {"repos": []}
@@ -1605,7 +1612,8 @@ def profiles_mode():
 def trending_mode(argv):
     """Search GitHub for trending repositories."""
     import argparse
-    ap = argparse.ArgumentParser(prog="repohunter trending", add_help=False)
+    ap = argparse.ArgumentParser(prog="repohunter trending", description="Recently pushed public projects sorted by total stars.")
+    ap.add_argument("subject", nargs="?")
     ap.add_argument("--topic", "-t", help="GitHub topic (e.g., machine-learning, llm, rag)")
     ap.add_argument("--language", "-l", help="Programming language (e.g., python, rust)")
     ap.add_argument("--since", choices=["daily", "weekly", "monthly", "yearly"], default="monthly")
@@ -1613,10 +1621,17 @@ def trending_mode(argv):
     ap.add_argument("--format", choices=["markdown", "json", "html"], default="markdown")
     ap.add_argument("--output", "-o", help="Output file (default: stdout)")
     args = ap.parse_args(argv)
+    if not 1 <= args.limit <= 100:
+        ap.error("--limit must be between 1 and 100")
+    args.topic = args.topic or args.subject
     result = search_trending(args.topic, args.language, args.since, args.limit)
+    if "error" in result:
+        sys.stderr.write("GitHub search failed. Check your connection and API rate limit.\n")
+        return 1
     report = generate_report(result, args.format, f"Trending: {args.topic or 'all'} ({args.since})")
     if args.output:
-        open(args.output, "w").write(report)
+        with open(args.output, "w", encoding="utf-8") as output:
+            output.write(report)
         print(f"Written to {args.output}")
     else:
         print(report)
@@ -1626,19 +1641,24 @@ def trending_mode(argv):
 def report_mode(argv):
     """Generate a report from JSON data (stdin or file)."""
     import argparse, sys
-    ap = argparse.ArgumentParser(prog="repohunter report", add_help=False)
+    ap = argparse.ArgumentParser(prog="repohunter report")
     ap.add_argument("input", nargs="?", default="-", help="Input JSON file or - for stdin")
     ap.add_argument("--format", choices=["markdown", "json", "html"], default="markdown")
     ap.add_argument("--output", "-o", help="Output file (default: stdout)")
     ap.add_argument("--title", help="Report title")
     args = ap.parse_args(argv)
-    if args.input == "-":
-        data = json.load(sys.stdin)
-    else:
-        data = json.load(open(args.input))
+    try:
+        if args.input == "-":
+            data = json.load(sys.stdin)
+        else:
+            with open(args.input, encoding="utf-8") as source:
+                data = json.load(source)
+    except (OSError, ValueError):
+        ap.error("Cannot read input. Supply a valid JSON file or pipe JSON to stdin.")
     report = generate_report(data, args.format, args.title or "RepoHunter Report")
     if args.output:
-        open(args.output, "w").write(report)
+        with open(args.output, "w", encoding="utf-8") as output:
+            output.write(report)
         print(f"Written to {args.output}")
     else:
         print(report)

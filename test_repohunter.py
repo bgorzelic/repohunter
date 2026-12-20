@@ -831,6 +831,25 @@ class StoreEvaluationState(unittest.TestCase):
         self.assertNotIn("llm down", ig["error"])
 
 
+class TrendingTests(unittest.TestCase):
+    def test_period_and_language(self):
+        from unittest.mock import patch
+        from urllib.parse import urlsplit, parse_qs
+        with patch.object(rh, 'gh', return_value={'items': []}) as request:
+            rh.search_trending('cli', 'C++', 'weekly', 10)
+        query = parse_qs(urlsplit(request.call_args.args[0]).query)
+        self.assertIn('language:C++', query['q'][0])
+        self.assertIn('pushed:>=', query['q'][0])
+
+    def test_json_to_html(self):
+        import json
+        data = {'repos': [{'name': 'a/b', 'url': 'https://github.com/a/b', 'stars': 22,
+                           'language': 'Python', 'pushed': '2026-12-19'}]}
+        result = rh.generate_report(json.loads(rh.generate_report(data, 'json')), 'html')
+        self.assertIn('<table>', result)
+        self.assertIn('>a/b</a>', result)
+
+
 class HtmlReport(unittest.TestCase):
     """Repo descriptions are attacker-controlled; the HTML report must not render them as markup."""
     EVIL = "<img src=x onerror=alert(1)>"

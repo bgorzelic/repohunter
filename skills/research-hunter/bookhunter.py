@@ -29,7 +29,7 @@ def _ld(k:str):
         if time.time()-d.get('ts',0)>3600: return None
         return d.get('r')
     except Exception: return None
-def _sv(k:str,r): 
+def _sv(k:str,r):
     try:
         os.makedirs(CACHE_DIR, exist_ok=True)
         with open(os.path.join(CACHE_DIR,f'{k}.json'),'w') as f: json.dump({'ts':time.time(),'r':r},f)
@@ -44,7 +44,7 @@ def search_books(q:str,limit:int=25,use_cache:bool=True):
     if not q.strip(): return []
     k=_k(q,limit)
     if use_cache:
-        c=_ld(k); 
+        c=_ld(k);
         if c is not None: return c
     merged=[]
     for p in PROVIDERS:
@@ -63,6 +63,6 @@ def search_books(q:str,limit:int=25,use_cache:bool=True):
     _sv(k,res)
     return res
 
-def find_by_isbn(i:str): 
+def find_by_isbn(i:str):
     if not i: return []
     return search_books(f'isbn:{i}', limit=5)

@@ -217,7 +217,7 @@
 
   <header class="explorer-hero">
     <div>
-      <p class="lede" style="color:var(--lime);font-weight:700;margin-bottom:12px">Interactive repository explorer · v0.5.0</p>
+      <p class="lede" style="color:var(--lime);font-weight:700;margin-bottom:12px">Interactive repository explorer · v0.5.1</p>
       <h1>See inside the <em>code.</em></h1>
       <p class="lede">Which files depend on the code you’re about to change? Try the map on a snapshot of RepoHunter, then explore your own project locally.</p>
       <div class="actions"><a class="btn primary" href="/explorer/">Explore the 3-D map</a><a class="btn ghost" href="#check">Check a repository</a></div>
@@ -260,7 +260,7 @@
             <button class="copy primary" type="button" data-copy="installCmd">Copy</button>
           </div>
           <div class="openrow" hidden><a class="btn ghost sm" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
-<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.0 repohunter-mcp</pre>
+<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.1 repohunter-mcp</pre>
           <div class="caption"><span data-next>Your agent can now check what exists before it builds or installs.</span><span>Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> · <a href="/install">all install options</a></span></div>
         </div>
       </div>
@@ -300,7 +300,7 @@
         </div>
         <p class="hint"><span class="drag-only">Drop a GitHub link from any tab here, or paste one anywhere on the page. </span>A quick read from public GitHub data; it doesn't know your project.</p>
         <div id="local-map" hidden>
-          <p class="hint">Map this public repo in 3-D on your computer. Requires Git and uv. Downloads a temporary shallow clone. Script imports need <a href="https://github.com/bgorzelic/repohunter/blob/v0.5.0/docs/explorer.md">TypeScript setup</a>.</p>
+          <p class="hint">Map this public repo in 3-D on your computer. Requires Git and uv. Downloads a temporary shallow clone. Script imports need <a href="https://github.com/bgorzelic/repohunter/blob/v0.5.1/docs/explorer.md">TypeScript setup</a>.</p>
           <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre id="map-command" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
         </div>
       </form>
@@ -537,7 +537,7 @@
     var valid=repo && repo!=='.' && repo!=='..';
     document.getElementById('local-map').hidden=!valid;
     document.getElementById('map-command').textContent=valid ?
-      'uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.0 repohunter explore --github '+m[1]+'/'+repo : '';
+      'uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.1 repohunter explore --github '+m[1]+'/'+repo : '';
   }
   input.addEventListener('input',function(){localMap(input.value);});
   function check(raw){

@@ -317,9 +317,9 @@ function lensStyle(node) {
       known = a ? a.ai + a.human + a.unmarked : 0;
     if (!known)
       return { color: "#8293a6", alpha: 0.25, label: "No authorship evidence" };
-    const counts = `${a.ai} AI-marked · ${a.unmarked} unmarked · ${a.human} before AI markers`;
+    const counts = `${a.ai} AI-marked · ${a.unmarked} unmarked · ${a.human} before any observed marker`;
     if (a.ai === 0 && a.unmarked === 0)
-      return { color: "#55d5ee", alpha: 1, label: `Human era only · ${counts}` };
+      return { color: "#55d5ee", alpha: 1, label: `No AI marker observed · ${counts}` };
     if (a.ai === 0)
       return { color: "#6f8294", alpha: 0.7, label: `Unmarked, not proven human · ${counts}` };
     return a.ai * 2 >= known
@@ -361,6 +361,7 @@ function edgeNote(edge) {
     " · " +
     edge.evidence +
     (edge.kind === "dynamic-import" ? " · dynamic import()" : "") +
+    (edge.kind === "require" ? " · CommonJS require()" : "") +
     (edge.kind === "re-export" ? " · re-export" : "") +
     (edge.type_only ? " · type-only declaration" : "")
   );
@@ -710,7 +711,7 @@ function authorshipStatus() {
   const era = meta.era_start
     ? ` AI markers first appear ${meta.era_start}; since then only ${Math.round((meta.era_marker_rate ?? 0) * 100)}% of commits carry one, so unmarked code is not proven human.`
     : " No commit carries an AI marker, so this shows no evidence either way.";
-  return `Purple: ${mostly} files mostly in AI-marked commits. Amber: ${some} with some. Slate: ${unmarked} with no marker but written after markers began. Blue: ${human} written before any marker. ${meta.ai_commits} of ${meta.commits_scanned} commits are marked (author or Co-authored-by line naming an AI tool).${era}${meta.shallow ? " Shallow clone: older lines are unknown." : ""}`;
+  return `Purple: ${mostly} files mostly in AI-marked commits. Amber: ${some} with some. Slate: ${unmarked} with no marker but written after markers began. Blue: ${human} with no marker in earlier history. ${meta.ai_commits} of ${meta.commits_scanned} commits mention an AI tool in author or attribution metadata. Markers cannot establish who wrote each line or which model generated it.${era}${meta.shallow ? " Shallow clone: older lines are unknown." : ""}`;
 }
 
 function resize() {
