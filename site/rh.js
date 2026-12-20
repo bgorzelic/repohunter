@@ -39,6 +39,7 @@
       var label=btn.textContent;
       navigator.clipboard.writeText(getText()).then(function(){
         btn.textContent='Copied'; btn.classList.add('done');
+        if(window.rhTrack) window.rhTrack('copy',btn.closest('[data-picker]')?'install':'code');
         var live=document.getElementById('rh-live'); if(live) live.textContent='Copied to clipboard';
         setTimeout(function(){ btn.textContent=label; btn.classList.remove('done'); },1500);
       });

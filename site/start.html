@@ -60,8 +60,8 @@
       <a class="rh-opt" href="/teams">Teams</a>
     </div>
     <div class="rh-acts">
-      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
-      <a class="rh-cta" href="/install">Install</a>
+      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" data-track="nav:github" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+      <a class="rh-cta" href="/install" data-track="nav:install">Install</a>
     </div>
   </nav>
 
@@ -82,13 +82,13 @@
     <h2>What brings you here?</h2>
     <p class="sub">Pick the one that sounds like you.</p>
     <div class="door"><h3>My AI told me to install something</h3>
-      <p>Use the box above. For the reasons behind the answer, read <a href="/is-this-repo-good">how to tell if a project is any good</a>.</p></div>
+      <p>Use the box above. For the reasons behind the answer, read <a href="/is-this-repo-good" data-track="door:check">how to tell if a project is any good</a>.</p></div>
     <div class="door"><h3>I'm paying for software every month</h3>
-      <p>See <a href="/free">free alternatives</a> to 26 paid tools, each one checked the same way.</p></div>
+      <p>See <a href="/free" data-track="door:free">free alternatives</a> to 26 paid tools, each one checked the same way.</p></div>
     <div class="door"><h3>I'm building with AI and I'm new to this</h3>
-      <p>Start with <a href="/learn">the reuse-first path</a>: short guides in plain language, from setting up to putting something online.</p></div>
+      <p>Start with <a href="/learn" data-track="door:learn">the reuse-first path</a>: short guides in plain language, from setting up to putting something online.</p></div>
     <div class="door"><h3>I want to see what's inside a project</h3>
-      <p>Open <a href="/explorer/">the 3-D map</a>. Each building is a file. Choose "Explain this map" for a guided tour.</p></div>
+      <p>Open <a href="/explorer/" data-track="door:map">the 3-D map</a>. Each building is a file. Choose "Explain this map" for a guided tour.</p></div>
   </section>
 
   <section>
@@ -123,6 +123,7 @@
     </div>
     <p class="rh-foot-legal"><span>MIT licensed. Built by Brian Gorzelic, AI-assisted.</span><span>A heuristic read of public data, not a security audit.</span></p>
   </div>
+  <script defer src="/track.js"></script>
 </footer>
 <script>
 (function(){
@@ -159,31 +160,33 @@
     show('<p class="what">Checking '+esc(s)+'…</p>');
     fetch(API+"/api/repo/"+s).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(d){
       var v=HEAD[d.verdict]?d.verdict:"MAYBE";
+      window.rhTrack&&rhTrack("check",v);
       show('<h2 class="'+v+'">'+HEAD[v]+'</h2>'
         +'<p class="what">'+esc(d.repo||s)+(d.description?' · '+esc(d.description):'')+'</p>'
         +'<ul><li>'+ageLine(d)+'</li><li>'+licenseLine(d)+'</li>'
         +'<li><b>'+(d.stars||0).toLocaleString()+' people have starred it.</b> That shows interest, not quality.</li></ul>'
-        +'<div class="next"><a class="btn ghost sm" href="/r/'+esc(d.repo||s)+'">See the full report</a>'
+        +'<div class="next"><a class="btn ghost sm" data-track="open:report" href="/r/'+esc(d.repo||s)+'">See the full report</a>'
         +'<a class="btn ghost sm" href="'+esc(d.url||("https://github.com/"+s))+'" target="_blank" rel="noopener">Open on GitHub</a></div>'
         +'<p class="note">RepoHunter rates it '+esc(d.verdict)+', '+esc((d.scores||{}).overall)+' out of 100. A quick read of public GitHub data, not a security check.</p>');
     }).catch(function(){
+      window.rhTrack&&rhTrack("check","error");
       show('<h2>Couldn\u2019t check that one</h2><p class="what">'+esc(s)+' may be private, renamed or misspelled. Only public GitHub projects can be checked here.</p>');
     });
   }
   form.addEventListener("submit",function(e){
     e.preventDefault();
     var s=slug(q.value);
-    if(!s){ show('<h2>That isn\u2019t a GitHub link</h2><p class="what">Paste a link like github.com/owner/name.</p>'); return; }
+    if(!s){ window.rhTrack&&rhTrack("check","invalid"); show('<h2>That isn\u2019t a GitHub link</h2><p class="what">Paste a link like github.com/owner/name.</p>'); return; }
     check(s);
   });
   Array.prototype.forEach.call(document.querySelectorAll("[data-try]"),function(b){
-    b.addEventListener("click",function(){ q.value=b.getAttribute("data-try"); check(q.value); });
+    b.addEventListener("click",function(){ window.rhTrack&&rhTrack("try"); q.value=b.getAttribute("data-try"); check(q.value); });
   });
   var cp=document.getElementById("saycopy");
   cp.addEventListener("click",function(){
     var t=document.getElementById("say").textContent;
     (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){
-      cp.textContent="Copied"; cp.classList.add("done"); setTimeout(function(){ cp.textContent="Copy"; cp.classList.remove("done"); },1600);
+      window.rhTrack&&rhTrack("copy","prompt"); cp.textContent="Copied"; cp.classList.add("done"); setTimeout(function(){ cp.textContent="Copy"; cp.classList.remove("done"); },1600);
     },function(){ var r=document.createRange(); r.selectNodeContents(document.getElementById("say")); var sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); });
   });
 })();

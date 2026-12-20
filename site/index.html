@@ -250,8 +250,8 @@
       <a class="rh-opt" href="/teams">Teams</a>
     </div>
     <div class="rh-acts">
-      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
-      <a class="rh-cta" href="/install">Install</a>
+      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" data-track="nav:github" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+      <a class="rh-cta" href="/install" data-track="nav:install">Install</a>
     </div>
   </nav>
 
@@ -260,8 +260,8 @@
       <p class="kicker">Visual diffs · RepoHunter v0.8.1</p>
       <h1>See what changed <em>in 3D.</em></h1>
       <p class="lede">Compare two real releases of RepoHunter. Step through changed files, trace what depends on them, and see which test gaps still need a closer look.</p>
-      <div class="actions"><a class="btn primary" href="/explorer/">Explore the visual diff</a><a class="btn ghost" href="/explorer/#diligence">Compare reports</a><a class="btn ghost" href="/r#private">Private repository</a></div>
-      <p class="note">Not a developer? <a href="/start">Start here</a>: paste a link, get a plain answer.</p>
+      <div class="actions"><a class="btn primary" data-track="open:explorer" href="/explorer/">Explore the visual diff</a><a class="btn ghost" href="/explorer/#diligence">Compare reports</a><a class="btn ghost" href="/r#private">Private repository</a></div>
+      <p class="note">Not a developer? <a href="/start" data-track="nav:start">Start here</a>: paste a link, get a plain answer.</p>
     </div>
     <figure>
       <div id="map-preview" hidden></div>
@@ -303,7 +303,7 @@
             <span class="spacer"></span>
             <button class="copy primary" type="button" data-copy="installCmd">Copy</button>
           </div>
-          <div class="openrow" hidden><a class="btn ghost sm" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
+          <div class="openrow" hidden><a class="btn ghost sm" data-track="open:cursor" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
 <pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.1 repohunter-mcp</pre>
           <div class="caption"><span data-next>Your agent can now check what exists before it builds or installs.</span><span>Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> · <a href="/install">all install options</a></span></div>
         </div>
@@ -498,6 +498,7 @@
     </div>
     <p class="rh-foot-legal"><span>MIT licensed. Built by Brian Gorzelic, AI-assisted.</span><span>A heuristic read of public data, not a security audit.</span></p>
   </div>
+  <script defer src="/track.js"></script>
 </footer>
 </div>
 <script src="/rh.js"></script>
@@ -610,6 +611,7 @@
   }
   function show(d){
     var s=score(d), slug=d.full_name;
+    window.rhTrack&&rhTrack('check',s.verdict);
     var rows=[
       ['verdict','<span class="v v-'+s.verdict+'">'+s.verdict+'</span> '+s.overall+'/100 <span style="color:var(--muted)">quick read</span>'],
       ['status',d.archived?'<span class="bad">archived · last push '+esc((d.pushed_at||'').slice(0,10))+'</span>':'<span class="'+(s.fd<365?'ok':'warn')+'">last push '+esc((d.pushed_at||'').slice(0,10)||'—')+'</span>'],
@@ -628,7 +630,7 @@
     var els=result.querySelectorAll('.row-in');
     Array.prototype.forEach.call(els,function(el,i){ if(reduced) el.classList.add('on'); else setTimeout(function(){ el.classList.add('on'); },90*i); });
     var pr=promptFor(d,s), b=document.getElementById('cp');
-    b.onclick=function(){ if(!navigator.clipboard) return; navigator.clipboard.writeText(pr).then(function(){ b.textContent='Copied, paste into any agent'; setTimeout(function(){ b.textContent='Copy prompt for your agent'; },2200); }); };
+    b.onclick=function(){ if(!navigator.clipboard) return; navigator.clipboard.writeText(pr).then(function(){ window.rhTrack&&rhTrack('copy','agent-prompt'); b.textContent='Copied, paste into any agent'; setTimeout(function(){ b.textContent='Copy prompt for your agent'; },2200); }); };
   }
 
   // ── fetching, with a session cache so re-checks don't spend the 60/hour limit ──
@@ -645,7 +647,7 @@
   function check(raw){
     userActive=true; timers.forEach(clearTimeout);
     var slug=slugOf(raw);
-    if(!slug){ fail(raw||'—','That isn\'t a GitHub repo. Paste owner/name or a github.com link.'); return; }
+    if(!slug){ window.rhTrack&&rhTrack('check','invalid'); fail(raw||'—','That isn\'t a GitHub repo. Paste owner/name or a github.com link.'); return; }
     input.value=slug;
     localMap(slug);
     var key='rh:'+slug.toLowerCase(), hit=null;
@@ -666,6 +668,7 @@
       .then(function(d){ try{ sessionStorage.setItem(key,JSON.stringify({t:Date.now(),d:d})); }catch(e){} show(d); })
       .catch(function(e){
         var s=''+e.message;
+        window.rhTrack&&rhTrack('check','error');
         fail(slug, s.indexOf('rate')===0?'GitHub rate limit reached for this browser'+(s.split(':')[1]?', try again in '+s.split(':')[1]+' min.':'. Try again soon.')
           : s==='404'?'Repo not found. Check owner/name or use the private repository option below.':'Couldn\'t reach GitHub. Try again.');
       });
