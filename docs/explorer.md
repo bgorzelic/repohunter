@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.5.1, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.6.0, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Run RepoHunter on itself
 
@@ -451,3 +451,30 @@ to share; review it before exposing it even to another local agent.
 
 For the first recorded demonstration, show the snapshot identity, select the MCP module, follow an
 observed incoming import, inspect a test file without claiming coverage, and end at the explicit limits.
+
+## Improvements and AI assignments
+
+1. Open **Improvements** in the header. Search by file or topic. Each suggestion explains a
+   possible impact, the evidence behind it, a next step and an acceptance check.
+2. **Show on map** clears filters and focuses the file and its direct neighbors. **AI task** in
+   the inspector also works for files with no automatic suggestion.
+3. Choose **Plan fix** or **Defer**. Decisions use session storage per repository, commit and map
+   digest. Reloading in the same tab restores them if storage is available. Use **Download plan**
+   to retain decisions. Deferred items are labeled for reference. **Download report** includes
+   every suggestion even when search filters the list.
+4. **Prepare AI task** opens an editable goal and a preview. Build describes a scoped change,
+   Review asks for a read-only check, and Explain requests a project-owner summary. The generated
+   Markdown can be copied or saved. Save the original scope JSON separately before making changes.
+   These controls do not contact any model, grant file access, run tests or apply patches.
+5. Review paths, evidence and your goal before sharing. An assignment references files by path.
+   Provide the matching source separately when needed. Recheck the snapshot and use
+   [verify-scope](#verify-a-change-against-a-saved-scope) on an isolated change. Missing or empty
+   write scope calls for a read-only response.
+
+### How priorities work
+
+The viewer offers at most one suggestion per file. Parse errors come first, followed by analyzed
+code with importers and no observed direct test import, then files that import locally changed
+dependencies, then files with at least five distinct importers. Five is a display heuristic.
+Within a group, more importers sort first, followed by path. Static references do not establish
+actual coverage, user impact, bugs or runtime behavior. A blank list can reflect incomplete analysis.

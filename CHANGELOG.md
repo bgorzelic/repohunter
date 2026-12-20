@@ -5,12 +5,15 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-20
+
 ### Changed
-- Code-host access now goes through one provider layer (`repohunter_providers.py`): GitHub's API base,
-  auth header, media types, rate-limit detection and web URLs are defined once instead of in three HTTP
-  helpers. No change in behaviour; this is groundwork for GitLab support.
+- The CLI and MCP server now share the GitHub connection code in `repohunter_providers.py`. GitHub remains the only supported host.
 
 ### Added
+- Open the [improvement report](https://repohunter.dev/explorer/#improvements) from the 3-D explorer. Inspect static evidence, focus a building, plan or defer work and download the report or plan.
+- Prepare a Build, Review or Explain assignment for any selected file. Add a goal, copy or download Markdown and save a separate scope JSON. Processing stays in your browser.
+- The local explorer opens links to a selected file. Long GitHub names ending in .git now work consistently in the homepage and CLI. First-use tests run before CI seeds a configuration.
 - Open a self-contained interactive 3-D map offline with `repohunter report map.json --format html -o review.html`.
 - Inspect unverified model, tool and human involvement declarations in the explorer. Missing attribution remains unknown.
 - Compare maps for identical files across paths. Add `--reuse` to both exports for sampled partial matches.
@@ -21,7 +24,7 @@ All notable changes to RepoHunter are documented here. Format follows
   `skills/research-hunter/`, so they are listed only in a source checkout, not in a pip or uvx install.
 
 ### Security
-- HTML reports escape every value, link only `https://` URLs and carry a no-script CSP, so a repo
+- Trending HTML reports escape every value, link only `https://` URLs and carry a no-script CSP, so a repo
   description cannot inject script into `trending --format html` output.
 - Research tools send queries only to the named sources (no third-party proxy), cap `limit` at 50 and
   mark their results untrusted.
