@@ -224,5 +224,65 @@ class TypeScriptMap(unittest.TestCase):
         self.assertFalse(build_map(self.root)['edges'])
 
 
+    def track(self, *paths):
+        self.git('add', *paths)
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_config_whose_include_misses_a_file_does_not_wire_its_aliases(self):
+        # create-t3-app layout: cli/tsconfig.json includes only src, so template files are not governed by it.
+        self.write('cli/tsconfig.json', '{"compilerOptions": {"baseUrl": "./", "paths": {"~/*": ["./src/*"]}},'
+                   ' "include": ["src", "tsup.config.ts"]}')
+        self.write('cli/src/env.ts', 'export const env = 1;\n')
+        self.write('cli/src/main.ts', 'import { env } from "~/env";\nexport { env };\n')
+        self.write('cli/template/extras/page.ts', 'import { env } from "~/env";\nexport { env };\n')
+        self.track('cli')
+        graph = build_map(self.root)
+        edges = [(e['source'], e['target']) for e in graph['edges'] if e['source'].startswith('cli/')]
+        self.assertEqual([('cli/src/main.ts', 'cli/src/env.ts')], edges)
+        unresolved = {u['source']: u['reason'] for u in graph['unresolved_imports'] if u['source'].startswith('cli/')}
+        self.assertEqual({'cli/template/extras/page.ts': 'package-or-alias-not-resolved'}, unresolved)
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_monorepo_extends_wires_aliases_relative_to_the_declaring_config(self):
+        self.write('tsconfig.base.json', '{"compilerOptions": {"baseUrl": ".", "paths": {"@lib/*": ["packages/lib/src/*"]}}}')
+        self.write('apps/web/tsconfig.json', '{"extends": "../../tsconfig.base.json", // inherited aliases\n}')
+        self.write('packages/lib/src/util.ts', 'export const util = 1;\n')
+        self.write('apps/web/src/page.ts', 'import { util } from "@lib/util";\nexport { util };\n')
+        self.track('tsconfig.base.json', 'apps', 'packages')
+        edges = [(e['source'], e['target']) for e in build_map(self.root)['edges'] if e['source'].startswith('apps/')]
+        self.assertEqual([('apps/web/src/page.ts', 'packages/lib/src/util.ts')], edges)
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_secret_named_base_config_cannot_supply_aliases(self):
+        self.write('tsconfig.secret.json', '{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}}')
+        self.write('tsconfig.json', '{"extends": "./tsconfig.secret.json"}')
+        self.write('src/app.ts', 'import "@/value";\n')
+        self.track('tsconfig.secret.json', 'tsconfig.json', 'src/app.ts')
+        graph = build_map(self.root)
+        self.assertEqual([], [e for e in graph['edges'] if e['source'] == 'src/app.ts'])
+        self.assertEqual(1, graph['scope']['alias_configs']['extends_not_followed'])
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_jsconfig_aliases_apply_to_javascript_and_require(self):
+        self.write('jsconfig.json', '{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}}')
+        self.write('src/page.js', 'import { value } from "@/value";\nconst again = require("@/value");\n')
+        self.track('jsconfig.json', 'src/page.js')
+        edges = [(e['line'], e['kind'], e['target']) for e in build_map(self.root)['edges'] if e['source'] == 'src/page.js']
+        self.assertEqual([(1, 'import', 'src/value.ts'), (2, 'require', 'src/value.ts')], sorted(edges))
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_ambiguous_alias_is_reported_not_guessed(self):
+        self.write('tsconfig.json', '{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}}')
+        self.write('src/dup.ts', 'export {};\n')
+        self.write('src/dup.tsx', 'export {};\n')
+        self.write('src/app.ts', 'import "@/dup";\n')
+        self.track('tsconfig.json', 'src')
+        graph = build_map(self.root)
+        self.assertEqual([], [e for e in graph['edges'] if e['source'] == 'src/app.ts'])
+        self.assertEqual([{'source': 'src/app.ts', 'specifier': '@/dup', 'line': 1, 'kind': 'import',
+                           'reason': 'alias-ambiguous'}], graph['unresolved_imports'])
+        self.assertEqual(1, graph['scope']['unresolved_alias'])
+
+
 if __name__ == '__main__':
     unittest.main()
