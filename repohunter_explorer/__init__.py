@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import webbrowser
 from .decisions import annotate, agent_scope
@@ -79,13 +80,26 @@ class RepoCommandConfig(OSError):
     """The repository's own git config defines a command git would run while mapping it."""
 
 
-def _git_env():
-    return dict(os.environ, GIT_OPTIONAL_LOCKS='0')
+# Blame workers also need the anonymous Git environment. Leave unrelated local
+# checkouts alone so their global ignore rules still apply.
+_public_roots = set()
+
+
+def _git_env(root):
+    if root not in _public_roots:
+        return dict(os.environ, GIT_OPTIONAL_LOCKS='0')
+    return _anonymous_env()
+
+
+def _anonymous_env():
+    return dict(PATH=os.environ.get('PATH', os.defpath), GIT_OPTIONAL_LOCKS='0',
+                GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+                GIT_TERMINAL_PROMPT='0', GIT_ALLOW_PROTOCOL='https')
 
 
 def _git(root, *args):
     return subprocess.check_output(['git', *_GIT_NO_EXEC, '-C', str(root), *args],
-                                   stderr=subprocess.DEVNULL, env=_git_env())
+                                   stderr=subprocess.DEVNULL, env=_git_env(root))
 
 
 def refuse_repo_filters(root):
@@ -184,7 +198,7 @@ def _blame_counts(root, path):
 
 def _git_timeout(root, seconds, *args):
     return subprocess.check_output(['git', *_GIT_NO_EXEC, '-C', str(root), *args],
-                                   stderr=subprocess.DEVNULL, env=_git_env(), timeout=seconds)
+                                   stderr=subprocess.DEVNULL, env=_git_env(root), timeout=seconds)
 
 
 def _authorship(root, nodes):
@@ -246,14 +260,25 @@ def _role(path):
     return 'config'
 
 
+def _trusted_compiler():
+    """Prefer an explicit API, then a global JS compiler, then the dedicated user install."""
+    configured = os.environ.get('REPOHUNTER_TYPESCRIPT')
+    if configured:
+        compiler = Path(configured).resolve()
+        return compiler if compiler.is_file() else None
+    tsc = shutil.which('tsc')
+    if tsc:
+        compiler = Path(tsc).resolve().parent.parent / 'lib' / 'typescript.js'
+        if compiler.is_file():
+            return compiler
+    compiler = Path.home() / '.repohunter/typescript/node_modules/typescript/lib/typescript.js'
+    return compiler if compiler.is_file() else None
+
+
 def _typescript(sources):
     """Use a trusted installed compiler; never execute target application modules."""
-    node, tsc = shutil.which('node'), shutil.which('tsc')
-    configured = os.environ.get('REPOHUNTER_TYPESCRIPT')
-    if not node or not (tsc or configured):
-        return None
-    compiler = Path(configured).resolve() if configured else Path(tsc).resolve().parent.parent / 'lib' / 'typescript.js'
-    if not compiler.is_file():
+    node, compiler = shutil.which('node'), _trusted_compiler()
+    if not node or not compiler:
         return None
     try:
         helper = resources.files(__package__).joinpath('typescript.cjs')
@@ -558,9 +583,45 @@ def bind_server(graph, port=None):
         return make_server(graph, 0)
 
 
+def github_slug(value):
+    match = re.fullmatch(r'(?:https://github\.com/)?([A-Za-z0-9][A-Za-z0-9-]{0,38})/'
+                         r'([A-Za-z0-9_.-]{1,104})/?', value)
+    if match:
+        owner, repo = match.groups()
+        repo = repo.removesuffix('.git')
+        if repo and repo not in ('.', '..') and len(repo) <= 100:
+            return owner + '/' + repo
+    raise argparse.ArgumentTypeError('Use OWNER/REPO or https://github.com/OWNER/REPO')
+
+
+def github_map(slug):
+    """Read a public default branch without hooks, credentials, submodules or target compilers."""
+    with tempfile.TemporaryDirectory(prefix='repohunter-') as tmp:
+        root = Path(tmp).resolve() / 'source'
+        env = dict(_anonymous_env(), HOME=tmp, GIT_LFS_SKIP_SMUDGE='1')
+        try:
+            subprocess.run(['git', *_GIT_NO_EXEC, '-c', 'http.followRedirects=false', 'clone',
+                            '--depth=1', '--no-tags', '--no-recurse-submodules', '--template=',
+                            '--', 'https://github.com/' + slug + '.git', str(root)],
+                           cwd=tmp, env=env, check=True, timeout=120, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise RepoCommandConfig('Cannot clone public GitHub repository. Check the URL, network and Git installation.') from exc
+        _public_roots.add(root)
+        try:
+            graph = build_map(root)
+        finally:
+            _public_roots.discard(root)
+        graph['repository'] = slug
+        graph['limits'].append('Public default branch, shallow clone. Earlier commit history is unavailable.')
+        return graph
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Explore a local Git repository in 3-D. Read-only.')
-    parser.add_argument('--repo', type=Path, default=Path.cwd(), help='Repository to map (default: current directory)')
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument('--github', type=github_slug, help='Map a public GitHub URL or OWNER/REPO via a temporary shallow clone')
+    source.add_argument('--repo', type=Path, default=Path.cwd(), help='Repository to map (default: current directory)')
     parser.add_argument('--port', type=int, default=None,
                         help='Port to serve on (default: %d, or any free port if that one is busy)' % DEFAULT_PORT)
     parser.add_argument('--no-open', action='store_true', help='Do not open the browser automatically')
@@ -570,10 +631,12 @@ def main(argv=None):
     parser.add_argument('--json', action='store_true', help='Print the evidence manifest instead of serving')
     parser.add_argument('--export', type=Path, help='Write a new static demo directory; never publish')
     args = parser.parse_args(argv)
+    if args.github and args.trust_repo_typescript:
+        parser.error('--trust-repo-typescript is only available for local checkouts')
     # An explicit opt-in wins even if some tsc is on PATH (it may be broken); the hint only fires
     # when nothing trusted is configured.
-    wants_local = args.trust_repo_typescript or not shutil.which('tsc')
-    if not os.environ.get('REPOHUNTER_TYPESCRIPT') and wants_local and shutil.which('node'):
+    wants_local = args.trust_repo_typescript or not _trusted_compiler()
+    if not args.github and not os.environ.get('REPOHUNTER_TYPESCRIPT') and wants_local and shutil.which('node'):
         local = find_repo_typescript(args.repo) if args.repo.is_dir() else None
         if local and args.trust_repo_typescript:
             os.environ['REPOHUNTER_TYPESCRIPT'] = str(local)
@@ -583,7 +646,11 @@ def main(argv=None):
                   'A compiler exists inside the repo (%s), but it is code from that repo, so it was not run.\n'
                   'Re-run with --trust-repo-typescript to use it.' % local, file=sys.stderr)
     try:
-        graph = build_map(args.repo)
+        graph = github_map(args.github) if args.github else build_map(args.repo)
+        if graph.get('scope', {}).get('script_structure_only'):
+            print('Some script files have structure only. For import links, install Node and a trusted '
+                  'TypeScript JS API: npm install --prefix ~/.repohunter/typescript --ignore-scripts typescript@5.9.3',
+                  file=sys.stderr)
         if args.export:
             export_map(graph, args.export)
             print('Static demo written to %s. Not published.' % args.export)

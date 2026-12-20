@@ -1427,7 +1427,7 @@ USAGE = """RepoHunter — reuse, don't reinvent.
   repohunter scan <owner/repo> [--json]  safety scan only: prompt-injection, hidden
                                          text, piped installs, leaked secrets
   repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
-  repohunter explore [--repo PATH] [--no-open] [--port N] [--trust-repo-typescript]
+  repohunter explore [--repo PATH | --github OWNER/REPO] [--no-open] [--port N] [--trust-repo-typescript]
                                          local 3-D map of file and import evidence
   repohunter verify-scope --scope FILE [--base REF] [--head REF] [--scope-at-base] [--json]
                                          check a change stayed inside a saved agent scope
