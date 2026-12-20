@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>RepoHunter — interactive 3-D repository explorer</title>
+    <link rel="canonical" href="https://repohunter.dev/explorer/">
+    <meta name="description" content="Explore RepoHunter’s public source snapshot in 3-D. Inspect static file connections, roles and source evidence.">
+    <link rel="stylesheet" href="/brand.css">
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#files">Skip to searchable file list</a>
+    <header class="masthead">
+      <a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>
+      <span class="product-name">Repository anatomy</span>
+      <span class="local">Public demo · read-only</span>
+      <button id="download" disabled>Export evidence</button>
+    </header>
+    <main>
+      <section class="intro" aria-labelledby="title">
+        <div>
+          <h1 id="title">Explore RepoHunter in 3-D.</h1>
+          <p id="subtitle">
+            Explore this pinned public source snapshot. Pick a file or start with the guide.
+          </p>
+        </div>
+        <div class="snapshot">
+          <span id="repo-name">Loading repository…</span
+          ><code id="revision">Reading Git snapshot</code
+          ><span id="snapshot-state"></span>
+        </div>
+      </section>
+      <div class="status-bar">
+        <p id="scope-warning" class="scope-warning" role="status">
+          Checking language support and analysis limits…
+        </p>
+        <details id="gaps" class="gaps">
+          <summary id="gap-summary">Inspect gaps</summary>
+          <p>
+            Reasons describe indexed scope rules, not a security scan.
+            Gitignored files are not enumerated. This drawer cannot broaden
+            access or include files automatically.
+          </p>
+          <div id="gap-list"></div>
+        </details>
+      </div>
+      <div id="role-summary" class="role-summary" aria-label="Files by role"></div>
+      <div class="toolbar" aria-label="Explorer controls">
+        <label class="search"
+          >Find a file
+          <input
+            id="search"
+            type="search"
+            placeholder="Search repository-relative paths"
+            autocomplete="off"
+        /></label>
+        <div class="view-switch" role="group" aria-label="Map view">
+          <button id="view3d" aria-pressed="true">3-D map</button
+          ><button id="viewflat" aria-pressed="false">Flat map</button>
+        </div>
+        <button id="tour" aria-controls="tour-panel" aria-expanded="false" disabled>
+          Explain this map
+        </button>
+        <details id="map-options" class="toolbar-more" open>
+          <summary>More options · files, colors and lines</summary>
+          <div class="secondary-controls">
+            <label
+              >Which files?
+              <select id="role" aria-describedby="role-help">
+                <option value="all">All files</option>
+                <option value="engine">Main code</option>
+                <option value="tests">Tests</option>
+                <option value="interface">Screens and styling</option>
+                <option value="docs">Documentation</option>
+                <option value="tools">Tools and scripts</option>
+                <option value="config">Configuration</option>
+              </select><small id="role-help" class="control-help">Show or hide groups. Your project is not changed.</small></label
+            >
+            <label
+              >What do you want to see?
+              <select id="lens" aria-describedby="lens-help">
+                <option value="roles">How files are grouped</option>
+                <option value="blast">Files connected to my selection</option>
+                <option value="diff">Changed files</option>
+                <option value="hotspots">Where to review testing</option>
+                <option value="authorship">Human vs AI-marked code</option>
+              </select>
+              <small id="lens-help" class="control-help">Change what the colors highlight. Read the explanation below.</small>
+            </label>
+            <label
+              >Draw linking lines<select id="connections" aria-describedby="connections-help">
+                <option value="selected">Only for the file I pick</option>
+                <option value="all">For every visible file</option>
+                <option value="none">Hide the lines</option>
+              </select><small id="connections-help" class="control-help">A line means one file names another in its code—not that anything ran.</small></label
+            >
+            <button id="reset">Reset view</button>
+            <label class="large-filter"
+              ><input type="checkbox" id="large-untested" aria-describedby="large-help" /> Review larger files for test links</label
+            >
+            <small id="large-help" class="control-help large-help">Files over 100 lines without a direct link from a test file. They may still be tested. Overrides the color view.</small>
+            <small id="control-hint" class="control-hint">Hover or focus a control to see what it does.</small>
+          </div>
+        </details>
+      </div>
+      <section id="tour-panel" class="tour-panel" hidden aria-label="Map explanation">
+        <div>
+          <h2 id="tour-title" tabindex="-1"></h2>
+          <p id="tour-copy"></p>
+        </div>
+        <button id="tour-prev">Back</button>
+        <button id="tour-next">Next</button>
+        <button id="tour-close">Close guide</button>
+      </section>
+      <p id="lens-status" class="lens-status" role="status">
+        Colors show groups of files, not a code-quality rating.
+      </p>
+      <div class="workspace">
+        <section class="viewport" aria-label="Interactive repository map">
+          <div class="map-caption">
+            <strong id="visible-count">Preparing map</strong
+            ><span id="edge-count">Static Python imports</span>
+          </div>
+          <canvas
+            id="map"
+            tabindex="0"
+            role="img"
+            aria-label="3-D file map. Drag to orbit, scroll to zoom. Arrow keys orbit, plus and minus zoom. Left and right square brackets step through files, B toggles the connected-files view for the selection, double-click a building to do the same. Use the file list for accessible selection."
+          ></canvas>
+          <div class="map-tools" aria-label="Camera controls">
+            <button id="zoom-in" aria-label="Zoom in">+</button
+            ><button id="zoom-out" aria-label="Zoom out">−</button>
+          </div>
+          <div class="map-bottom">
+            <span>Drag to orbit · scroll to zoom · [ ] step through files · double-click for blast radius</span
+            ><span>Buildings are files, not screens · height = lines of code, not quality</span>
+          </div>
+          <div id="map-status" role="status">Reading the public snapshot…</div>
+        </section>
+        <aside class="inspector" aria-label="Selected file evidence">
+          <div class="inspector-header">
+            <span>File Inspector</span><span id="selection-number">—</span>
+          </div>
+          <div id="detail">
+            <h2>Start anywhere.</h2>
+            <p>
+              Select a building or choose a file below. Every connection has a
+              source line; every limitation stays visible.
+            </p>
+          </div>
+          <div class="scope-tools">
+            <button id="copy-scope" disabled>Copy Agent Scope</button>
+            <button id="copy-brief" disabled>Export Worktree Brief</button>
+            <span id="scope-status" role="status"
+              >Advisory only · not a sandbox.</span
+            >
+            <textarea
+              id="scope-output"
+              aria-label="Agent scope or worktree brief — manual copy"
+              readonly
+              hidden
+            ></textarea>
+          </div>
+        </aside>
+      </div>
+      <section class="lower">
+        <div class="file-section" id="files" tabindex="-1">
+          <div class="section-heading">
+            <h2>Every file has a place.</h2>
+            <span id="list-count" aria-live="polite"></span>
+          </div>
+          <p class="muted">
+            The same evidence, without the camera. File roles are layout
+            categories, not quality judgments.
+          </p>
+          <label for="file-order">Sort visible files</label>
+          <select id="file-order">
+            <option value="path">File path</option>
+            <option value="importers">Most direct importers</option>
+            <option value="dependencies">Most direct dependencies</option>
+            <option value="lines">Most lines</option>
+          </select>
+          <p id="file-order-note" class="muted">Counts reflect observed static imports within the snapshot.</p>
+          <div id="file-list" class="file-list"></div>
+        </div>
+        <details class="method" id="technical-evidence">
+          <summary>Technical evidence · optional details</summary>
+          <p>
+            Buildings are files in the local Git snapshot. Lines connect
+            <b>observed Python and TypeScript/JavaScript AST declarations</b>;
+            they do not claim a call happened or a test passed.
+          </p>
+          <ul id="limits"></ul>
+          <p id="analysis-details"></p>
+          <p id="provenance"></p>
+          <p>
+            Brian Gorzelic / bgorzelic · RepoHunter<br />The native local Explorer runs without model calls.
+          </p>
+        </details>
+      </section>
+      <section class="compare" id="compare" aria-labelledby="compare-title">
+        <div class="section-heading">
+          <h2 id="compare-title">Compare with an earlier export.</h2>
+          <span id="compare-count" aria-live="polite"></span>
+        </div>
+        <p class="muted" id="compare-scope">
+          Choose a map JSON saved with Export evidence. Your browser compares
+          paths and file hashes locally. Only indexed paths are visible here.
+          A changed hash tells you the bytes changed. Inspect the file to learn why.
+          Paths without a hash in either map are skipped.
+        </p>
+        <div class="compare-controls">
+          <label
+            >Earlier map JSON
+            <input id="compare-file" type="file" accept=".json,application/json" disabled
+          /></label>
+          <button id="compare-clear" type="button" disabled>Clear comparison</button>
+        </div>
+        <p id="compare-status" class="muted" role="status">
+          Waiting for the open snapshot to load.
+        </p>
+        <div id="compare-results" class="compare-results" hidden></div>
+      </section>
+    </main>
+    <footer>
+      Know what you’re bringing in. Keep the decision yours.<span
+        >RepoHunter · evidence before adoption</span
+      >
+    </footer>
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"942706a7f7a74a36b1b326ee7131da37"}'></script>
+</body>
+</html>

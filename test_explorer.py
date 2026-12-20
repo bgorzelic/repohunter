@@ -295,6 +295,7 @@ class Explorer(unittest.TestCase):
         def run(*flags):
             err = io.StringIO()
             with unittest.mock.patch.dict(os.environ, clear=False), \
+                    unittest.mock.patch.object(self.explorer, '_trusted_compiler', return_value=None), \
                     unittest.mock.patch.object(self.explorer.shutil, 'which',
                                                lambda name: '/usr/bin/node' if name == 'node' else None), \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):

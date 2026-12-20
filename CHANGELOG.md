@@ -18,6 +18,13 @@ All notable changes to RepoHunter are documented here. Format follows
 - Research tools send queries only to the named sources (no third-party proxy), cap `limit` at 50 and
   mark their results untrusted.
 
+## [0.5.0] - 2026-12-20
+
+- Explore a real file map on the [homepage](https://repohunter.dev/). Select a building and open its file inspector.
+- Run `repohunter explore --github OWNER/REPO` to map a public GitHub default branch locally with a temporary shallow clone.
+- Compare an earlier evidence export with the open snapshot by path and SHA-256. Select an added or changed file to inspect it. Missing hashes are skipped.
+- Use a dedicated TypeScript JavaScript API installation when the global compiler lacks it. See the [setup guide](https://github.com/bgorzelic/repohunter/blob/v0.5.0/docs/explorer.md#enable-script-imports).
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

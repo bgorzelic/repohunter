@@ -103,13 +103,13 @@ _(An automated builder that runs the plan and opens the PR for you is on the roa
 **Fastest — no clone, one command:**
 
 ```bash
-uvx --from git+https://github.com/bgorzelic/repohunter@v0.4.0 repohunter scan <owner/repo>
+uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.0 repohunter scan <owner/repo>
 ```
 
 **To keep using it — install it properly:**
 
 ```bash
-uv tool install git+https://github.com/bgorzelic/repohunter@v0.4.0   # or: pipx install git+https://...
+uv tool install git+https://github.com/bgorzelic/repohunter@v0.5.0   # or: pipx install git+https://...
 repohunter profiles                                            # confirm it's on your PATH
 ```
 
@@ -146,10 +146,14 @@ Add `--profile <name>` to any command to evaluate against a different configured
 `config.json` to switch between what you're juggling.
 
 **As an MCP server or Claude Code plugin, instead of the CLI:** see
-[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.4.0 repohunter-mcp`, or `/plugin install repohunter` in
+[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.0 repohunter-mcp`, or `/plugin install repohunter` in
 Claude Code. Same engine, wired into your agent instead of your terminal.
 
 ## Explore any local repository in 3-D
+
+[Try the interactive public demo](https://repohunter.dev/explorer/) on a pinned
+RepoHunter source snapshot. Sort visible files by observed direct importers,
+dependencies or line count, and select a file role to filter the map.
 
 ```sh
 cd your-repo
@@ -157,8 +161,13 @@ repohunter explore
 ```
 
 One command: it maps the Git checkout you are in, picks a free local port, and opens your browser.
-Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.4.0 repohunter explore`.
+Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.0 repohunter explore`.
 Use `--repo PATH` for another checkout and `--no-open` to skip the browser. It serves on loopback only.
+
+For a public repository, run `repohunter explore --github https://github.com/bgorzelic/repohunter`.
+Git downloads a temporary shallow clone of the default branch. **Export evidence** saves the map as
+JSON. Open a later snapshot and choose the earlier JSON under **Compare with an earlier export**
+to see added, changed and removed paths. The file stays in your browser.
 
 The miniature city groups files into role districts and parent-folder neighborhoods. Search reframes
 the visible city; selecting a building focuses its static import connections. Choose **For every visible

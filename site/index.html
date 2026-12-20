@@ -42,6 +42,18 @@
 <link rel="stylesheet" href="/brand.css">
 <link rel="stylesheet" href="/rh.css">
 <style>
+  @media(max-width:600px){
+    nav .links{flex-wrap:wrap;justify-content:flex-end;gap:6px 12px}
+    nav .links a{white-space:nowrap}
+    .explorer-hero .actions .btn{font-size:13px;padding:10px 12px}
+  }
+  .explorer-hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:32px;align-items:center;padding:52px 0 36px;border-bottom:1px solid var(--line)}
+  .explorer-hero h1{font-size:clamp(36px,5vw,62px)}
+  .explorer-hero figure{margin:0;border:1px solid var(--line2);border-radius:14px;overflow:hidden;background:var(--well)}
+  .explorer-hero img{width:100%;display:block;height:auto}
+  .explorer-hero figcaption{padding:10px 14px;color:var(--muted);font-size:13px}
+  .explorer-hero .actions{display:flex;gap:12px;flex-wrap:wrap}
+  @media(max-width:760px){.explorer-hero{grid-template-columns:1fr;padding-top:30px;gap:18px}}
   /* hero */
   .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px;align-items:start;padding:60px 0 72px}
   .lede{color:var(--soft);font-size:18px;line-height:1.55;margin:0 0 26px;max-width:44ch}
@@ -133,7 +145,6 @@
   .use p{margin:0;color:var(--soft);font-size:15px}
   .use .ex{font-size:14px;color:var(--soft)}
   .use .ex code{color:var(--text);font-size:13px}
-  .soon{font:700 11px var(--mono);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
 
   /* proof strip */
   .proof{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;align-items:center;background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:32px}
@@ -195,6 +206,7 @@
     <a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>
     <span class="spacer"></span>
     <div class="links">
+      <a href="/explorer/">3-D Explorer</a>
       <a href="/install">Install</a>
       <a href="/field-notes/01-token-optimization">Field notes</a>
       <a class="hide-sm" href="/teams">Teams</a>
@@ -203,9 +215,34 @@
     </div>
   </nav>
 
-  <header class="hero">
+  <header class="explorer-hero">
+    <div>
+      <p class="lede" style="color:var(--lime);font-weight:700;margin-bottom:12px">Interactive repository explorer · v0.5.0</p>
+      <h1>See inside the <em>code.</em></h1>
+      <p class="lede">Which files depend on the code you’re about to change? Try the map on a snapshot of RepoHunter, then explore your own project locally.</p>
+      <div class="actions"><a class="btn primary" href="/explorer/">Explore the 3-D map</a><a class="btn ghost" href="#check">Check a repository</a></div>
+    </div>
+    <figure>
+      <div id="map-preview" hidden></div>
+      <template id="preview-controls">
+        <style>
+          .masthead, main > :not(.workspace), .inspector, .map-bottom, #edge-count {display:none}
+          main,.workspace {display:block;width:100%;max-width:none;margin:0;padding:0;border:0;min-height:0;height:auto}
+          .viewport {height:clamp(285px,30vw,420px)}
+          .map-tools {top:12px;bottom:auto}
+          .readout {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--raised);font-size:13px}
+          #selection {color:var(--text);font-weight:600;overflow-wrap:anywhere}
+          #links {color:var(--muted);display:block}
+          #inspect {color:var(--lime);font-weight:600;flex-shrink:0}
+        </style>
+        <div class="readout"><div aria-live="polite"><span id="selection"></span><span id="links"></span></div><a id="inspect" href="/explorer/">Inspect file →</a></div>
+      </template>
+      <a id="map-fallback" href="/explorer/"><img src="/img/explorer-preview.png" alt="RepoHunter native map with highlighted direct import connections and the selected file inspector" width="1208" height="570"></a><figcaption>Drag to orbit. Select a building to trace imports. Height shows lines of code.</figcaption></figure>
+  </header>
+
+  <section class="hero" aria-label="Repository adoption check">
     <div class="copy-col">
-      <h1>Before your AI builds it, check what <em>already exists</em>.</h1>
+      <h2>Before your AI builds it, check what <em>already exists</em>.</h2>
       <p class="lede">Every feature your agent writes from scratch costs tokens, time and new bugs. RepoHunter finds the maintained open-source version first and flags what to check before you install it.</p>
       <div class="install-wrap">
         <div class="install" data-picker>
@@ -223,7 +260,7 @@
             <button class="copy primary" type="button" data-copy="installCmd">Copy</button>
           </div>
           <div class="openrow" hidden><a class="btn ghost sm" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
-<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.4.0 repohunter-mcp</pre>
+<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.0 repohunter-mcp</pre>
           <div class="caption"><span data-next>Your agent can now check what exists before it builds or installs.</span><span>Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> · <a href="/install">all install options</a></span></div>
         </div>
       </div>
@@ -262,10 +299,14 @@
           <button type="button" draggable="true" data-r="atlanhq/camelot">camelot (archived)</button>
         </div>
         <p class="hint"><span class="drag-only">Drop a GitHub link from any tab here, or paste one anywhere on the page. </span>A quick read from public GitHub data; it doesn't know your project.</p>
+        <div id="local-map" hidden>
+          <p class="hint">Map this public repo in 3-D on your computer. Requires Git and uv. Downloads a temporary shallow clone. Script imports need <a href="https://github.com/bgorzelic/repohunter/blob/v0.5.0/docs/explorer.md">TypeScript setup</a>.</p>
+          <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre id="map-command" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
+        </div>
       </form>
       <div class="provenance">The rtk output above is real, captured 2026-10-04. The conversation is illustrative.</div>
     </div>
-  </header>
+  </section>
 
   <section id="how">
     <h2>What RepoHunter does</h2>
@@ -300,7 +341,7 @@
         <p class="ex"><code>rtk</code>: GO, but its README installs by piping a script into your shell; use Homebrew instead.</p></div>
       <div class="use"><div><h3>Before you ship something you sell</h3><p>Some popular repos aren't licensed for that.</p></div>
         <p class="ex"><code>context-mode</code>: GitHub can't identify its license; the file is Elastic-2.0, source-available.</p></div>
-      <div class="use"><div><h3>Researching a topic <span class="soon">0.3.0</span></h3><p>Papers and free books, as a cited reading list.</p></div>
+      <div class="use"><div><h3>Researching a topic</h3><p>Papers and free books, as a cited reading list.</p></div>
         <p class="ex">arXiv and OpenAlex papers, plus public-domain books from Open Library and Project Gutenberg. Ships in the next release.</p></div>
     </div>
   </section>
@@ -359,6 +400,7 @@
   </footer>
 </div>
 <script src="/rh.js"></script>
+<script type="module" src="/preview.js"></script>
 <script src="/trace.js" defer></script>
 <script>
 /* Check panel: plays the agent-pause demo once, then becomes a live check.
@@ -489,11 +531,21 @@
   }
 
   // ── fetching, with a session cache so re-checks don't spend the 60/hour limit ──
+  function localMap(raw){
+    var m=raw.trim().match(/^(?:https:\/\/github\.com\/)?([a-z0-9][a-z0-9-]{0,38})\/([a-z0-9_.-]{1,100})\/?$/i);
+    var repo=m && m[2].replace(/\.git$/, '');
+    var valid=repo && repo!=='.' && repo!=='..';
+    document.getElementById('local-map').hidden=!valid;
+    document.getElementById('map-command').textContent=valid ?
+      'uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.0 repohunter explore --github '+m[1]+'/'+repo : '';
+  }
+  input.addEventListener('input',function(){localMap(input.value);});
   function check(raw){
     userActive=true; timers.forEach(clearTimeout);
     var slug=slugOf(raw);
     if(!slug){ fail(raw||'—','That isn\'t a GitHub repo. Paste owner/name or a github.com link.'); return; }
     input.value=slug;
+    localMap(slug);
     var key='rh:'+slug.toLowerCase(), hit=null;
     try{ hit=JSON.parse(sessionStorage.getItem(key)||'null'); }catch(e){}
     if(hit&&Date.now()-hit.t<30*60e3){ show(hit.d); return; }
