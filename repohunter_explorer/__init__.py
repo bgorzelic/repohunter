@@ -20,6 +20,8 @@ import time
 import webbrowser
 from .decisions import annotate, agent_scope
 from .tsconfig import AliasResolver
+from .provenance import parse_declarations
+from .fingerprints import fingerprints
 
 MAX_BYTES = 512_000
 MAX_FILES = 4000
@@ -58,7 +60,7 @@ def _analyzer_id():
     """Identity of the extraction code: editing the parser changes evidence without changing file bytes."""
     files = resources.files(__package__)
     return hashlib.sha256(b'\0'.join(files.joinpath(name).read_bytes()
-                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py'))).hexdigest()
+                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py', 'provenance.py', 'fingerprints.py'))).hexdigest()
 
 
 def map_digest(nodes, edges, analyzer, typescript_version):
@@ -162,23 +164,35 @@ def _classify_commits(root):
     'unmarked' means no marker, but made on/after the repo's first marked commit, so it cannot be
     called human. Author names are matched, never kept.
     """
-    raw = _git(root, 'log', '--no-show-signature', f'--max-count={MAX_COMMITS}', '--format=%x1e%H%x1f%at%x1f%an <%ae>%x1f%B').decode(
-        'utf-8', 'replace')
-    parsed = []
-    for record in raw.split('\x1e'):
-        if not record.strip():
-            continue
-        sha, when, author, body = record.split('\x1f', 3)
+    # NUL separates fields even if commit messages contain other control characters.
+    raw = _git(root, 'log', '--no-show-signature', f'--max-count={MAX_COMMITS}', '-z',
+               '--format=%H%x00%at%x00%an <%ae>%x00%B%x00%(trailers:only)').decode('utf-8', 'replace')
+    fields = iter(raw.split('\0'))
+    parsed, declarations = [], {}
+    for sha, when, author, body, trailers in zip(fields, fields, fields, fields, fields):
+        declaration = parse_declarations(trailers)
+        if any(declaration.values()):
+            declarations[sha] = declaration
         marked = [line for line in body.splitlines()
                   if line.lower().startswith('co-authored-by:') or 'generated with' in line.lower()]
-        is_ai = bool(AI_MARKER.search(author) or any(AI_MARKER.search(line) for line in marked))
-        parsed.append((sha.strip(), int(when), is_ai, bool(BOT_AUTHOR.search(author)) and not is_ai))
+        is_ai = bool(declaration['tools'] or declaration['models'] or AI_MARKER.search(author)
+                     or any(AI_MARKER.search(line) for line in marked))
+        parsed.append((sha, int(when), is_ai, bool(BOT_AUTHOR.search(author)) and not is_ai))
     era_start = min((when for _, when, is_ai, _ in parsed if is_ai), default=None)
     classes = {}
     for sha, when, is_ai, is_bot in parsed:
         classes[sha] = ('ai' if is_ai else 'bot' if is_bot
                         else 'unmarked' if era_start is not None and when >= era_start else 'human')
-    return classes, era_start
+    return classes, era_start, declarations
+
+
+def _summary(records):
+    """Count declarations once per commit, regardless of how many lines remain."""
+    rows = list(records)
+    return {'tools': dict(Counter(name for r in rows for name in r['tools'])),
+            'models': dict(Counter(name for r in rows for name in r['models'])),
+            'human_involvement': sum(r['human'] for r in rows),
+            'conflicts': sum(r['conflict'] for r in rows)}
 
 
 def _blame_counts(root, path):
@@ -207,7 +221,7 @@ def _git_timeout(root, seconds, *args):
 def _authorship(root, nodes):
     """Add per-file line counts: ai, human, unmarked, bot, unknown. Counts only; no identities leave Git."""
     try:
-        classes, era_start = _classify_commits(root)
+        classes, era_start, declarations = _classify_commits(root)
         shallow = _git(root, 'rev-parse', '--is-shallow-repository').decode().strip() == 'true'
     except (subprocess.CalledProcessError, OSError):
         return {'available': False, 'ai_commits': 0, 'commits_scanned': 0, 'shallow': False,
@@ -236,10 +250,14 @@ def _authorship(root, nodes):
                 kind = classes.get(sha)  # None: uncommitted or beyond the commit cap
                 lines['unknown' if kind is None or (shallow and sha in boundary) else kind] += n
             node['authorship'] = lines
+            retained = [declarations[sha] for sha in counts
+                        if sha in declarations and not (shallow and sha in boundary)]
+            if retained:
+                node['declarations'] = _summary(retained)
     ai = sum(k == 'ai' for k in classes.values())
     in_era = ai + sum(k == 'unmarked' for k in classes.values())
     return {'available': True, 'ai_commits': ai, 'commits_scanned': len(classes), 'shallow': shallow,
-            'unattributed_files': unattributed,
+            'unattributed_files': unattributed, 'declarations': _summary(declarations.values()),
             'era_start': datetime.fromtimestamp(era_start, timezone.utc).date().isoformat()
             if era_start is not None else None,
             'era_marker_rate': round(ai / in_era, 3) if in_era else None}
@@ -371,7 +389,7 @@ def _alias_resolver(root, tracked):
     return AliasResolver(names, read)
 
 
-def build_map(root):
+def build_map(root, *, reuse=False):
     """Map current working files, recording hashes rather than exporting file contents."""
     root = Path(root).resolve()
     refuse_repo_filters(root)
@@ -383,6 +401,7 @@ def build_map(root):
                    {p for p in FEATURE_FILES if (root / p).is_file()})
     nodes, excluded, trees, scripts = [], [], {}, []
     script_bytes = budget_skipped = 0
+    reuse_bytes = reuse_skipped = reuse_count = 0
     for path in paths[:MAX_FILES]:
         p = Path(path)
         if (set(p.parts) & PRIVATE or any(word in p.name.lower() for word in
@@ -417,6 +436,14 @@ def build_map(root):
                 'sha256': hashlib.sha256(raw).hexdigest(), 'symbols': [],
                 'modified': path in changed or path not in tracked,
                 'analysis': 'structure-only'}
+        if reuse and p.suffix in SOURCE_EXTENSIONS and path in tracked:
+            # Limit input work and the resulting JSON independently.
+            if reuse_bytes + len(raw) > SCRIPT_BUDGET_BYTES or reuse_count >= 150_000:
+                reuse_skipped += 1
+            else:
+                node['fingerprints'] = fingerprints(text)
+                reuse_bytes += len(raw)
+                reuse_count += len(node['fingerprints'])
         node['git_xy'] = statuses.get(path, '  ')
         node['git_status'] = 'Untracked' if path not in tracked else 'Modified' if path in statuses else 'Clean'
         if p.suffix in SCRIPT_EXTENSIONS:
@@ -543,6 +570,8 @@ def build_map(root):
     graph['scope']['untracked_metadata'] = sum(n['analysis'] == 'untracked-metadata' for n in nodes)
     graph['scope']['deleted_paths'] = sum('D' in xy for xy in statuses.values())
     graph['scope']['authorship'] = _authorship(root, nodes)
+    if reuse:
+        graph['scope']['reuse'] = {'method': 'lines-v1', 'hashes': reuse_count, 'skipped': reuse_skipped}
     annotate(graph)
     graph['agent_scopes'] = {}
     for node in nodes:
@@ -665,7 +694,7 @@ def github_slug(value):
     raise argparse.ArgumentTypeError('Use OWNER/REPO or https://github.com/OWNER/REPO')
 
 
-def github_map(slug):
+def github_map(slug, *, reuse=False):
     """Read a public default branch without hooks, credentials, submodules or target compilers."""
     with tempfile.TemporaryDirectory(prefix='repohunter-') as tmp:
         root = Path(tmp).resolve() / 'source'
@@ -680,7 +709,7 @@ def github_map(slug):
             raise RepoCommandConfig('Cannot clone public GitHub repository. Check the URL, network and Git installation.') from exc
         _isolated_roots.add(root)
         try:
-            graph = build_map(root)
+            graph = build_map(root, reuse=reuse)
         finally:
             _isolated_roots.discard(root)
         graph['repository'] = slug
@@ -699,6 +728,8 @@ def main(argv=None):
     parser.add_argument('--trust-repo-typescript', action='store_true',
                         help="Use the TypeScript compiler found in the target repo's node_modules. "
                              'That is code from the repo being mapped, so it is off by default.')
+    parser.add_argument('--reuse', action='store_true',
+                        help='Include sampled code hashes for local partial matching. Treat exports as sensitive.')
     parser.add_argument('--json', action='store_true', help='Print the evidence manifest instead of serving')
     parser.add_argument('--export', type=Path, help='Write a new static demo directory; never publish')
     args = parser.parse_args(argv)
@@ -717,7 +748,8 @@ def main(argv=None):
                   'A compiler exists inside the repo (%s), but it is code from that repo, so it was not run.\n'
                   'Re-run with --trust-repo-typescript to use it.' % local, file=sys.stderr)
     try:
-        graph = github_map(args.github) if args.github else build_map(args.repo)
+        options = {'reuse': True} if args.reuse else {}
+        graph = github_map(args.github, **options) if args.github else build_map(args.repo, **options)
         scope = graph.get('scope', {})
         if scope.get('typescript_status'):
             print(scope['typescript_status'], file=sys.stderr)
