@@ -1,9 +1,9 @@
 /* RepoHunter guide pages: one stylesheet for every guide under /learn.
    Same tokens as rh.css. The header and footer live in brand.css. */
 :root{
-  --bg:#16181d; --bg2:#1c1f25; --well:#111317; --card:#23272f; --line:#333944; --line2:#464e5c;
+  --bg:#1e2127; --bg2:#252930; --well:#17191e; --card:#2d323b; --line:#3d4450; --line2:#525b6b;
   --lime:#b8ff3c; --cyan:#38bdf8; --green:#34d399; --amber:#fbbf24; --red:#fb7185;
-  --text:#e6edf7; --soft:#c9d5ea; --muted:#94a5c2;
+  --text:#f4f6fa; --soft:#d8dee9; --muted:#a9b3c4;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
 }
@@ -20,7 +20,7 @@ a:hover{text-decoration:underline}
 /* buttons */
 .btn{display:inline-flex;align-items:center;gap:7px;border-radius:10px;padding:10px 16px;font:700 14px/1.2 var(--sans);border:1px solid var(--line2);background:transparent;color:var(--text);cursor:pointer;transition:border-color .15s,filter .15s}
 .btn:hover{border-color:var(--lime);text-decoration:none}
-.btn.primary{background:var(--lime);border-color:var(--lime);color:#14161a}
+.btn.primary{background:var(--lime);border-color:var(--lime);color:#1a1c21}
 .btn.primary:hover{filter:brightness(1.06)}
 
 /* title block */

@@ -3,20 +3,20 @@ name: RepoHunter
 description: Check a repo before your AI agent installs it. Reuse, don't reinvent.
 colors:
   lime: "#b8ff3c"
-  on-lime: "#14161a"
+  on-lime: "#1a1c21"
   cyan: "#38bdf8"
   green: "#34d399"
   amber: "#fbbf24"
   red: "#fb7185"
-  navy-ground: "#16181d"
-  terminal-well: "#111317"
-  navy-raised: "#1c1f25"
-  navy-card: "#23272f"
-  hairline: "#333944"
-  hairline-strong: "#464e5c"
-  text: "#e6edf7"
-  text-soft: "#c9d5ea"
-  text-muted: "#94a5c2"
+  navy-ground: "#1e2127"
+  terminal-well: "#17191e"
+  navy-raised: "#252930"
+  navy-card: "#2d323b"
+  hairline: "#3d4450"
+  hairline-strong: "#525b6b"
+  text: "#f4f6fa"
+  text-soft: "#d8dee9"
+  text-muted: "#a9b3c4"
 typography:
   display:
     fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"Segoe UI\", Roboto, sans-serif"
@@ -292,7 +292,7 @@ A muted line (13.5px, Muted Text) placed directly under a claim. Examples: "Guid
 
 ### Do:
 - **Do** keep lime to a GO verdict, one primary action per section, and interaction feedback (focus ring, hover border, copied state, caret, selection).
-- **Do** put Ink on Lime (#14161a) on every lime fill.
+- **Do** put Ink on Lime (#1a1c21) on every lime fill.
 - **Do** set displayed machine output and input (verdict chips, tool calls, key/value output, code blocks, repo inputs, inline code) in the mono stack; verdict names inside prose stay sans.
 - **Do** separate surfaces with tone steps and 1px hairlines; keep the session panel darker than the page.
 - **Do** lay out explanatory content as hairline-divided ledger rows; reserve boxes for output and code.
@@ -310,4 +310,4 @@ A muted line (13.5px, Muted Text) placed directly under a claim. Examples: "Guid
 - **Don't** pick or self-host a display face until the owner closes that open decision.
 
 ### Older surfaces
-The guides share one stylesheet, site/guide.css, built on the same tokens as the homepage. The report page (site/r.html), learn, free, lineage, about, terms and the Dickie page keep their own inline styles but were reconciled with this system on 2026-12-19: flat page ground, flat lime primary button, no gradient text, no uppercase eyebrows, no emoji, no shadows, Muted Text #94a5c2. The report page's score-composition bar keeps its four-hue ramp, because it encodes data. site/field-notes/ has its own editorial layout and was left as it is.
+The guides share one stylesheet, site/guide.css, built on the same tokens as the homepage. The report page (site/r.html), learn, free, lineage, about, terms and the Dickie page keep their own inline styles but were reconciled with this system on 2026-12-19: flat page ground, flat lime primary button, no gradient text, no uppercase eyebrows, no emoji, no shadows, Muted Text #a9b3c4. The report page's score-composition bar keeps its four-hue ramp, because it encodes data. site/field-notes/ has its own editorial layout and was left as it is.
