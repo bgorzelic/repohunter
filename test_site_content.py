@@ -162,6 +162,57 @@ class InnerPages(unittest.TestCase):
                     self.assertNotIn(banned, html)
 
 
+class LaunchCounts(unittest.TestCase):
+    def test_every_page_loads_the_counter_and_it_identifies_nobody(self):
+        for page in sorted(SITE_DIR.rglob("*.html")):
+            if "explorer" in page.relative_to(SITE_DIR).parts:
+                continue
+            with self.subTest(page=str(page.relative_to(SITE_DIR))):
+                self.assertEqual(1, page.read_text(encoding="utf-8").count('<script defer src="/track.js"></script>'))
+        js = (SITE_DIR / "track.js").read_text(encoding="utf-8")
+        for banned in ("document.cookie", "localStorage", "randomUUID", "getRandomValues", "userAgent", "referrer"):
+            self.assertNotIn(banned, js)
+        self.assertIn("doNotTrack", js)
+        self.assertIn("globalPrivacyControl", js)
+        self.assertIn("https://img.repohunter.dev", (SITE_DIR / "_headers").read_text(encoding="utf-8"))
+        self.assertIn("Anonymous action counts", (SITE_DIR / "terms.html").read_text(encoding="utf-8"))
+
+    def test_every_counted_word_is_on_the_worker_allowlist(self):
+        worker = (ROOT / "worker" / "badge-worker.js").read_text(encoding="utf-8")
+        block = worker[worker.index("const EVENTS = {"):worker.index("const EVENT_ORIGINS")]
+        allowed = {name: set(re.findall(r'"([^"]*)"', words))
+                   for name, words in re.findall(r"(\w+): \[([^\]]*)\]", block)}
+        used = set()
+        for path in list(SITE_DIR.rglob("*.html")) + [SITE_DIR / "rh.js"]:
+            if "explorer" in path.relative_to(SITE_DIR).parts:
+                continue
+            text = path.read_text(encoding="utf-8")
+            used |= set(re.findall(r'data-track="(\w+):([\w-]+)"', text))
+            used |= set(re.findall(r"""rhTrack\(['"](\w+)['"],\s*['"]([\w-]+)['"]\)""", text))
+        self.assertGreater(len(used), 10)
+        for event, detail in sorted(used):
+            with self.subTest(event=event, detail=detail):
+                self.assertIn(detail, allowed.get(event, ()))
+
+    @unittest.skipUnless(shutil.which("node"), "Node required for the endpoint check")
+    def test_endpoint_stores_only_fixed_words(self):
+        result = subprocess.run(["node", "--test", "tests/test_events.mjs"], cwd=ROOT,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+
+class StartPage(unittest.TestCase):
+    def test_plain_language_page_is_wired_in(self) -> None:
+        html = (ROOT / "site" / "start.html").read_text(encoding="utf-8")
+        for verdict in ("Fine to build on", "Check this first", "Avoid, or look for another"):
+            self.assertIn(verdict, html)
+        self.assertIn("not a security check", html)
+        for href in ("/free", "/learn", "/explorer/", "/install", "/is-this-repo-good"):
+            self.assertIn('href="%s"' % href, html)
+        self.assertIn("https://repohunter.dev/start<", (ROOT / "site" / "sitemap.xml").read_text(encoding="utf-8"))
+        self.assertIn('href="/start"', (ROOT / "site" / "index.html").read_text(encoding="utf-8"))
+
+
 class InstallPins(unittest.TestCase):
     def test_install_commands_pin_the_current_version(self) -> None:
         files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")

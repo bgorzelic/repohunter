@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check before your AI installs it · RepoHunter</title>
+<meta name="description" content="Paste a GitHub link and see in plain words whether a project is still maintained and whether you are allowed to use it. No install, no account.">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#272b32">
+<link rel="canonical" href="https://repohunter.dev/start">
+<meta property="og:title" content="Check before your AI installs it">
+<meta property="og:description" content="Paste a GitHub link and see in plain words whether a project is still maintained and whether you are allowed to use it.">
+<meta property="og:image" content="https://repohunter.dev/og.png">
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/rh.css">
+<style>
+  .head{padding:64px 0 56px;max-width:760px}
+  .head .sub{margin-bottom:26px}
+  .ask{display:flex;gap:10px;flex-wrap:wrap}
+  .ask input{flex:1;min-width:0;flex-basis:260px;background:var(--well);border:1px solid var(--line2);border-radius:12px;padding:13px 15px;color:var(--text);font:16px var(--sans)}
+  .ask input::placeholder{color:var(--muted)}
+  .ask input:focus{outline:none;border-color:var(--lime)}
+  .tries{margin:14px 0 0;font-size:14px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .tries button{background:var(--bg2);border:1px solid var(--line);color:var(--soft);border-radius:8px;padding:6px 10px;font:14px var(--sans);cursor:pointer;min-height:34px}
+  .tries button:hover{border-color:var(--lime)}
+  .answer{margin-top:26px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+  .answer[hidden]{display:none}
+  .answer h2{font-size:24px;margin:0 0 4px}
+  .answer .GO{color:var(--lime)} .answer .MAYBE{color:var(--amber)} .answer .SKIP{color:var(--red)}
+  .answer .what{margin:0 0 14px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+  .answer ul{margin:0;padding:0;list-style:none}
+  .answer li{padding:10px 0;border-top:1px solid var(--line);color:var(--soft)}
+  .answer li b{color:var(--text)}
+  .answer .next{margin:16px 0 0;display:flex;gap:10px;flex-wrap:wrap}
+  .answer .note{margin-top:14px}
+  .door{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:10px 56px;align-items:baseline;padding:22px 0;border-bottom:1px solid var(--line)}
+  .door h3{margin:0;font-size:17px}
+  .door p{margin:0;color:var(--soft);font-size:15px}
+  .saybox{background:var(--bg2);border:1px solid var(--line);border-radius:12px;max-width:760px;overflow:hidden}
+  .saybox .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+  .saybox p{margin:0;padding:14px 16px;color:var(--text);font-size:15px}
+  .words{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 56px;margin:0}
+  .words div{padding:16px 0;border-bottom:1px solid var(--line)}
+  .words dt{font-weight:700}
+  .words dd{margin:4px 0 0;color:var(--soft);font-size:15px}
+  @media(max-width:760px){.door,.words{grid-template-columns:minmax(0,1fr)}.head{padding:40px 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="rh-nav" aria-label="Main">
+    <a class="brand" href="/"><img src="/logo-mark.svg" alt="" width="34" height="34">RepoHunter</a>
+    <div class="rh-links">
+      <a href="/explorer/">3-D Explorer</a>
+      <a href="/learn">Learn</a>
+      <a href="/field-notes/01-token-optimization">Field notes</a>
+      <a class="rh-opt" href="/scoring">Scoring</a>
+      <a class="rh-opt" href="/teams">Teams</a>
+    </div>
+    <div class="rh-acts">
+      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" data-track="nav:github" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+      <a class="rh-cta" href="/install" data-track="nav:install">Install</a>
+    </div>
+  </nav>
+
+  <header class="head">
+    <h1>Your AI wants to install something. <em>Check it first.</em></h1>
+    <p class="sub">AI coding tools pull in other people's code to get the job done. Paste the GitHub link here to see if that code is still looked after and whether you are allowed to use it.</p>
+    <form class="ask" id="ask" autocomplete="off">
+      <label for="q" class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">GitHub link or owner/name</label>
+      <input id="q" name="q" type="text" inputmode="url" placeholder="Paste a GitHub link, like github.com/ollama/ollama" spellcheck="false" autocapitalize="off">
+      <button class="btn primary" type="submit">Check it</button>
+    </form>
+    <p class="tries">Or try one: <button type="button" data-try="ollama/ollama">ollama</button><button type="button" data-try="supabase/supabase">supabase</button><button type="button" data-try="atlanhq/camelot">camelot</button></p>
+    <div class="answer" id="answer" aria-live="polite" hidden></div>
+    <p class="note">Free. Nothing to install and no account. It reads public information from GitHub; it is not a security check.</p>
+  </header>
+
+  <section>
+    <h2>What brings <em>you</em> here?</h2>
+    <p class="sub">Pick the one that sounds like you.</p>
+    <div class="door"><h3>My AI told me to install something</h3>
+      <p>Use the box above. For the reasons behind the answer, read <a href="/is-this-repo-good" data-track="door:check">how to tell if a project is any good</a>.</p></div>
+    <div class="door"><h3>I'm paying for software every month</h3>
+      <p>See <a href="/free" data-track="door:free">free alternatives</a> to 26 paid tools, each one checked the same way.</p></div>
+    <div class="door"><h3>I'm building with AI and I'm new to this</h3>
+      <p>Start with <a href="/learn" data-track="door:learn">the reuse-first path</a>: short guides in plain language, from setting up to putting something online.</p></div>
+    <div class="door"><h3>I want to see what's inside a project</h3>
+      <p>Open <a href="/explorer/" data-track="door:map">the 3-D map</a>. Each building is a file. Choose "Explain this map" for a guided tour.</p></div>
+  </section>
+
+  <section>
+    <h2>Have your AI check <em>every time</em></h2>
+    <p class="sub">You can set RepoHunter up once so your AI tool checks before it builds or installs anything. You don't need a terminal. Paste this to your AI:</p>
+    <div class="saybox">
+      <div class="bar"><span>Say this to your AI</span><button type="button" class="copy" id="saycopy">Copy</button></div>
+      <p id="say">Set up the RepoHunter MCP server using the instructions at https://repohunter.dev/install. From now on, before you build a feature or install a package, use it to check whether a maintained open-source version already exists, and tell me the verdict and the reasons.</p>
+    </div>
+    <p class="note">Your AI tool will ask you to approve the setup. Prefer to do it yourself? <a href="/install">Install options</a>, including one click for Cursor.</p>
+  </section>
+
+  <section>
+    <h2>Words you'll run into</h2>
+    <dl class="words">
+      <div><dt>Repo</dt><dd>Short for repository: a project's folder of code, usually kept on GitHub. <a href="/git-guide">More</a></dd></div>
+      <div><dt>Open source</dt><dd>Code its owner has published for others to read and use, under conditions. <a href="/dont-reinvent">More</a></dd></div>
+      <div><dt>License</dt><dd>The conditions. It says whether you may use the code, and whether you may sell what you build with it. <a href="/reuse-it-right">More</a></dd></div>
+      <div><dt>Dependency</dt><dd>Someone else's code that your project needs in order to run. <a href="/dependency-hell">More</a></dd></div>
+      <div><dt>Maintained</dt><dd>Someone is still fixing bugs and security problems. Abandoned code keeps its problems. <a href="/is-this-repo-good">More</a></dd></div>
+      <div><dt>MCP</dt><dd>A standard plug that lets an AI tool use outside tools such as RepoHunter. <a href="/what-is-mcp">More</a></dd></div>
+    </dl>
+  </section>
+</div>
+<footer class="rh-foot">
+  <div class="rh-foot-in">
+    <div class="rh-foot-grid">
+      <div class="rh-foot-brand"><a class="rh-foot-name" href="/"><img src="/logo-mark.svg" alt="" width="28" height="28">RepoHunter</a><p class="rh-foot-about">Checks what already exists before your AI builds or installs it. Runs on your machine.</p></div>
+      <div><h2>Product</h2><ul><li><a href="/start" aria-current="page">Start here</a></li><li><a href="/install">Install</a></li><li><a href="/scoring">How scoring works</a></li><li><a href="/badge">README badge</a></li><li><a href="/free">Free alternatives</a></li><li><a href="/teams">Team audit</a></li></ul></div>
+      <div><h2>Learn</h2><ul><li><a href="/learn">The reuse-first path</a></li><li><a href="/field-notes/01-token-optimization">Field notes 01</a></li><li><a href="/is-this-repo-good">Is this repo any good?</a></li><li><a href="/what-is-mcp">What is MCP?</a></li><li><a href="/supply-chain-basics">Supply-chain basics</a></li></ul></div>
+      <div><h2>Project</h2><ul><li><a href="https://github.com/bgorzelic/repohunter">GitHub</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/SECURITY.md">Security</a></li><li><a href="/about">About</a></li><li><a href="/brand">Brand</a></li><li><a href="/terms">Terms</a></li></ul></div>
+    </div>
+    <p class="rh-foot-legal"><span>MIT licensed. Built by Brian Gorzelic, AI-assisted.</span><span>A heuristic read of public data, not a security audit.</span></p>
+  </div>
+  <script defer src="/track.js"></script>
+</footer>
+<script>
+(function(){
+  var API="https://img.repohunter.dev";
+  var form=document.getElementById("ask"), q=document.getElementById("q"), out=document.getElementById("answer");
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  // Accepts owner/name or any github.com link; returns "owner/name" or null.
+  function slug(v){
+    v=String(v||"").trim().replace(/^https?:\/\//i,"").replace(/^(www\.)?github\.com\//i,"").replace(/\.git$/i,"").replace(/[?#].*$/,"");
+    var p=v.split("/").filter(Boolean);
+    if(p.length<2) return null;
+    var s=p[0]+"/"+p[1];
+    return /^[\w.\-]+\/[\w.\-]+$/.test(s)?s:null;
+  }
+  var HEAD={GO:"Fine to build on",MAYBE:"Check this first",SKIP:"Avoid, or look for another"};
+  var OPEN=/^(MIT|Apache-2\.0|BSD-2-Clause|BSD-3-Clause|ISC|Unlicense|0BSD|CC0-1\.0)$/;
+  function ageLine(d){
+    if(d.archived) return "<b>Shut down.</b> Its owner has archived it, so nobody is fixing problems.";
+    var t=Date.parse(d.last_push||""); if(isNaN(t)) return "<b>Last update unknown.</b>";
+    var days=Math.max(0,Math.round((Date.now()-t)/864e5));
+    if(days<=45) return "<b>Still looked after.</b> Last updated "+(days<2?"in the last day":days+" days ago")+".";
+    if(days<=365) return "<b>Quiet lately.</b> Last updated about "+Math.round(days/30)+" months ago.";
+    return "<b>Looks abandoned.</b> No updates in over a year.";
+  }
+  function licenseLine(d){
+    var l=d.license||"";
+    if(!l||l==="NOASSERTION"||/^no license$/i.test(l)) return "<b>No clear license.</b> You may not have the right to use it, least of all in something you sell.";
+    if(OPEN.test(l)) return "<b>You can use it.</b> Its license ("+esc(l)+") allows your own and commercial work. Keep the credit notice.";
+    if(/GPL/i.test(l)) return "<b>Usable, with strings.</b> Its license ("+esc(l)+") can require you to share your own code. Read it before you sell something built on it.";
+    return "<b>Read the license.</b> It is "+esc(l)+"; check what it allows before you sell something built on it.";
+  }
+  function show(html){ out.hidden=false; out.innerHTML=html; }
+  function check(s){
+    show('<p class="what">Checking '+esc(s)+'…</p>');
+    fetch(API+"/api/repo/"+s).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(d){
+      var v=HEAD[d.verdict]?d.verdict:"MAYBE";
+      window.rhTrack&&rhTrack("check",v);
+      show('<h2 class="'+v+'">'+HEAD[v]+'</h2>'
+        +'<p class="what">'+esc(d.repo||s)+(d.description?' · '+esc(d.description):'')+'</p>'
+        +'<ul><li>'+ageLine(d)+'</li><li>'+licenseLine(d)+'</li>'
+        +'<li><b>'+(d.stars||0).toLocaleString()+' people have starred it.</b> That shows interest, not quality.</li></ul>'
+        +'<div class="next"><a class="btn ghost sm" data-track="open:report" href="/r/'+esc(d.repo||s)+'">See the full report</a>'
+        +'<a class="btn ghost sm" href="'+esc(d.url||("https://github.com/"+s))+'" target="_blank" rel="noopener">Open on GitHub</a></div>'
+        +'<p class="note">RepoHunter rates it '+esc(d.verdict)+', '+esc((d.scores||{}).overall)+' out of 100. A quick read of public GitHub data, not a security check.</p>');
+    }).catch(function(){
+      window.rhTrack&&rhTrack("check","error");
+      show('<h2>Couldn\u2019t check that one</h2><p class="what">'+esc(s)+' may be private, renamed or misspelled. Only public GitHub projects can be checked here.</p>');
+    });
+  }
+  form.addEventListener("submit",function(e){
+    e.preventDefault();
+    var s=slug(q.value);
+    if(!s){ window.rhTrack&&rhTrack("check","invalid"); show('<h2>That isn\u2019t a GitHub link</h2><p class="what">Paste a link like github.com/owner/name.</p>'); return; }
+    check(s);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-try]"),function(b){
+    b.addEventListener("click",function(){ window.rhTrack&&rhTrack("try"); q.value=b.getAttribute("data-try"); check(q.value); });
+  });
+  var cp=document.getElementById("saycopy");
+  cp.addEventListener("click",function(){
+    var t=document.getElementById("say").textContent;
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){
+      window.rhTrack&&rhTrack("copy","prompt"); cp.textContent="Copied"; cp.classList.add("done"); setTimeout(function(){ cp.textContent="Copy"; cp.classList.remove("done"); },1600);
+    },function(){ var r=document.createRange(); r.selectNodeContents(document.getElementById("say")); var sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); });
+  });
+})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"942706a7f7a74a36b1b326ee7131da37"}'></script>
+</body>
+</html>

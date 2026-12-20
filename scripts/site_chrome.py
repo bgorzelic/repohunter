@@ -40,6 +40,7 @@ NAV_LINKS = [
 
 FOOTER_COLUMNS = [
     ("Product", [
+        ("/start", "Start here"),
         ("/install", "Install"),
         ("/scoring", "How scoring works"),
         ("/badge", "README badge"),
@@ -88,8 +89,8 @@ def nav(path):
         "    " + LOGO_LINK + "\n"
         '    <div class="rh-links">' + links + "\n    </div>\n"
         '    <div class="rh-acts">\n'
-        '      <a class="rh-gh" href="' + REPO + '" aria-label="RepoHunter on GitHub">' + GITHUB_ICON + "<span>GitHub</span></a>\n"
-        '      <a class="rh-cta" href="/install"' + current("/install", path) + ">Install</a>\n"
+        '      <a class="rh-gh" href="' + REPO + '" data-track="nav:github" aria-label="RepoHunter on GitHub">' + GITHUB_ICON + "<span>GitHub</span></a>\n"
+        '      <a class="rh-cta" href="/install" data-track="nav:install"' + current("/install", path) + ">Install</a>\n"
         "    </div>\n"
         "  </nav>"
     )
@@ -111,6 +112,7 @@ def footer(path, note, full_width):
         "    </div>" + note_html + "\n"
         '    <p class="rh-foot-legal">' + FOOTER_LEGAL + "</p>\n"
         "  </div>\n"
+        '  <script defer src="/track.js"></script>\n'
         "</footer>"
     )
 
