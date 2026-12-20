@@ -3,10 +3,21 @@ import json
 from pathlib import Path
 import secrets
 
-from . import _git, _isolated_roots, build_map, refuse_repo_filters
+from . import _REPO_SCOPES, RepoCommandConfig, _git, _isolated_roots, build_map, refuse_repo_filters
 from .decisions import agent_scope
 from .mcp_tools import DEFINITIONS, PATH, _blast, _provenance, schema, valid_args
 from .verify_scope import load_scope, verify
+
+
+def _refuse_remote_commands(root):
+    """A repo can name the program git runs to fetch (partial clones, ssh, credentials). Refuse those entries."""
+    fields = _git(root, 'config', '--list', '--includes', '--show-scope', '--name-only', '-z').decode(errors='replace').split('\0')
+    for scope, key in zip(fields[0::2], fields[1::2]):
+        lowered, last = key.lower(), key.lower().rsplit('.', 1)[-1]
+        if scope in _REPO_SCOPES and ((lowered.startswith('remote.') and last in ('uploadpack', 'receivepack', 'promisor'))
+                                      or lowered in ('extensions.partialclone', 'core.sshcommand', 'core.gitproxy', 'core.askpass')
+                                      or (lowered.startswith('credential.') and last == 'helper')):
+            raise RepoCommandConfig('unsafe remote command configuration')
 
 
 def _identity(root):
@@ -29,9 +40,11 @@ def _identity(root):
         raise ValueError('unexpected Git directory')
     objects = common / 'objects'
     alternates = objects / 'info' / 'alternates'
-    if objects.is_symlink() or alternates.is_symlink() or alternates.exists():
-        raise ValueError('external object store')
+    if (objects.is_symlink() or alternates.parent.is_symlink()
+            or alternates.is_symlink() or alternates.exists()):
+        raise RepoCommandConfig('external object store')
     refuse_repo_filters(root)
+    _refuse_remote_commands(root)
     return [(s.st_dev, s.st_ino) for s in (root.stat(), git.stat(), gitdir.stat(), common.stat())]
 
 
@@ -63,7 +76,11 @@ def checkout_skills(path):
             if not valid_args(args, definitions[name][1]):
                 return {'error': 'invalid_arguments'}
             # Re-check root identity and unsafe Git config (filters etc.) on every call.
-            if _identity(root) != identity:
+            try:
+                current = _identity(root)
+            except RepoCommandConfig:
+                return {'error': 'unsafe_git_config'}
+            if current != identity:
                 return {'error': 'checkout_changed'}
             if name == 'verify_scope':
                 scope = scopes.get(args['scope_id'])

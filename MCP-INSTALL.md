@@ -99,7 +99,9 @@ Set `REPOHUNTER_REPO` to the absolute root of one local Git checkout when starti
 `REPOHUNTER_SNAPSHOT` unset. A conflicting or invalid selection stops startup.
 This mode disables Git network transports and skips GitHub token lookup.
 Use a standalone checkout or a linked worktree with its original metadata. Checkouts that
-borrow objects through Git alternates are refused.
+borrow objects through Git alternates are refused. Repo-local remote commands, credential
+helpers and partial-clone settings also prevent startup. If these settings appear later,
+the tools return `unsafe_git_config`. Use a standalone full clone in that case.
 
 This mode lists only three tools. The client cannot provide a different repository path.
 
