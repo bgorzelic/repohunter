@@ -7,6 +7,9 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [0.6.0] - 2026-12-20
 
+### Changed
+- The CLI and MCP server now share the GitHub connection code in `repohunter_providers.py`. GitHub remains the only supported host.
+
 ### Added
 - Open the [improvement report](https://repohunter.dev/explorer/#improvements) from the 3-D explorer. Inspect static evidence, focus a building, plan or defer work and download the report or plan.
 - Prepare a Build, Review or Explain assignment for any selected file. Add a goal, copy or download Markdown and save a separate scope JSON. Processing stays in your browser.

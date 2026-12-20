@@ -36,7 +36,7 @@ repohunter-artifacts = "repohunter_artifacts:main"
 
 [tool.setuptools]
 packages = ["repohunter_explorer"]
-py-modules = ["repohunter", "repohunter_mcp", "repohunter_agent", "repohunter_artifacts"]
+py-modules = ["repohunter", "repohunter_mcp", "repohunter_agent", "repohunter_artifacts", "repohunter_providers"]
 
 [tool.setuptools.package-data]
 repohunter_explorer = ["static/*.html", "static/*.css", "static/*.js", "*.cjs"]
