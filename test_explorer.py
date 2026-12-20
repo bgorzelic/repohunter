@@ -249,7 +249,9 @@ class Explorer(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         for path, content_type in (('/', 'text/html'), ('/app.js', 'text/javascript'),
-                                   ('/style.css', 'text/css')):
+                                   ('/style.css', 'text/css'), ('/?file=engine.py', 'text/html'),
+                                   ('/recommend.js','text/javascript'), ('/assignment.js','text/javascript'),
+                                   ('/review.js','text/javascript')):
             with urllib.request.urlopen('http://127.0.0.1:%d%s' % (server.server_port, path)) as response:
                 self.assertTrue(response.headers['Content-Type'].startswith(content_type))
                 self.assertGreater(len(response.read()), 100)
@@ -260,7 +262,7 @@ class Explorer(unittest.TestCase):
         self.explorer.export_map(graph, destination)
         self.assertEqual(graph, json.loads((destination / 'api/map').read_text()))
         assets = Path(self.explorer.__file__).parent / 'static'
-        for name in ('index.html', 'app.js', 'style.css'):
+        for name in ('index.html', 'style.css', *self.explorer.VIEWER_SCRIPTS):
             self.assertEqual((assets / name).read_bytes(), (destination / name).read_bytes())
         self.assertIn("script-src 'self'", (destination / '_headers').read_text())
         with self.assertRaises(FileExistsError):
