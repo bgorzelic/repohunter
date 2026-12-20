@@ -1354,7 +1354,7 @@ async function boot() {
           : "",
         scope.parse_errors ? `${scope.parse_errors} files could not be read as code.` : "",
         scope.script_structure_only
-          ? `${scope.script_structure_only} script files are shown without their connections because the required local analysis tool was unavailable.`
+          ? `${scope.script_structure_only} script files are shown without their connections. ${scope.typescript_status || "The required local analysis tool was unavailable."}`
           : "",
         "Not every connection is shown.",
       ]

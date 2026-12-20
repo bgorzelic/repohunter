@@ -246,14 +246,28 @@ def _role(path):
     return 'config'
 
 
-def _typescript(sources):
-    """Use a trusted installed compiler; never execute target application modules."""
+def _typescript_compiler():
+    """Return (node, compiler path, reason). The reason names what is missing and holds no local paths."""
     node, tsc = shutil.which('node'), shutil.which('tsc')
     configured = os.environ.get('REPOHUNTER_TYPESCRIPT')
-    if not node or not (tsc or configured):
-        return None
+    if not node:
+        return None, None, 'Node.js was not found on PATH.'
+    if not (tsc or configured):
+        return None, None, 'No tsc on PATH and REPOHUNTER_TYPESCRIPT is not set.'
     compiler = Path(configured).resolve() if configured else Path(tsc).resolve().parent.parent / 'lib' / 'typescript.js'
-    if not compiler.is_file():
+    if compiler.is_file():
+        return node, compiler, None
+    if configured:
+        return None, None, 'REPOHUNTER_TYPESCRIPT does not point to an existing file.'
+    return None, None, ('The tsc on PATH has no lib/typescript.js. TypeScript 7 and later ship a native compiler '
+                        'without that JavaScript parser API. Install TypeScript 5 or 6 in a folder you trust and '
+                        'set REPOHUNTER_TYPESCRIPT to its lib/typescript.js.')
+
+
+def _typescript(sources):
+    """Use a trusted installed compiler; never execute target application modules."""
+    node, compiler, _ = _typescript_compiler()
+    if not compiler:
         return None
     try:
         helper = resources.files(__package__).joinpath('typescript.cjs')
@@ -370,6 +384,9 @@ def build_map(root):
     external = set()
     unresolved = []
     parser = _typescript(scripts) if scripts else None
+    ts_status = None
+    if scripts and not parser:
+        ts_status = _typescript_compiler()[2] or 'The TypeScript helper failed, timed out or returned no files.'
     if parser:
         by_id = {n['id']: n for n in nodes}
         for record in parser['files']:
@@ -431,6 +448,7 @@ def build_map(root):
                       'script_structure_only': sum(Path(n['id']).suffix in SCRIPT_EXTENSIONS
                                                    and n['analysis'] == 'structure-only' for n in nodes),
                       'typescript_version': parser['version'] if parser else None,
+                      'typescript_status': ts_status,
                       'unresolved_relative': sum(d['reason'] == 'relative-unresolved' for d in unresolved)},
             'limits': [
                 'Static Python and optional TypeScript/JavaScript AST declarations, not calls, execution traces, or test coverage.',

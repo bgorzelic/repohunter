@@ -1,5 +1,6 @@
 """Regression fixtures for source-only TypeScript mapping; no target execution."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 import unittest
@@ -30,6 +31,36 @@ class TypeScriptMap(unittest.TestCase):
         p = self.root / path
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
+
+    def _status_without_compiler(self, tsc_env=None, fake_tsc=True):
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ):
+            os.environ.pop('REPOHUNTER_TYPESCRIPT', None)
+            if tsc_env:
+                os.environ['REPOHUNTER_TYPESCRIPT'] = tsc_env
+            tsc = Path(d, 'pkg', 'bin', 'tsc')
+            tsc.parent.mkdir(parents=True)
+            tsc.write_text('')
+            found = {'node': '/usr/bin/node', 'tsc': str(tsc) if fake_tsc else None}
+            with patch('repohunter_explorer.shutil.which', side_effect=found.get):
+                scope = build_map(self.root)['scope']
+            return scope, d
+
+    def test_tsc_without_parser_api_is_explained_not_silent(self):
+        # TypeScript 7+ has no lib/typescript.js, so the explorer cannot parse scripts with it.
+        scope, tmp = self._status_without_compiler()
+        self.assertIsNone(scope['typescript_version'])
+        self.assertEqual(2, scope['script_structure_only'])
+        self.assertIn('lib/typescript.js', scope['typescript_status'])
+        self.assertIn('REPOHUNTER_TYPESCRIPT', scope['typescript_status'])
+        self.assertNotIn(tmp, scope['typescript_status'])  # static exports are published: no local paths
+
+    def test_missing_configured_compiler_is_explained(self):
+        scope, _ = self._status_without_compiler(tsc_env='/nonexistent/typescript.js')
+        self.assertIn('does not point to an existing file', scope['typescript_status'])
+
+    def test_no_compiler_at_all_is_explained(self):
+        scope, _ = self._status_without_compiler(fake_tsc=False)
+        self.assertIn('No tsc on PATH', scope['typescript_status'])
 
     def test_typescript_files_are_included_and_classified(self):
         graph = build_map(self.root)

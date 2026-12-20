@@ -268,6 +268,12 @@ REPOHUNTER_TYPESCRIPT=/absolute/path/to/typescript/lib/typescript.js \
   python3 -m repohunter_explorer --repo /absolute/path/to/project --port 8770
 ```
 
+TypeScript 7 and later ship a native compiler with no `lib/typescript.js`, so they cannot be used here.
+If `tsc --version` reports 7 or higher, install TypeScript 5 or 6 in a folder you trust (for example
+`npm install --prefix ~/.repohunter-ts typescript@5 --ignore-scripts`) and point `REPOHUNTER_TYPESCRIPT` at
+its `node_modules/typescript/lib/typescript.js`. When no usable compiler is found, the manifest's
+`scope.typescript_status` and the warning above the map say why; they never include local paths.
+
 This path is executable tooling: choose a compiler installation you trust, not a file from an unknown
 repository. Node and compiler packages must already be installed; no network or model is used.
 The helper has a 30-second timeout and 16 MB aggregate source-input budget. Without a working parser,
