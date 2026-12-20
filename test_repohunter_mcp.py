@@ -715,12 +715,41 @@ class VersionsMatch(unittest.TestCase):
     def test_versions_match(self):
         import json, os, re
         here = os.path.dirname(os.path.abspath(__file__))
-        py = re.search(r'^version = "([^"]+)"', open(os.path.join(here, "pyproject.toml")).read(), re.M).group(1)
+        from pathlib import Path
+        py = re.search(r'^version = "([^"]+)"', Path(here, "pyproject.toml").read_text(), re.M).group(1)
         self.assertEqual(mcp.__version__, py)
-        plugin = json.load(open(os.path.join(here, ".claude-plugin", "plugin.json")))
+        plugin = json.loads(Path(here, ".claude-plugin", "plugin.json").read_text())
+        registry = json.loads(Path(here, "server.json").read_text())
+        self.assertEqual(registry['version'], py)
+        self.assertTrue(all(row['version'] == py for row in registry['packages']))
+        for relative in ('README.md', 'MCP-INSTALL.md', 'skills/README.md', 'skills/repohunter/SKILL.md',
+                         'site/index.html', 'site/install.html', 'site/llms.txt', 'site/rh.js', 'scripts/verify_install.py'):
+            pins = re.findall(r'github[.]com/bgorzelic/repohunter@v([0-9.]+)', Path(here, relative).read_text())
+            self.assertEqual(set(pins), {py}, relative)
         self.assertEqual(plugin["version"], py)
         self.assertTrue(any(("@v" + py) in a for a in json.dumps(plugin).split('"')),
                         "plugin install must pin the current release tag")
+
+
+class ResearchTools(unittest.TestCase):
+    def test_research_module_loads_and_dataclasses_work(self):
+        from dataclasses import asdict
+        mod = mcp._rh()
+        cite = mod.Cite(id="x", title="t", type="paper", url="u", year=None, authors=[], source="s")
+        self.assertEqual(asdict(cite)["title"], "t")
+
+    def test_limit_is_clamped(self):
+        self.assertEqual(mcp._limit({"limit": "9999"}, 30), 50)
+        self.assertEqual(mcp._limit({"limit": 0}, 30), 30)
+        self.assertEqual(mcp._limit({"limit": "x"}, 30), 30)
+
+    def test_cache_key_separates_source_sets(self):
+        mod = mcp._rh()
+        self.assertNotEqual(mod._cache_key("q", "wide", 20, "110"), mod._cache_key("q", "wide", 20, "010"))
+
+    def test_results_marked_untrusted(self):
+        out = mcp._research(lambda: {"success": True})
+        self.assertIn("UNTRUSTED", out["_untrusted"])
 
 
 if __name__ == "__main__":

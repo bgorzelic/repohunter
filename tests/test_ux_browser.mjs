@@ -126,3 +126,54 @@ test('inspector leads with a summary, 1-hop focus isolates neighbors, and steppi
       assert.deepEqual(errors, []);
     } finally {await browser.close();}
   });
+
+test('improvement decisions and AI tasks follow the selected file and snapshot',
+  { skip: !url || !library }, async () => {
+    const {readFile} = await import('node:fs/promises');
+    const {chromium} = await import(pathToFileURL(resolve(library)).href);
+    const {browser, page, errors} = await open(chromium, {width: 390, height: 880});
+    try {
+      page.setDefaultTimeout(8000);
+      const download = async selector => {
+        const pending = page.waitForEvent('download');
+        await page.click(selector);
+        return readFile(await (await pending).path(), 'utf8');
+      };
+      await page.click('#review-open');
+      const first = await page.innerText('#review-path');
+      assert.ok(first);
+      assert.ok(await page.isDisabled('#plan-export'));
+      await page.click('#plan-fix');
+      const planned = await download('#plan-export');
+      assert.ok(planned.includes(first) && planned.includes('## Planned'));
+      await page.reload();
+      await page.click('#review-open');
+      assert.match(await page.innerText('#review-count'), /1 planned/);
+      await page.click('#plan-defer');
+      assert.match(await page.innerText('#review-count'), /0 planned · 1 deferred/);
+      await page.click('#plan-defer');
+      assert.ok(await page.isDisabled('#plan-export'));
+      await page.fill('#review-filter', 'no-such-path-383937');
+      assert.equal(await page.locator('#suggestions button').count(), 0);
+      await page.fill('#review-filter', '');
+      await page.click('#review-map');
+      assert.equal(await selectedId(page), first);
+      assert.equal(await page.inputValue('#lens'), 'blast');
+      await page.click('#file-task');
+      await page.fill('#task-goal', 'Propose a regression test');
+      for (const [key, heading] of [['build','Build Assignment'],['review','Review Assignment'],['explain','Owner Explanation']]) {
+        await page.click('[data-assignment="' + key + '"]');
+        const text = await page.inputValue('#task-text');
+        assert.ok(text.includes(first) && text.includes(heading) && text.includes('Propose a regression test'));
+        assert.equal(await download('#task-save'), text);
+      }
+      const scope = JSON.parse(await download('#task-scope'));
+      assert.equal(scope.selected, first);
+      assert.ok((await download('#review-export')).includes(scope.snapshot.head));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.goto(url + '?file=repohunter_explorer%2F__init__.py');
+      await page.waitForSelector('#map[data-lens="blast"]');
+      assert.equal(await selectedId(page), 'repohunter_explorer/__init__.py');
+      assert.deepEqual(errors, []);
+    } finally {await browser.close();}
+  });

@@ -831,5 +831,48 @@ class StoreEvaluationState(unittest.TestCase):
         self.assertNotIn("llm down", ig["error"])
 
 
+class TrendingTests(unittest.TestCase):
+    def test_period_and_language(self):
+        from unittest.mock import patch
+        from urllib.parse import urlsplit, parse_qs
+        with patch.object(rh, 'gh', return_value={'items': []}) as request:
+            rh.search_trending('cli', 'C++', 'weekly', 10)
+        query = parse_qs(urlsplit(request.call_args.args[0]).query)
+        self.assertIn('language:C++', query['q'][0])
+        self.assertIn('pushed:>=', query['q'][0])
+
+    def test_json_to_html(self):
+        import json
+        data = {'repos': [{'name': 'a/b', 'url': 'https://github.com/a/b', 'stars': 22,
+                           'language': 'Python', 'pushed': '2026-12-19'}]}
+        result = rh.generate_report(json.loads(rh.generate_report(data, 'json')), 'html')
+        self.assertIn('<table>', result)
+        self.assertIn('>a/b</a>', result)
+
+
+class HtmlReport(unittest.TestCase):
+    """Repo descriptions are attacker-controlled; the HTML report must not render them as markup."""
+    EVIL = "<img src=x onerror=alert(1)>"
+
+    def _render(self, data):
+        return rh.generate_report(data, "html", title=self.EVIL)
+
+    def test_trending_table_escapes_and_drops_non_https_links(self):
+        out = self._render({"query": "q", "since": "daily", "total": 1, "repos": [
+            {"name": "a/b", "url": "javascript:alert(1)", "stars": 11, "language": None,
+             "pushed": "2026-10-04", "description": self.EVIL}]})
+        self.assertNotIn("<img", out)
+        self.assertIn("href='#'", out)
+        self.assertIn("Content-Security-Policy", out)
+
+    def test_single_repo_and_fallback_escape(self):
+        out = self._render({"repo": self.EVIL, "url": "https://github.com/a/b", "description": self.EVIL,
+                            "resource_fit": {"verdict": "heavy", "note": self.EVIL}})
+        self.assertNotIn("<img", out)
+        self.assertIn("href='https://github.com/a/b'", out)
+        out = self._render({"x": "</pre><script>alert(1)</script>"})
+        self.assertNotIn("<script>", out)
+
+
 if __name__ == "__main__":
     unittest.main()

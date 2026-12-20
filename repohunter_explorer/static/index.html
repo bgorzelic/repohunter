@@ -6,6 +6,9 @@
     <meta name="color-scheme" content="dark" />
     <title>RepoHunter — repository anatomy</title>
     <link rel="stylesheet" href="./style.css" />
+    <script src="./recommend.js" defer></script>
+    <script src="./assignment.js" defer></script>
+    <script src="./review.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -20,6 +23,7 @@
       >
       <span class="product-name">Repository anatomy</span>
       <span class="local">Local · read-only</span>
+      <button id="review-open" class="review-primary" disabled>Improvements</button>
       <button id="download" disabled>Export evidence</button>
     </header>
     <main>
@@ -50,6 +54,7 @@
           <div id="gap-list"></div>
         </details>
       </div>
+      <div id="role-summary" class="role-summary" aria-label="Files by role"></div>
       <div class="toolbar" aria-label="Explorer controls">
         <label class="search"
           >Find a file
@@ -88,7 +93,8 @@
                 <option value="blast">Files connected to my selection</option>
                 <option value="diff">Changed files</option>
                 <option value="hotspots">Where to review testing</option>
-                <option value="authorship">Human vs AI-marked code</option>
+                <option value="authorship">AI markers in Git history</option>
+                <option id="reuse-option" value="reuse" disabled>Shared code · load a comparison</option>
               </select>
               <small id="lens-help" class="control-help">Change what the colors highlight. Read the explanation below.</small>
             </label>
@@ -144,7 +150,7 @@
         </section>
         <aside class="inspector" aria-label="Selected file evidence">
           <div class="inspector-header">
-            <span>File Inspector</span><span id="selection-number">—</span>
+            <span>File Inspector</span><button id="file-task" disabled>AI task</button><span id="selection-number">—</span>
           </div>
           <div id="detail">
             <h2>Start anywhere.</h2>
@@ -168,6 +174,69 @@
           </div>
         </aside>
       </div>
+      <section id="improvements" class="review" aria-labelledby="review-title" hidden>
+        <div class="review-bar">
+          <div>
+            <span class="review-kicker">Improvement report</span>
+            <h2 id="review-title" tabindex="-1">What needs attention?</h2>
+            <p id="review-count"></p>
+          </div>
+          <div class="review-buttons">
+            <button id="review-export">Download report</button>
+            <button id="plan-export" disabled>Download plan</button>
+          </div>
+        </div>
+        <div class="review-grid">
+          <div class="review-left">
+            <label>Find a suggestion
+              <input type="search" id="review-filter" placeholder="File or topic" autocomplete="off">
+            </label>
+            <nav id="suggestions" aria-label="Improvement suggestions"></nav>
+          </div>
+          <article id="review-detail">
+            <div class="review-bar">
+              <code id="review-path"></code>
+              <button id="review-map">Show on map</button>
+            </div>
+            <h3 id="review-issue" tabindex="-1"></h3>
+            <p id="review-impact"></p>
+            <div id="review-facts"></div>
+            <details id="review-evidence">
+              <summary>View source evidence and limits</summary>
+              <p id="review-basis"></p>
+              <ul id="review-lines"></ul>
+              <p>Static imports may miss runtime relationships and indirect tests. Read the code and run relevant tests before deciding.</p>
+            </details>
+            <h4>Suggested change</h4><p id="review-fix"></p>
+            <h4>How to check it</h4><p id="review-check"></p>
+            <div class="review-buttons">
+              <button class="review-primary" id="plan-fix" aria-pressed="false">Plan fix</button>
+              <button id="plan-defer" aria-pressed="false">Defer</button>
+              <button id="task-open" aria-expanded="false" aria-controls="assignment">Prepare AI task</button>
+            </div>
+            <section id="assignment" hidden aria-labelledby="task-title">
+              <h3 id="task-title" tabindex="-1">AI assignment</h3>
+              <p>Choose a role and check the file paths before sharing. Nothing is sent to a model.</p>
+              <div class="review-buttons" role="group" aria-label="Assignment role">
+                <button data-assignment="build" aria-pressed="true">Build</button>
+                <button data-assignment="review" aria-pressed="false">Review</button>
+                <button data-assignment="explain" aria-pressed="false">Explain</button>
+              </div>
+              <label>What should the model accomplish? (optional)
+                <input id="task-goal" maxlength="350" autocomplete="off" placeholder="Describe the outcome you want">
+              </label>
+              <textarea id="task-text" aria-label="Assignment preview" readonly></textarea>
+              <div class="review-buttons">
+                <button id="task-copy" class="review-primary">Copy assignment</button>
+                <button id="task-save">Download task</button>
+                <button id="task-scope">Save scope JSON</button>
+              </div>
+            </section>
+            <p id="review-status" role="status"></p>
+          </article>
+        </div>
+        <p id="review-storage">Decisions stay in this tab for this snapshot. Save the plan to keep a copy. No code is changed.</p>
+      </section>
       <section class="lower">
         <div class="file-section" id="files" tabindex="-1">
           <div class="section-heading">
@@ -178,6 +247,14 @@
             The same evidence, without the camera. File roles are layout
             categories, not quality judgments.
           </p>
+          <label for="file-order">Sort visible files</label>
+          <select id="file-order">
+            <option value="path">File path</option>
+            <option value="importers">Most direct importers</option>
+            <option value="dependencies">Most direct dependencies</option>
+            <option value="lines">Most lines</option>
+          </select>
+          <p id="file-order-note" class="muted">Counts reflect observed static imports within the snapshot.</p>
           <div id="file-list" class="file-list"></div>
         </div>
         <details class="method" id="technical-evidence">
@@ -195,6 +272,29 @@
             calls, or external assets.
           </p>
         </details>
+      </section>
+      <section class="compare" id="compare" aria-labelledby="compare-title">
+        <div class="section-heading">
+          <h2 id="compare-title">Compare snapshots or repositories.</h2>
+          <span id="compare-count" aria-live="polite"></span>
+        </div>
+        <p class="muted" id="compare-scope">
+          Choose a map JSON saved with Export evidence. Your browser compares
+          paths and file hashes locally. Only indexed paths are visible here.
+          A changed hash tells you the bytes changed. Inspect the file to learn why.
+          Paths without a hash in either map are skipped. Find identical files even under different names. Use <code>--reuse</code> on both maps to check partial matches.
+        </p>
+        <div class="compare-controls">
+          <label
+            >Comparison map JSON
+            <input id="compare-file" type="file" accept=".json,application/json" disabled
+          /></label>
+          <button id="compare-clear" type="button" disabled>Clear comparison</button>
+        </div>
+        <p id="compare-status" class="muted" role="status">
+          Waiting for the open snapshot to load.
+        </p>
+        <div id="compare-results" class="compare-results" hidden></div>
       </section>
     </main>
     <footer>

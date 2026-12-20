@@ -22,7 +22,7 @@ import sys
 import tempfile
 import urllib.parse
 
-GIT = "git+https://github.com/bgorzelic/repohunter@v0.4.0"
+GIT = "git+https://github.com/bgorzelic/repohunter@v0.6.0"
 REPO = "bgorzelic/repohunter"
 SCAN_REPO = "camelot-dev/camelot"
 TOOLS = {"evaluate_repo", "find_repos", "portfolio_scan"}

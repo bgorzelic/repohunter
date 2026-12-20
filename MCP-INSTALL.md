@@ -25,7 +25,7 @@ Everything below is for wiring the server up by hand, or for other agents.
 ## The command
 
 ```
-uvx --from git+https://github.com/bgorzelic/repohunter@v0.4.0 repohunter-mcp
+uvx --from git+https://github.com/bgorzelic/repohunter@v0.6.0 repohunter-mcp
 ```
 
 Or run it straight from a clone (works today):
@@ -45,7 +45,7 @@ The config block is the same everywhere — just the file it goes in differs.
   "mcpServers": {
     "repohunter": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/bgorzelic/repohunter@v0.4.0", "repohunter-mcp"],
+      "args": ["--from", "git+https://github.com/bgorzelic/repohunter@v0.6.0", "repohunter-mcp"],
       "env": { "GITHUB_TOKEN": "" }
     }
   }
@@ -59,7 +59,7 @@ From a clone instead, swap the command:
 
 Where that block goes, per client:
 - **Claude Desktop** — Settings → Developer → Edit Config (`claude_desktop_config.json`).
-- **Claude Code** — `claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.4.0 repohunter-mcp`, or a project `.mcp.json`.
+- **Claude Code** — `claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.6.0 repohunter-mcp`, or a project `.mcp.json`.
 - **Cursor** — Settings → MCP → Add, or `.cursor/mcp.json`.
 - **Cline / Roo** — the MCP Servers panel → Configure.
 - **Windsurf** — Settings → Cascade → MCP (`mcp_config.json`).
@@ -74,7 +74,7 @@ isolation (or found it via the Docker MCP Catalog):
 ```
 docker build -t repohunter-mcp .
 ```
-Then point your client at `docker run -i --rm repohunter-mcp` instead of `uvx --from git+https://github.com/bgorzelic/repohunter@v0.4.0 repohunter-mcp`. MCP
+Then point your client at `docker run -i --rm repohunter-mcp` instead of `uvx --from git+https://github.com/bgorzelic/repohunter@v0.6.0 repohunter-mcp`. MCP
 speaks over stdio, so there are no ports to expose.
 
 ## Give your agent the *reflex*, not just the tools
@@ -91,3 +91,28 @@ printf '%s\n' \
  | python3 repohunter_mcp.py
 ```
 You should see the server info and the three skills.
+
+### Optional single-checkout mode
+
+Set `REPOHUNTER_REPO` to the absolute root of one local Git checkout when starting
+`repohunter-mcp`. Use a separate server entry for this mode. Leave
+`REPOHUNTER_SNAPSHOT` unset. A conflicting or invalid selection stops startup.
+This mode disables Git network transports and skips GitHub token lookup.
+Use a standalone checkout or a linked worktree with its original metadata. Checkouts that
+borrow objects through Git alternates are refused. Repo-local remote commands, credential
+helpers and partial-clone settings also prevent startup. If these settings appear later,
+the tools return `unsafe_git_config`. Use a standalone full clone in that case.
+
+This mode lists only three tools. The client cannot provide a different repository path.
+
+1. Call `get_blast_radius` with a repository-relative `file_path` and optionally `depth` from 1 to 3.
+2. Call `agent_scope` with the same `file_path` before editing. To detect changes between calls,
+   pass the previous response's `provenance.map_hash` as `expected_digest`.
+3. Call `verify_scope` with the returned `scope_id`. The server compares the working tree
+   to the saved scope. It keeps the most recent 32 scopes in memory until restart.
+
+Every call re-checks that the checkout root is unchanged and refuses unsafe Git
+configuration such as content filters. The first two tools rebuild the map on each
+request. Large checkouts may take time.
+Paths and metadata can be visible to your MCP client. A scope is advisory and does
+not enforce permissions. Inspect the verification report for excluded and unverifiable files.

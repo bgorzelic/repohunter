@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
-Owner: Brian Gorzelic / bgorzelic. Status: local implementation, not published or deployed.
-Last verified: 2026-12-06. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
+Release guide for v0.6.0, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Run RepoHunter on itself
 
@@ -17,7 +17,65 @@ to skip the browser, `--port N` to insist on a port (it fails rather than fallin
 `--repo PATH` to map another checkout. `python3 -m repohunter_explorer` is equivalent.
 The installed `repohunter explore` command works when the updated package has been installed.
 
-TypeScript/JavaScript connections need a trusted compiler (`tsc` on PATH or `REPOHUNTER_TYPESCRIPT`).
+## Explore a public GitHub project
+
+```sh
+repohunter explore --github https://github.com/bgorzelic/repohunter
+```
+
+You can also enter `--github owner/repo`. The homepage generates this command from the repository
+box. Run it on your computer. Git downloads the default branch anonymously into a temporary
+directory and removes the checkout after mapping. Large repositories may still use significant
+disk space. The clone times out after two minutes. Submodules, earlier history and repository-local
+compilers are unavailable in this mode. Use a full local checkout for history and private projects.
+
+## Compare snapshots
+
+Choose **Export evidence** in the full explorer. After a change, restart the explorer and choose
+the earlier JSON under **Compare snapshots or repositories**. The comparison runs in the browser
+and accepts map v1 exports up to 50 MB. Select an added or changed path to inspect the open file.
+Paths match by name and bytes by SHA-256. A rename can appear as a removal and an addition.
+Missing hashes are skipped. Differences in indexing scope can also change the path list.
+The display limits each group to 500 paths. Exported paths and identifiers may be sensitive.
+
+### Share an offline map and check for shared code
+
+```sh
+repohunter explore --repo ./project-a --reuse --json > a.json
+repohunter explore --repo ./project-b --reuse --json > b.json
+repohunter report a.json --format html -o review.html
+```
+
+Open the HTML file directly. The report includes the viewer and the first map.
+Choose `b.json` under **Compare snapshots or repositories**, then **Show shared code on map**.
+Teal marks an identical nonempty SHA-256 even if the path differs. Amber marks a
+possible partial match. Select a building to see a counterpart. The inspector shows
+one path for an exact match and the strongest observed counterpart for a partial match.
+Exported hashes are supplied evidence. The browser cannot authenticate them.
+
+Exact comparisons work on existing maps. Optional `--reuse` samples tracked, included
+source files. It normalizes whitespace and skips common comments and trivial lines.
+It retains up to 256 distinct SHA-256 values for overlapping five-line windows per file,
+using the first 262,144 characters and 10,000 lines. The map stops adding samples at
+16 MB of input or after reaching 150,000 hashes. Both maps need the same method.
+Three shared windows flag a candidate. Windows appearing in more than 16 comparison
+files are ignored. A template or library can match. These results establish neither
+originality nor copying direction, authorship or license. Changes can escape detection.
+Only share a map or report after reviewing paths, metadata and hashes. Partial hashes
+can reveal the presence of known code. No comparison file is uploaded by the viewer.
+
+## Enable script imports
+
+TypeScript/JavaScript connections need Node and the TypeScript JavaScript API.
+Some native `tsc` installations omit `lib/typescript.js`. Install a compatible copy once
+outside your checkout without changing your global compiler.
+
+```sh
+npm install --prefix ~/.repohunter/typescript --ignore-scripts typescript@5.9.3
+```
+
+The explorer checks `REPOHUNTER_TYPESCRIPT` first. An explicit missing path disables parsing.
+Otherwise it checks the compiler beside `tsc` and then the dedicated installation above.
 If none is installed but the repo has its own `node_modules/typescript` (searched three folders deep),
 the explorer says so and does not run it: that compiler is code from the repository being mapped.
 Pass `--trust-repo-typescript` to use it anyway.
@@ -54,6 +112,13 @@ files to review for testing (Untested hotspots). **Draw linking lines** controls
 Each control has a linked explanation. The larger-file option is a review prompt, not proof of
 missing tests. Detailed parser limitations and provenance remain in **Technical evidence**, closed
 by default; the main warning still states that the picture is partial and names missing code types.
+
+## Review the most connected files
+
+Use the role inventory above the map to filter the included files. In the file
+list, sort by direct importers, direct dependencies, or physical lines. Import
+counts are distinct files in the observed static graph, and files without AST
+analysis display “Not analyzed” in the import-based sorts.
 
 ## What the view means
 
@@ -118,15 +183,20 @@ says when the selected file itself is filtered out. Labels whose anchor leaves t
   A test counts as a direct test only if it has a runtime-visible import of the file and declares no
   `vi.mock`/`jest.mock` for it. Tests that mock the file are listed separately in the inspector; a mock
   may be partial, so read the test before relying on either list.
-- **Human vs AI-marked code:** per-file line counts from `git blame -w -M` of the working copy (honoring
+- **AI markers in Git history:** per-file line counts from `git blame -w -M` of the working copy (honoring
   `.git-blame-ignore-revs`), joined to commit metadata. A commit is *AI-marked* when its author,
   `Co-authored-by:` or `Generated with` line names a known AI tool (see `AI_MARKER`). Lines are `ai`
   (marked commit), `human` (commit before the repo's first marker), `unmarked` (no marker, but made after
   markers began, so not proven human), `bot` or `unknown` (uncommitted, shallow-clone boundary, beyond
   the 50,000-commit cap). Purple: at least half of attributed lines AI-marked; amber: some; slate:
-  unmarked after markers began; blue: human era only; gray: no evidence. Only counts and the first-marker
-  date are exported, never author names or emails.
-  This is commit-metadata evidence, not detection. It can undercount (AI code committed without a marker)
+  unmarked after markers began; blue: no AI marker in earlier history; gray: no evidence. The inspector also shows
+  self-reported tool and model labels from allowlisted Git trailers, such as
+  `AI-Tool: Codex`, `AI-Model: gpt-4o` and versioned Claude co-author labels.
+  `Human-Reviewed: yes` declares human involvement only. Conflicting labels are flagged.
+  Counts in the inspector refer to commits associated with surviving lines. Repository counts
+  cover scanned history. Raw identities and commit messages are excluded from these fields.
+  No marker proves which model wrote a line. The legacy `human` field refers to timing.
+  The view can undercount (AI code committed without a marker)
   and overcount (a marked commit may contain human edits). Blame is capped at 60 seconds (remaining
   files get no evidence).
 - **Large files** checkbox: known-AST Engine/Interface/Tools files over 100 physical lines and without
@@ -143,7 +213,7 @@ importers. Other direct neighbors are read-only. The explicit exception order pr
 fallback. Unknown or unread selections receive no automatic writable paths.
 Tests that mock the selection or import only its types are read-only neighbors, never writable and
 never part of the suggested test command. Literal `import("…")` callers count as importers and are
-labelled dynamic; declaration-level `import type` / `export type` rows are labelled type-only. Computed imports and `require()` stay unmapped.
+labelled dynamic; declaration-level `import type` / `export type` rows are labelled type-only. Literal `require("…")` calls are labelled `require`; computed imports and computed `require()` stay unmapped.
 
 These are **advisory documents**, not a sandbox, agent permission configuration, or authority to edit.
 The brief does not create a branch/worktree or execute anything. Revalidate HEAD, snapshot identity and
@@ -245,7 +315,7 @@ Excluded paths/reasons are recorded. This scope is conservative, not a general s
 paths or identifiers may be sensitive. Review the manifest before sharing or publishing it.
 
 HTML/CSS/shell/docs appear as structural nodes only. Dynamic imports, aliases resolved at runtime,
-package search-path overrides, external packages, and unsupported languages are not analyzed.
+package search-path overrides other than `baseUrl`/`paths`, external packages, and unsupported languages are not analyzed.
 Unresolved module names are metadata, not verified installed dependencies. Parse errors are
 explicit and produce no import evidence for that file. No repository code is imported or executed.
 
@@ -254,27 +324,46 @@ explicit and produce no import evidence for that file. No repository code is imp
 Includes `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`. The optional Node helper receives
 only already-filtered text over stdin. It calls the TypeScript compiler's syntax parser, never loads
 project tsconfig/plugins or target application modules, and returns identifiers and declarations only.
-Compiler discovery uses the installed `tsc` location, or an explicitly configured trusted compiler:
+See [Enable script imports](#enable-script-imports) for discovery order. To specify the compiler explicitly, run
 
 ```sh
 REPOHUNTER_TYPESCRIPT=/absolute/path/to/typescript/lib/typescript.js \
   python3 -m repohunter_explorer --repo /absolute/path/to/project --port 8770
 ```
 
+If a native TypeScript 7 installation lacks `lib/typescript.js`, use the
+[dedicated compiler setup](#enable-script-imports). The map warning and
+`scope.typescript_status` report compiler problems and suggest the setup command when the JS API is missing.
+They omit local file paths.
+`scope.script_budget_skipped` counts files beyond the aggregate script input budget.
+Reinstalling TypeScript cannot recover files beyond that limit.
+
 This path is executable tooling: choose a compiler installation you trust, not a file from an unknown
 repository. Node and compiler packages must already be installed; no network or model is used.
 The helper has a 30-second timeout and 16 MB aggregate source-input budget. Without a working parser,
 script nodes still appear as structure-only and the warning explains the gap.
 
-Resolution only links unambiguous included relative paths, including NodeNext `.js` → `.ts`/`.tsx`,
+Resolution only links unambiguous included paths, including NodeNext `.js` → `.ts`/`.tsx`,
 `.mjs` → `.mts`, `.cjs` → `.cts`, extensionless and directory-index candidates. Ambiguous paths remain
-unresolved rather than guessing compiler precedence. It does not load tsconfig aliases, package
-exports or node_modules. `require()` calls and `import()` expressions are not resolved. Re-export
-arcs are labelled separately; type-only imports are static declarations, not runtime usage.
+unresolved rather than guessing compiler precedence. Besides relative paths, aliases resolve through
+`compilerOptions.baseUrl` and `compilerOptions.paths` of the nearest tracked `tsconfig.json` or
+`jsconfig.json` (a `tsconfig.json` wins over `jsconfig.json` in the same folder). The config is read
+as plain data: comments and trailing commas are tolerated, nothing is executed, and plugins are
+ignored. A relative `extends` is followed only when its target is a tracked, non-symlink file inside
+the repository; package `extends`, project references, `package.json` `imports`/`exports` and
+node_modules are not loaded. Exact aliases take priority over wildcard patterns. The longest matching prefix wins.
+Targets are tried in order. The first matching target must point to exactly one included file.
+When no pattern matches, the resolver checks `baseUrl`. Config inheritance is bounded to 10
+levels and 64 distinct configs per root.
+The explorer shows literal CommonJS calls as `require` edges. It skips these calls in files
+that declare their own `require` binding and skips computed `require()` or `import()` targets. Re-export arcs are labelled separately; type-only imports are static declarations, not
+runtime usage.
 
 Manifest additions: `scope` records omitted source-type counts, structural files, parse failures,
-script-parser gaps, compiler version and unresolved-relative count; `unresolved_imports` records
-source/specifier/line/reason. The warning above the controls displays these limits even on filtered
+script-parser gaps, compiler version, unresolved-relative and unresolved-alias counts and `alias_configs`
+(configs in use, unreadable configs, `extends` not followed); `unresolved_imports` records
+source/specifier/line/reason, where an alias reason is `alias-target-not-included` (a `paths` pattern
+matched but no included file) or `alias-ambiguous` (several included files matched). The warning above the controls displays these limits even on filtered
 views. Counts concern indexed scope plus eligible untracked metadata: ignored files are not inventoried. Exclusion
 does not necessarily mean missing language support; privacy, symlink and size rules also apply.
 
@@ -362,3 +451,30 @@ to share; review it before exposing it even to another local agent.
 
 For the first recorded demonstration, show the snapshot identity, select the MCP module, follow an
 observed incoming import, inspect a test file without claiming coverage, and end at the explicit limits.
+
+## Improvements and AI assignments
+
+1. Open **Improvements** in the header. Search by file or topic. Each suggestion explains a
+   possible impact, the evidence behind it, a next step and an acceptance check.
+2. **Show on map** clears filters and focuses the file and its direct neighbors. **AI task** in
+   the inspector also works for files with no automatic suggestion.
+3. Choose **Plan fix** or **Defer**. Decisions use session storage per repository, commit and map
+   digest. Reloading in the same tab restores them if storage is available. Use **Download plan**
+   to retain decisions. Deferred items are labeled for reference. **Download report** includes
+   every suggestion even when search filters the list.
+4. **Prepare AI task** opens an editable goal and a preview. Build describes a scoped change,
+   Review asks for a read-only check, and Explain requests a project-owner summary. The generated
+   Markdown can be copied or saved. Save the original scope JSON separately before making changes.
+   These controls do not contact any model, grant file access, run tests or apply patches.
+5. Review paths, evidence and your goal before sharing. An assignment references files by path.
+   Provide the matching source separately when needed. Recheck the snapshot and use
+   [verify-scope](#verify-a-change-against-a-saved-scope) on an isolated change. Missing or empty
+   write scope calls for a read-only response.
+
+### How priorities work
+
+The viewer offers at most one suggestion per file. Parse errors come first, followed by analyzed
+code with importers and no observed direct test import, then files that import locally changed
+dependencies, then files with at least five distinct importers. Five is a display heuristic.
+Within a group, more importers sort first, followed by path. Static references do not establish
+actual coverage, user impact, bugs or runtime behavior. A blank list can reflect incomplete analysis.

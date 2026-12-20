@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "repohunter"
-version = "0.4.0"
+version = "0.6.0"
 description = "Reuse, don't reinvent — the reuse-first scout for open source. Evaluate repos for your project and your machine, then plan the integration."
 readme = "README.md"
 license = { text = "MIT" }
@@ -36,7 +36,7 @@ repohunter-artifacts = "repohunter_artifacts:main"
 
 [tool.setuptools]
 packages = ["repohunter_explorer"]
-py-modules = ["repohunter", "repohunter_mcp", "repohunter_agent", "repohunter_artifacts"]
+py-modules = ["repohunter", "repohunter_mcp", "repohunter_agent", "repohunter_artifacts", "repohunter_providers"]
 
 [tool.setuptools.package-data]
 repohunter_explorer = ["static/*.html", "static/*.css", "static/*.js", "*.cjs"]

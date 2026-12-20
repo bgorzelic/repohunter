@@ -15,12 +15,17 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import webbrowser
 from .decisions import annotate, agent_scope
+from .tsconfig import AliasResolver
+from .provenance import parse_declarations
+from .fingerprints import fingerprints
 
 MAX_BYTES = 512_000
 MAX_FILES = 4000
+SCRIPT_BUDGET_BYTES = 16_000_000
 SCRIPT_EXTENSIONS = {'.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts'}
 SOURCE_EXTENSIONS = SCRIPT_EXTENSIONS | {'.py', '.rs', '.go', '.java', '.kt', '.swift', '.rb', '.php', '.c', '.cpp', '.h', '.vue', '.svelte'}
 EXTENSIONS = {'.py', '.html', '.css', '.md', '.toml', '.yml', '.yaml', '.sh'} | SOURCE_EXTENSIONS  # non-Python, non-script sources are structure-only
@@ -29,6 +34,7 @@ PRIVATE = {'data', '.cache', '.git', '.claude', '.agents', 'node_modules', 'buil
 FEATURE_FILES = ('repohunter_explorer/__init__.py', 'repohunter_explorer/__main__.py',
                  'repohunter_explorer/static/index.html', 'repohunter_explorer/static/app.js',
                  'repohunter_explorer/static/style.css', 'repohunter_explorer/typescript.cjs',
+                 'repohunter_explorer/tsconfig.py', 'test_explorer_tsconfig.py',
                  'test_explorer.py', 'test_explorer_typescript.py', 'test_explorer_geometry.py',
                  'tests/test_map_geometry.cjs', 'tests/test_explorer_browser.mjs',
                  'tests/TEST_PLAN.md', 'docs/explorer.md')
@@ -54,7 +60,7 @@ def _analyzer_id():
     """Identity of the extraction code: editing the parser changes evidence without changing file bytes."""
     files = resources.files(__package__)
     return hashlib.sha256(b'\0'.join(files.joinpath(name).read_bytes()
-                                      for name in ('__init__.py', 'typescript.cjs'))).hexdigest()
+                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py', 'provenance.py', 'fingerprints.py'))).hexdigest()
 
 
 def map_digest(nodes, edges, analyzer, typescript_version):
@@ -79,13 +85,26 @@ class RepoCommandConfig(OSError):
     """The repository's own git config defines a command git would run while mapping it."""
 
 
-def _git_env():
-    return dict(os.environ, GIT_OPTIONAL_LOCKS='0')
+# Blame workers also need the anonymous Git environment. Leave unrelated local
+# checkouts alone so their global ignore rules still apply.
+_isolated_roots = set()
+
+
+def _git_env(root):
+    if root not in _isolated_roots:
+        return dict(os.environ, GIT_OPTIONAL_LOCKS='0')
+    return dict(_anonymous_env(), GIT_ALLOW_PROTOCOL="")
+
+
+def _anonymous_env():
+    return dict(PATH=os.environ.get('PATH', os.defpath), GIT_OPTIONAL_LOCKS='0',
+                GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+                GIT_TERMINAL_PROMPT='0', GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='https')
 
 
 def _git(root, *args):
     return subprocess.check_output(['git', *_GIT_NO_EXEC, '-C', str(root), *args],
-                                   stderr=subprocess.DEVNULL, env=_git_env())
+                                   stderr=subprocess.DEVNULL, env=_git_env(root))
 
 
 def refuse_repo_filters(root):
@@ -145,23 +164,35 @@ def _classify_commits(root):
     'unmarked' means no marker, but made on/after the repo's first marked commit, so it cannot be
     called human. Author names are matched, never kept.
     """
-    raw = _git(root, 'log', '--no-show-signature', f'--max-count={MAX_COMMITS}', '--format=%x1e%H%x1f%at%x1f%an <%ae>%x1f%B').decode(
-        'utf-8', 'replace')
-    parsed = []
-    for record in raw.split('\x1e'):
-        if not record.strip():
-            continue
-        sha, when, author, body = record.split('\x1f', 3)
+    # NUL separates fields even if commit messages contain other control characters.
+    raw = _git(root, 'log', '--no-show-signature', f'--max-count={MAX_COMMITS}', '-z',
+               '--format=%H%x00%at%x00%an <%ae>%x00%B%x00%(trailers:only)').decode('utf-8', 'replace')
+    fields = iter(raw.split('\0'))
+    parsed, declarations = [], {}
+    for sha, when, author, body, trailers in zip(fields, fields, fields, fields, fields):
+        declaration = parse_declarations(trailers)
+        if any(declaration.values()):
+            declarations[sha] = declaration
         marked = [line for line in body.splitlines()
                   if line.lower().startswith('co-authored-by:') or 'generated with' in line.lower()]
-        is_ai = bool(AI_MARKER.search(author) or any(AI_MARKER.search(line) for line in marked))
-        parsed.append((sha.strip(), int(when), is_ai, bool(BOT_AUTHOR.search(author)) and not is_ai))
+        is_ai = bool(declaration['tools'] or declaration['models'] or AI_MARKER.search(author)
+                     or any(AI_MARKER.search(line) for line in marked))
+        parsed.append((sha, int(when), is_ai, bool(BOT_AUTHOR.search(author)) and not is_ai))
     era_start = min((when for _, when, is_ai, _ in parsed if is_ai), default=None)
     classes = {}
     for sha, when, is_ai, is_bot in parsed:
         classes[sha] = ('ai' if is_ai else 'bot' if is_bot
                         else 'unmarked' if era_start is not None and when >= era_start else 'human')
-    return classes, era_start
+    return classes, era_start, declarations
+
+
+def _summary(records):
+    """Count declarations once per commit, regardless of how many lines remain."""
+    rows = list(records)
+    return {'tools': dict(Counter(name for r in rows for name in r['tools'])),
+            'models': dict(Counter(name for r in rows for name in r['models'])),
+            'human_involvement': sum(r['human'] for r in rows),
+            'conflicts': sum(r['conflict'] for r in rows)}
 
 
 def _blame_counts(root, path):
@@ -184,13 +215,13 @@ def _blame_counts(root, path):
 
 def _git_timeout(root, seconds, *args):
     return subprocess.check_output(['git', *_GIT_NO_EXEC, '-C', str(root), *args],
-                                   stderr=subprocess.DEVNULL, env=_git_env(), timeout=seconds)
+                                   stderr=subprocess.DEVNULL, env=_git_env(root), timeout=seconds)
 
 
 def _authorship(root, nodes):
     """Add per-file line counts: ai, human, unmarked, bot, unknown. Counts only; no identities leave Git."""
     try:
-        classes, era_start = _classify_commits(root)
+        classes, era_start, declarations = _classify_commits(root)
         shallow = _git(root, 'rev-parse', '--is-shallow-repository').decode().strip() == 'true'
     except (subprocess.CalledProcessError, OSError):
         return {'available': False, 'ai_commits': 0, 'commits_scanned': 0, 'shallow': False,
@@ -219,10 +250,14 @@ def _authorship(root, nodes):
                 kind = classes.get(sha)  # None: uncommitted or beyond the commit cap
                 lines['unknown' if kind is None or (shallow and sha in boundary) else kind] += n
             node['authorship'] = lines
+            retained = [declarations[sha] for sha in counts
+                        if sha in declarations and not (shallow and sha in boundary)]
+            if retained:
+                node['declarations'] = _summary(retained)
     ai = sum(k == 'ai' for k in classes.values())
     in_era = ai + sum(k == 'unmarked' for k in classes.values())
     return {'available': True, 'ai_commits': ai, 'commits_scanned': len(classes), 'shallow': shallow,
-            'unattributed_files': unattributed,
+            'unattributed_files': unattributed, 'declarations': _summary(declarations.values()),
             'era_start': datetime.fromtimestamp(era_start, timezone.utc).date().isoformat()
             if era_start is not None else None,
             'era_marker_rate': round(ai / in_era, 3) if in_era else None}
@@ -246,14 +281,42 @@ def _role(path):
     return 'config'
 
 
+def _trusted_compiler():
+    """Prefer an explicit API, then a global JS compiler, then the dedicated user install."""
+    configured = os.environ.get('REPOHUNTER_TYPESCRIPT')
+    if configured:
+        compiler = Path(configured).resolve()
+        return compiler if compiler.is_file() else None
+    tsc = shutil.which('tsc')
+    if tsc:
+        compiler = Path(tsc).resolve().parent.parent / 'lib' / 'typescript.js'
+        if compiler.is_file():
+            return compiler
+    compiler = Path.home() / '.repohunter/typescript/node_modules/typescript/lib/typescript.js'
+    return compiler if compiler.is_file() else None
+
+
+def _typescript_compiler():
+    """Return (node, compiler path, reason). The reason names what is missing and holds no local paths."""
+    node = shutil.which('node')
+    if not node:
+        return None, None, 'Node.js was not found on PATH.'
+    compiler = _trusted_compiler()
+    if compiler:
+        return node, compiler, None
+    setup = 'Run: npm install --prefix ~/.repohunter/typescript --ignore-scripts typescript@5.9.3'
+    if os.environ.get('REPOHUNTER_TYPESCRIPT'):
+        return None, None, 'REPOHUNTER_TYPESCRIPT does not point to an existing file.'
+    if shutil.which('tsc'):
+        return None, None, ('The tsc on PATH has no lib/typescript.js: TypeScript 7 and later ship a native compiler '
+                            'without that JavaScript parser API. ' + setup)
+    return None, None, 'No tsc on PATH and REPOHUNTER_TYPESCRIPT is not set. ' + setup
+
+
 def _typescript(sources):
     """Use a trusted installed compiler; never execute target application modules."""
-    node, tsc = shutil.which('node'), shutil.which('tsc')
-    configured = os.environ.get('REPOHUNTER_TYPESCRIPT')
-    if not node or not (tsc or configured):
-        return None
-    compiler = Path(configured).resolve() if configured else Path(tsc).resolve().parent.parent / 'lib' / 'typescript.js'
-    if not compiler.is_file():
+    node, compiler, _ = _typescript_compiler()
+    if not node or not compiler:
         return None
     try:
         helper = resources.files(__package__).joinpath('typescript.cjs')
@@ -268,12 +331,8 @@ def _typescript(sources):
         return None
 
 
-def _script_target(source, specifier, included):
-    if not specifier.startswith(('./', '../')):
-        return None
-    base = posixpath.normpath(posixpath.join(posixpath.dirname(source), specifier))
-    if base.startswith('../') or base.startswith('/'):
-        return None
+def _script_matches(base, included):
+    """Included script files a module path could name, before any ambiguity rule."""
     suffix = Path(base).suffix
     replacements = {'.js': ('.ts', '.tsx'), '.jsx': ('.tsx',), '.mjs': ('.mts',), '.cjs': ('.cts',)}
     candidates = [base]
@@ -282,12 +341,55 @@ def _script_target(source, specifier, included):
     elif not suffix:
         candidates += [base + ext for ext in sorted(SCRIPT_EXTENSIONS)]
         candidates += [base + '/index' + ext for ext in sorted(SCRIPT_EXTENSIONS)]
-    matches = {p for p in candidates if p in included}
+    return {p for p in candidates if p in included}
+
+
+def _script_target(source, specifier, included):
+    if not specifier.startswith(('./', '../')):
+        return None
+    base = posixpath.normpath(posixpath.join(posixpath.dirname(source), specifier))
+    if base.startswith('../') or base.startswith('/'):
+        return None
+    matches = _script_matches(base, included)
     # Ambiguity is not evidence. Do not guess TypeScript/project-specific precedence.
     return next(iter(matches)) if len(matches) == 1 else None
 
 
-def build_map(root):
+def _resolve_script(source, specifier, included, aliases=None):
+    """Return ``(target, reason)``; reason names why an import stayed unresolved."""
+    if specifier.startswith('.'):
+        target = _script_target(source, specifier, included)
+        return target, None if target else 'relative-unresolved'
+    bases, matched = aliases.candidates(source, specifier) if aliases else ([], False)
+    for base in bases:
+        found = _script_matches(base, included)
+        if found:
+            return (next(iter(found)), None) if len(found) == 1 else (None, 'alias-ambiguous')
+    return None, 'alias-target-not-included' if matched else 'package-or-alias-not-resolved'
+
+
+def _alias_resolver(root, tracked):
+    """tsconfig/jsconfig reader limited to tracked, non-private, non-symlink JSON inside the repository."""
+    def allowed(path):
+        p = Path(path)
+        return (p.suffix == '.json' and not set(p.parts) & PRIVATE
+                and not any(word in p.name.lower() for word in ('secret', 'credential', '.env', '.key')))
+    names = {p for p in tracked if p and allowed(p)}
+
+    def read(path):
+        target = root / path
+        try:
+            if any(parent.is_symlink() for parent in [target, *target.parents] if parent != root):
+                return None
+            if not target.is_file() or root not in target.resolve().parents or target.stat().st_size > MAX_BYTES:
+                return None
+            return target.read_text(encoding='utf-8')
+        except (OSError, UnicodeError):
+            return None
+    return AliasResolver(names, read)
+
+
+def build_map(root, *, reuse=False):
     """Map current working files, recording hashes rather than exporting file contents."""
     root = Path(root).resolve()
     refuse_repo_filters(root)
@@ -298,7 +400,8 @@ def build_map(root):
     paths = sorted(set(filter(None, tracked)) | {p for p, xy in statuses.items() if xy == '??'} |
                    {p for p in FEATURE_FILES if (root / p).is_file()})
     nodes, excluded, trees, scripts = [], [], {}, []
-    script_bytes = 0
+    script_bytes = budget_skipped = 0
+    reuse_bytes = reuse_skipped = reuse_count = 0
     for path in paths[:MAX_FILES]:
         p = Path(path)
         if (set(p.parts) & PRIVATE or any(word in p.name.lower() for word in
@@ -333,12 +436,22 @@ def build_map(root):
                 'sha256': hashlib.sha256(raw).hexdigest(), 'symbols': [],
                 'modified': path in changed or path not in tracked,
                 'analysis': 'structure-only'}
+        if reuse and p.suffix in SOURCE_EXTENSIONS and path in tracked:
+            # Limit input work and the resulting JSON independently.
+            if reuse_bytes + len(raw) > SCRIPT_BUDGET_BYTES or reuse_count >= 150_000:
+                reuse_skipped += 1
+            else:
+                node['fingerprints'] = fingerprints(text)
+                reuse_bytes += len(raw)
+                reuse_count += len(node['fingerprints'])
         node['git_xy'] = statuses.get(path, '  ')
         node['git_status'] = 'Untracked' if path not in tracked else 'Modified' if path in statuses else 'Clean'
         if p.suffix in SCRIPT_EXTENSIONS:
             script_bytes += len(raw)
-            if script_bytes <= 16_000_000:
+            if script_bytes <= SCRIPT_BUDGET_BYTES:
                 scripts.append({'path': path, 'text': text})
+            else:
+                budget_skipped += 1
         if p.suffix == '.py':
             try:
                 tree = ast.parse(text)
@@ -370,6 +483,14 @@ def build_map(root):
     external = set()
     unresolved = []
     parser = _typescript(scripts) if scripts else None
+    reasons = []
+    if scripts and not parser:
+        reasons.append(_typescript_compiler()[2] or 'The TypeScript helper failed or timed out.')
+    if budget_skipped:
+        reasons.append(f'{budget_skipped} script {"file" if budget_skipped == 1 else "files"} exceeded the '
+                       f'{SCRIPT_BUDGET_BYTES:,}-byte input budget.')
+    ts_status = ' '.join(reasons) or None
+    aliases = _alias_resolver(root, tracked)
     if parser:
         by_id = {n['id']: n for n in nodes}
         for record in parser['files']:
@@ -377,16 +498,14 @@ def build_map(root):
             node['analysis'] = 'parse-error' if record.get('error') else 'typescript-ast'
             node['symbols'] = record['symbols']
             for declaration in record['imports']:
-                target = _script_target(node['id'], declaration['specifier'], by_id)
+                target, reason = _resolve_script(node['id'], declaration['specifier'], by_id, aliases)
                 if target and target != node['id']:
                     edges.append({'source': node['id'], 'target': target, 'line': declaration['line'],
                                   'kind': declaration['kind'], 'evidence': 'typescript-ast'})
                     if declaration.get('type_only') is True:
                         edges[-1]['type_only'] = True  # erased at compile time; still a declaration
                 elif not target:
-                    unresolved.append({'source': node['id'], **declaration,
-                                       'reason': 'relative-unresolved' if declaration['specifier'].startswith('.')
-                                       else 'package-or-alias-not-resolved'})
+                    unresolved.append({'source': node['id'], **declaration, 'reason': reason})
     for source, tree in trees.items():
         package = source[:-3].replace('/', '.').split('.')[:-1]
         for item in ast.walk(tree):
@@ -431,13 +550,17 @@ def build_map(root):
                       'script_structure_only': sum(Path(n['id']).suffix in SCRIPT_EXTENSIONS
                                                    and n['analysis'] == 'structure-only' for n in nodes),
                       'typescript_version': parser['version'] if parser else None,
-                      'unresolved_relative': sum(d['reason'] == 'relative-unresolved' for d in unresolved)},
+                      'typescript_status': ts_status,
+                      'script_budget_skipped': budget_skipped,
+                      'unresolved_relative': sum(d['reason'] == 'relative-unresolved' for d in unresolved),
+                      'unresolved_alias': sum(d['reason'].startswith('alias-') for d in unresolved),
+                      'alias_configs': dict(aliases.stats)},
             'limits': [
                 'Static Python and optional TypeScript/JavaScript AST declarations, not calls, execution traces, or test coverage.',
-                'TypeScript/JavaScript needs Node and a trusted installed compiler (tsc or REPOHUNTER_TYPESCRIPT). No project code, plugins or tsconfig are executed.',
-                'Only unambiguous included relative script imports resolve; package aliases and tsconfig paths are not resolved.',
+                'TypeScript/JavaScript needs Node and a trusted installed compiler (tsc or REPOHUNTER_TYPESCRIPT). No project code or plugins are executed; tsconfig/jsconfig files are read as plain JSON data.',
+                'Only unambiguous included script imports resolve: relative paths, and baseUrl/paths aliases from the nearest tsconfig.json or jsconfig.json (relative extends inside tracked files only). Package extends, project references, package.json imports/exports and node_modules are not resolved; anything else stays under unresolved_imports with its reason.',
                 'HTML, CSS, shell and docs are structure-only. Unsupported source types and parser gaps are reported above the map.',
-                'Literal import() and vi.mock/jest.mock targets are labelled; computed imports, require(), runtime resolution, generated code and external packages are not mapped.',
+                'Literal import(), require(\'literal\') and vi.mock/jest.mock targets are labelled; computed imports or require(), runtime resolution, generated code and external packages are not mapped.',
                 'Layout groups are presentation rules; building height is line count, not code quality.',
                 'Only allowlisted Git-indexed text plus explicit new explorer files are read; eligible untracked paths are metadata-only.',
                 'File paths, identifiers and hashes are exported; source bodies and exception text are not.',
@@ -447,6 +570,8 @@ def build_map(root):
     graph['scope']['untracked_metadata'] = sum(n['analysis'] == 'untracked-metadata' for n in nodes)
     graph['scope']['deleted_paths'] = sum('D' in xy for xy in statuses.values())
     graph['scope']['authorship'] = _authorship(root, nodes)
+    if reuse:
+        graph['scope']['reuse'] = {'method': 'lines-v1', 'hashes': reuse_count, 'skipped': reuse_skipped}
     annotate(graph)
     graph['agent_scopes'] = {}
     for node in nodes:
@@ -462,12 +587,15 @@ SECURITY_POLICY = ("default-src 'self'; connect-src 'self'; script-src 'self'; s
                    "base-uri 'none'; form-action 'none'")
 
 
+VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'review.js')
+
+
 def export_map(graph, destination):
     """Write an offline-hostable demo, refusing to overwrite an existing directory."""
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=False)
     assets = resources.files(__package__).joinpath('static')
-    for name in ('index.html', 'app.js', 'style.css'):
+    for name in ('index.html', 'style.css', *VIEWER_SCRIPTS):
         (destination / name).write_bytes(assets.joinpath(name).read_bytes())
     (destination / 'api').mkdir()
     (destination / 'api/map').write_text(json.dumps(graph, ensure_ascii=True), encoding='utf-8')
@@ -481,8 +609,10 @@ def export_map(graph, destination):
 def make_server(graph, port=0):
     """Loopback only, fixed assets only, no file reader or mutation API."""
     payload = json.dumps(graph, ensure_ascii=True).encode()
-    assets = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
+    assets = {'/': ('index.html', 'text/html'),
               '/style.css': ('style.css', 'text/css')}
+
+    assets.update({'/' + name: (name, 'text/javascript') for name in VIEWER_SCRIPTS})
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -507,9 +637,11 @@ def make_server(graph, port=0):
                 return self.reply(403)
             if self.path in ('/api/map', '/api/map.json'):
                 return self.reply(200, payload, 'application/json')
-            if self.path not in assets:
+            # A selection is interpreted by the browser against the map only.
+            asset = '/' if self.path.startswith('/?file=') else self.path
+            if asset not in assets:
                 return self.reply(404)
-            name, content_type = assets[self.path]
+            name, content_type = assets[asset]
             body = resources.files(__package__).joinpath('static').joinpath(name).read_bytes()
             self.reply(200, body, content_type)
 
@@ -558,22 +690,62 @@ def bind_server(graph, port=None):
         return make_server(graph, 0)
 
 
+def github_slug(value):
+    match = re.fullmatch(r'(?:https://github\.com/)?([A-Za-z0-9][A-Za-z0-9-]{0,38})/'
+                         r'([A-Za-z0-9_.-]{1,104})/?', value)
+    if match:
+        owner, repo = match.groups()
+        repo = repo.removesuffix('.git')
+        if repo and repo not in ('.', '..') and len(repo) <= 100:
+            return owner + '/' + repo
+    raise argparse.ArgumentTypeError('Use OWNER/REPO or https://github.com/OWNER/REPO')
+
+
+def github_map(slug, *, reuse=False):
+    """Read a public default branch without hooks, credentials, submodules or target compilers."""
+    with tempfile.TemporaryDirectory(prefix='repohunter-') as tmp:
+        root = Path(tmp).resolve() / 'source'
+        env = dict(_anonymous_env(), HOME=tmp, GIT_LFS_SKIP_SMUDGE='1')
+        try:
+            subprocess.run(['git', *_GIT_NO_EXEC, '-c', 'http.followRedirects=false', 'clone',
+                            '--depth=1', '--no-tags', '--no-recurse-submodules', '--template=',
+                            '--', 'https://github.com/' + slug + '.git', str(root)],
+                           cwd=tmp, env=env, check=True, timeout=120, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise RepoCommandConfig('Cannot clone public GitHub repository. Check the URL, network and Git installation.') from exc
+        _isolated_roots.add(root)
+        try:
+            graph = build_map(root, reuse=reuse)
+        finally:
+            _isolated_roots.discard(root)
+        graph['repository'] = slug
+        graph['limits'].append('Public default branch, shallow clone. Earlier commit history is unavailable.')
+        return graph
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Explore a local Git repository in 3-D. Read-only.')
-    parser.add_argument('--repo', type=Path, default=Path.cwd(), help='Repository to map (default: current directory)')
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument('--github', type=github_slug, help='Map a public GitHub URL or OWNER/REPO via a temporary shallow clone')
+    source.add_argument('--repo', type=Path, default=Path.cwd(), help='Repository to map (default: current directory)')
     parser.add_argument('--port', type=int, default=None,
                         help='Port to serve on (default: %d, or any free port if that one is busy)' % DEFAULT_PORT)
     parser.add_argument('--no-open', action='store_true', help='Do not open the browser automatically')
     parser.add_argument('--trust-repo-typescript', action='store_true',
                         help="Use the TypeScript compiler found in the target repo's node_modules. "
                              'That is code from the repo being mapped, so it is off by default.')
+    parser.add_argument('--reuse', action='store_true',
+                        help='Include sampled code hashes for local partial matching. Treat exports as sensitive.')
     parser.add_argument('--json', action='store_true', help='Print the evidence manifest instead of serving')
     parser.add_argument('--export', type=Path, help='Write a new static demo directory; never publish')
     args = parser.parse_args(argv)
+    if args.github and args.trust_repo_typescript:
+        parser.error('--trust-repo-typescript is only available for local checkouts')
     # An explicit opt-in wins even if some tsc is on PATH (it may be broken); the hint only fires
     # when nothing trusted is configured.
-    wants_local = args.trust_repo_typescript or not shutil.which('tsc')
-    if not os.environ.get('REPOHUNTER_TYPESCRIPT') and wants_local and shutil.which('node'):
+    wants_local = args.trust_repo_typescript or not _trusted_compiler()
+    if not args.github and not os.environ.get('REPOHUNTER_TYPESCRIPT') and wants_local and shutil.which('node'):
         local = find_repo_typescript(args.repo) if args.repo.is_dir() else None
         if local and args.trust_repo_typescript:
             os.environ['REPOHUNTER_TYPESCRIPT'] = str(local)
@@ -583,7 +755,11 @@ def main(argv=None):
                   'A compiler exists inside the repo (%s), but it is code from that repo, so it was not run.\n'
                   'Re-run with --trust-repo-typescript to use it.' % local, file=sys.stderr)
     try:
-        graph = build_map(args.repo)
+        options = {'reuse': True} if args.reuse else {}
+        graph = github_map(args.github, **options) if args.github else build_map(args.repo, **options)
+        scope = graph.get('scope', {})
+        if scope.get('typescript_status'):
+            print(scope['typescript_status'], file=sys.stderr)
         if args.export:
             export_map(graph, args.export)
             print('Static demo written to %s. Not published.' % args.export)

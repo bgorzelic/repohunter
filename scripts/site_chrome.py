@@ -31,6 +31,7 @@ GITHUB_ICON = (
 
 # (href, label, hidden first when the header runs out of room)
 NAV_LINKS = [
+    ("/explorer/", "3-D Explorer", False),
     ("/learn", "Learn", False),
     ("/field-notes/01-token-optimization", "Field notes", False),
     ("/scoring", "Scoring", True),
@@ -149,6 +150,8 @@ def main():
     check = "--check" in sys.argv[1:]
     stale = []
     for page in sorted(SITE.rglob("*.html")):
+        if page.relative_to(SITE).parts[0] == "explorer":
+            continue  # the exported explorer app carries its own header
         before = page.read_text(encoding="utf-8")
         after = render(url_path(page), before)
         if after != before:

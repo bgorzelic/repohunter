@@ -1,5 +1,6 @@
 """Regression fixtures for source-only TypeScript mapping; no target execution."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 import unittest
@@ -30,6 +31,44 @@ class TypeScriptMap(unittest.TestCase):
         p = self.root / path
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
+
+    def _status_without_compiler(self, tsc_env=None, fake_tsc=True):
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ):
+            os.environ.pop('REPOHUNTER_TYPESCRIPT', None)
+            if tsc_env:
+                os.environ['REPOHUNTER_TYPESCRIPT'] = tsc_env
+            tsc = Path(d, 'pkg', 'bin', 'tsc')
+            tsc.parent.mkdir(parents=True)
+            tsc.write_text('')
+            found = {'node': '/usr/bin/node', 'tsc': str(tsc) if fake_tsc else None}
+            with patch('repohunter_explorer.shutil.which', side_effect=found.get), \
+                    patch.object(Path, 'home', return_value=Path(d)):
+                scope = build_map(self.root)['scope']
+            return scope, d
+
+    def test_tsc_without_parser_api_is_explained_not_silent(self):
+        # TypeScript 7+ has no lib/typescript.js, so the explorer cannot parse scripts with it.
+        scope, tmp = self._status_without_compiler()
+        self.assertIsNone(scope['typescript_version'])
+        self.assertEqual(2, scope['script_structure_only'])
+        self.assertIn('lib/typescript.js', scope['typescript_status'])
+        self.assertIn('typescript@5.9.3', scope['typescript_status'])
+        self.assertNotIn(tmp, scope['typescript_status'])  # static exports are published: no local paths
+
+    def test_missing_configured_compiler_is_explained(self):
+        scope, _ = self._status_without_compiler(tsc_env='/nonexistent/typescript.js')
+        self.assertIn('does not point to an existing file', scope['typescript_status'])
+
+    def test_no_compiler_at_all_is_explained(self):
+        scope, _ = self._status_without_compiler(fake_tsc=False)
+        self.assertIn('No tsc on PATH', scope['typescript_status'])
+
+    def test_script_budget_is_distinct_from_missing_compiler(self):
+        with patch('repohunter_explorer.SCRIPT_BUDGET_BYTES', 1):
+            scope = build_map(self.root)['scope']
+        self.assertEqual(2, scope['script_budget_skipped'])
+        self.assertIn('input budget', scope['typescript_status'])
+        self.assertNotIn('compiler', scope['typescript_status'])
 
     def test_typescript_files_are_included_and_classified(self):
         graph = build_map(self.root)
@@ -131,6 +170,58 @@ class TypeScriptMap(unittest.TestCase):
         self.assertIn('src/lazy.ts', value['importers'])
         self.assertNotIn('src/value.test.ts', graph['agent_scopes']['src/value.ts']['allowed_paths'])
         self.assertIn('src/value.test.ts', graph['agent_scopes']['src/value.ts']['read_only_paths'])
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_tsconfig_paths_alias_resolves_to_included_files_only(self):
+        self.write('tsconfig.json', '{\n // comments and trailing commas are tolerated\n'
+                   '"compilerOptions": {"baseUrl": ".", "paths": {"@/*": ["./src/*"],},},\n}\n')
+        self.write('src/app/page.tsx', 'import { value } from "@/value";\nimport "@/missing";\nimport "react";\n'
+                   'export const Page = () => <p>{value()}</p>;\n')
+        self.git('add', '.')
+        graph = build_map(self.root)
+        self.assertIn({'source': 'src/app/page.tsx', 'target': 'src/value.ts', 'line': 1,
+                       'kind': 'import', 'evidence': 'typescript-ast'}, graph['edges'])
+        reasons = {u['specifier']: u['reason'] for u in graph['unresolved_imports']}
+        self.assertEqual({'@/missing': 'alias-target-not-included', 'react': 'package-or-alias-not-resolved'}, reasons)
+        self.assertEqual(1, graph['scope']['alias_configs']['used'])
+        self.assertEqual(1, graph['scope']['unresolved_alias'])
+        self.assertTrue(any('baseUrl/paths' in limit for limit in graph['limits']))
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_alias_config_must_be_tracked_and_not_a_symlink(self):
+        self.write('src/app.ts', 'import "@/value";\n')
+        self.git('add', 'src/app.ts')
+
+        def app_edges():
+            return [e for e in build_map(self.root)['edges'] if e['source'] == 'src/app.ts']
+
+        config = '{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}}'
+        self.write('tsconfig.json', config)  # untracked: never read
+        self.assertEqual([], app_edges())
+        (self.root / 'tsconfig.json').unlink()
+        self.write('real.json', config)
+        (self.root / 'tsconfig.json').symlink_to(self.root / 'real.json')
+        self.git('add', 'real.json', 'tsconfig.json')  # tracked symlink: never read
+        self.assertEqual([], app_edges())
+        (self.root / 'tsconfig.json').unlink()
+        self.write('tsconfig.json', config)  # tracked regular file: read
+        self.git('add', 'tsconfig.json')
+        self.assertEqual(['src/value.ts'], [e['target'] for e in app_edges()])
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_require_literals_are_edges_and_dynamic_require_is_not(self):
+        self.write('src/cjs.js', 'const a = require("./value");\nconst name = "./value";\nconst b = require(name);\n'
+                   'const c = require.resolve("./value");\nconst d = require("./value", 1);\n')
+        self.git('add', 'src/cjs.js')
+        graph = build_map(self.root)
+        edges = [(e['line'], e['kind'], e['target']) for e in graph['edges'] if e['source'] == 'src/cjs.js']
+        self.assertEqual([(1, 'require', 'src/value.ts')], edges)
+
+
+    @unittest.skipUnless(HAS_COMPILER, 'working local Node/TypeScript compiler required')
+    def test_shadowed_require_is_not_a_commonjs_dependency(self):
+        self.write('src/index.ts', 'function run(require) { return require("./value"); }')
+        self.assertFalse(build_map(self.root)['edges'])
 
 
 if __name__ == '__main__':

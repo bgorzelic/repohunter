@@ -5,6 +5,43 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-20
+
+### Changed
+- The CLI and MCP server now share the GitHub connection code in `repohunter_providers.py`. GitHub remains the only supported host.
+
+### Added
+- Open the [improvement report](https://repohunter.dev/explorer/#improvements) from the 3-D explorer. Inspect static evidence, focus a building, plan or defer work and download the report or plan.
+- Prepare a Build, Review or Explain assignment for any selected file. Add a goal, copy or download Markdown and save a separate scope JSON. Processing stays in your browser.
+- The local explorer opens links to a selected file. Long GitHub names ending in .git now work consistently in the homepage and CLI. First-use tests run before CI seeds a configuration.
+- Open a self-contained interactive 3-D map offline with `repohunter report map.json --format html -o review.html`.
+- Inspect unverified model, tool and human involvement declarations in the explorer. Missing attribution remains unknown.
+- Compare maps for identical files across paths. Add `--reuse` to both exports for sampled partial matches.
+- `repohunter trending` (GitHub search by topic, language and period) and `repohunter report`
+  (markdown, JSON or HTML from trending or evaluate output).
+- MCP tools `research_topic`, `research_papers` and `research_book`: reading lists of books and papers
+  from arXiv, OpenAlex, Open Library and Project Gutenberg, with citations. They need
+  `skills/research-hunter/`, so they are listed only in a source checkout, not in a pip or uvx install.
+
+### Security
+- Trending HTML reports escape every value, link only `https://` URLs and carry a no-script CSP, so a repo
+  description cannot inject script into `trending --format html` output.
+- Research tools send queries only to the named sources (no third-party proxy), cap `limit` at 50 and
+  mark their results untrusted.
+
+## [0.5.1] - 2026-12-20
+
+- **Review a local change from your MCP client.** Set `REPOHUNTER_REPO` to one checkout. Inspect dependencies with `get_blast_radius`, save a scope with `agent_scope`, and pass its session ID to `verify_scope` after editing. The checks are advisory. [Setup and limits](https://github.com/bgorzelic/repohunter/blob/v0.5.1/MCP-INSTALL.md#optional-single-checkout-mode).
+- **Follow more TypeScript and JavaScript imports.** The explorer reads tracked tsconfig/jsconfig aliases and base URLs, follows bounded relative configuration inheritance, and labels literal CommonJS require calls. Static references do not prove runtime use.
+- **Understand gaps in a map.** The explorer distinguishes a missing compiler from the 16 MB script input limit and reports how many files exceeded it. [Explorer guide](https://github.com/bgorzelic/repohunter/blob/v0.5.1/docs/explorer.md).
+
+## [0.5.0] - 2026-12-20
+
+- Explore a real file map on the [homepage](https://repohunter.dev/). Select a building and open its file inspector.
+- Run `repohunter explore --github OWNER/REPO` to map a public GitHub default branch locally with a temporary shallow clone.
+- Compare an earlier evidence export with the open snapshot by path and SHA-256. Select an added or changed file to inspect it. Missing hashes are skipped.
+- Use a dedicated TypeScript JavaScript API installation when the global compiler lacks it. See the [setup guide](https://github.com/bgorzelic/repohunter/blob/v0.5.0/docs/explorer.md#enable-script-imports).
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

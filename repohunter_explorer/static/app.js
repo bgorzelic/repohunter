@@ -1,6 +1,8 @@
 /* RepoHunter file terrain. Perspective projection of real file geometry; no external runtime. */
 "use strict";
-const $ = (id) => document.getElementById(id);
+const preview = document.getElementById("map-preview")?.shadowRoot;
+const root = preview || document;
+const $ = (id) => root.getElementById(id);
 const canvas = $("map");
 const ctx = canvas.getContext("2d");
 const colors = {
@@ -268,6 +270,13 @@ function lensStyle(node) {
           label: "Outside large-file test review",
         };
   }
+  if (lens === "reuse") {
+    const match = reuse?.matches.get(node.id);
+    if (!match) return { color: "#8293a6", alpha: 0.24, label: "No observed match" };
+    return match.exact
+      ? { color: "#42e8c6", alpha: 1, label: "Identical file hash" }
+      : { color: "#ffbb58", alpha: 1, label: "Possible shared code" };
+  }
   if (lens === "blast") {
     const focus = graph.nodes.find((n) => n.id === selected)?.decisions;
     if (node.id === selected)
@@ -315,9 +324,9 @@ function lensStyle(node) {
       known = a ? a.ai + a.human + a.unmarked : 0;
     if (!known)
       return { color: "#8293a6", alpha: 0.25, label: "No authorship evidence" };
-    const counts = `${a.ai} AI-marked · ${a.unmarked} unmarked · ${a.human} before AI markers`;
+    const counts = `${a.ai} AI-marked · ${a.unmarked} unmarked · ${a.human} before any observed marker`;
     if (a.ai === 0 && a.unmarked === 0)
-      return { color: "#55d5ee", alpha: 1, label: `Human era only · ${counts}` };
+      return { color: "#55d5ee", alpha: 1, label: `No AI marker observed · ${counts}` };
     if (a.ai === 0)
       return { color: "#6f8294", alpha: 0.7, label: `Unmarked, not proven human · ${counts}` };
     return a.ai * 2 >= known
@@ -359,6 +368,7 @@ function edgeNote(edge) {
     " · " +
     edge.evidence +
     (edge.kind === "dynamic-import" ? " · dynamic import()" : "") +
+    (edge.kind === "require" ? " · CommonJS require()" : "") +
     (edge.kind === "re-export" ? " · re-export" : "") +
     (edge.type_only ? " · type-only declaration" : "")
   );
@@ -690,6 +700,10 @@ function draw() {
     diff: `${graph.nodes.filter((n) => n.decisions?.changed).length} files had Git changes when this picture was saved. Coral: edited files. Green: new files. Amber: files that name a changed file. Deleted files are not shown. This is not a live view.`,
     hotspots: `${graph.nodes.filter((n) => n.decisions?.untested_hotspot === true).length} files need a closer look at testing: other code names them, but no test file directly names them in the relationships we found. Pink highlights these files; gray means we could not check. This does not mean they have no tests.`,
     authorship: authorshipStatus(),
+    reuse: reuse ? `Teal · ${reuse.identical} exact file matches. ` +
+      (reuse.partial ? `Amber · ${reuse.matches.size - reuse.identical} possible partial matches. ` : "Partial matching off. ") +
+      "Select a file to inspect the other path. Shared content cannot establish copying."
+      : "Choose another map in Compare below.",
   };
   $("lens-status").textContent = largeUntested
     ? `Review ${graph.nodes.filter((n) => n.decisions?.analysis_known && ["engine", "interface", "tools"].includes(n.role) && n.lines > 100 && n.decisions.direct_tests.length === 0).length} analyzed files over 100 lines without a direct link from a test file. This takes priority over the selected highlight view; it is not proof of missing tests.`
@@ -708,7 +722,8 @@ function authorshipStatus() {
   const era = meta.era_start
     ? ` AI markers first appear ${meta.era_start}; since then only ${Math.round((meta.era_marker_rate ?? 0) * 100)}% of commits carry one, so unmarked code is not proven human.`
     : " No commit carries an AI marker, so this shows no evidence either way.";
-  return `Purple: ${mostly} files mostly in AI-marked commits. Amber: ${some} with some. Slate: ${unmarked} with no marker but written after markers began. Blue: ${human} written before any marker. ${meta.ai_commits} of ${meta.commits_scanned} commits are marked (author or Co-authored-by line naming an AI tool).${era}${meta.shallow ? " Shallow clone: older lines are unknown." : ""}`;
+  const labels = declarationsText(meta.declarations);
+  return (labels ? "Unverified commit declarations · " + labels + ". " : "") + `Purple: ${mostly} files mostly in AI-marked commits. Amber: ${some} with some. Slate: ${unmarked} with no marker but written after markers began. Blue: ${human} with no marker in earlier history. ${meta.ai_commits} of ${meta.commits_scanned} commits carry an AI marker in author or attribution metadata. Markers cannot establish who wrote each line or which model generated it.${era}${meta.shallow ? " Shallow clone: older lines are unknown." : ""}`;
 }
 
 function resize() {
@@ -751,6 +766,41 @@ function summaryLine(node, incoming, outgoing, evidence) {
   return `Imported by ${countFiles(incoming.length)} · imports ${countFiles(outgoing.length)} · ${tests}`;
 }
 
+function declarationsText(record) {
+  if (!record) return "";
+  const labels = (group) => Object.entries(group || {}).slice(0, 8)
+    .map(([name, count]) => name + " × " + count).join(", ");
+  const models = labels(record.models), tools = labels(record.tools);
+  return [
+    tools && "Tools · " + tools,
+    models && "Models · " + models,
+    record.human_involvement ? "Human involvement declared · " + record.human_involvement : "",
+    record.conflicts ? "Conflicting declarations · " + record.conflicts : "",
+  ].filter(Boolean).join(" / ");
+}
+
+function showEvidence(box, node) {
+  const matched = reuse?.matches.get(node.id);
+  if (matched) {
+    const panel = element("div", undefined, "source-proof");
+    panel.append(element("strong", matched.exact ? "Identical file hash" : "Possible shared code"),
+      element("code", matched.path),
+      element("p", matched.exact
+        ? "Same SHA-256 in the comparison map." + (matched.others ? " Other matches: " + matched.others : "")
+        : matched.count + " shared five-line windows in the best match. Windows may overlap."),
+      element("small", "Templates and common dependencies can match. Origin and direction are unknown."));
+    box.append(panel);
+  }
+  const text = declarationsText(node.declarations);
+  if (text || lens === "authorship") {
+    const panel = element("div", undefined, "source-proof");
+    panel.append(element("strong", "Git declarations"),
+      element("p", text || "No recognized declarations for the lines mapped here."),
+      element("small", "Counts refer to commits associated with surviving lines. Labels are self-reported. They cannot prove line authorship."));
+    box.append(panel);
+  }
+}
+
 function selectFile(id, announce = true) {
   const node = graph.nodes.find((n) => n.id === id);
   if (!node) return;
@@ -772,6 +822,11 @@ function selectFile(id, announce = true) {
       graph.edges.filter((e) => e.target === id),
       "source",
     );
+  if (preview) {
+    $("selection").textContent = node.id;
+    $("links").textContent = incoming.length + " incoming · " + outgoing.length + " outgoing";
+    $("inspect").href = "/explorer/?file=" + encodeURIComponent(id);
+  }
   const evidence = node.decisions;
   box.append(
     element("span", names[node.role], "role-label"),
@@ -792,6 +847,7 @@ function selectFile(id, announce = true) {
     : "Show only this file and the files directly connected to it";
   focus.onclick = () => setFocus(!focusSet);
   box.append(focus);
+  showEvidence(box, node);
   const facts = element("dl", undefined, "facts");
   [
     [
@@ -950,6 +1006,23 @@ function selectFile(id, announce = true) {
   draw();
 }
 
+function locateSuggestion(path) {
+  if (tourState) closeTour();
+  $("search").value = filter = "";
+  $("role").value = role = "all";
+  $("large-untested").checked = largeUntested = false;
+  $("lens").disabled = false;
+  $("lens").value = lens = "blast";
+  $("connections").value = connections = "selected";
+  focusSet = neighborhood(path);
+  layout();
+  renderFiles();
+  selectFile(path);
+  reset();
+  $("map").focus({preventScroll: true});
+  $("map").closest(".workspace").scrollIntoView({block: "center"});
+}
+
 function stepSelection(direction) {
   const files = graph.nodes.filter(visible);
   if (!files.length) return;
@@ -978,6 +1051,20 @@ function renderFiles() {
     list = $("file-list");
   list.replaceChildren();
   $("list-count").textContent = files.length + " of " + graph.nodes.length;
+  const order = $("file-order").value;
+  const importers = new Map(), dependencies = new Map();
+  for (const edge of graph.edges.filter(isImport)) {
+    if (!importers.has(edge.target)) importers.set(edge.target, new Set());
+    if (!dependencies.has(edge.source)) dependencies.set(edge.source, new Set());
+    importers.get(edge.target).add(edge.source);
+    dependencies.get(edge.source).add(edge.target);
+  }
+  const metric = (node) => order === "lines" ? node.lines :
+    (order === "importers" ? importers : dependencies).get(node.id)?.size || 0;
+  if (order !== "path") files.sort((a, b) =>
+    Number(b.analysis.endsWith("-ast") || order === "lines") -
+    Number(a.analysis.endsWith("-ast") || order === "lines") ||
+    metric(b) - metric(a) || a.id.localeCompare(b.id));
   files.forEach((n) => {
     const button = element("button", undefined, "file-row");
     button.type = "button";
@@ -991,7 +1078,11 @@ function renderFiles() {
       element("span", n.id),
       element(
         "small",
-        lens === "roles"
+        order !== "path"
+          ? order !== "lines" && !n.analysis.endsWith("-ast")
+            ? "Not analyzed"
+            : order === "lines" ? metric(n) + " L" : String(metric(n))
+          : lens === "roles"
           ? n.analysis === "untracked-metadata"
             ? "Untracked · not read"
             : n.lines + " L"
@@ -1116,6 +1207,7 @@ canvas.addEventListener("pointercancel", () => {
 canvas.addEventListener(
   "wheel",
   (e) => {
+    if (preview && preview.activeElement !== canvas) return;
     e.preventDefault();
     zoom = Math.max(0.45, Math.min(2.8, zoom - e.deltaY * 0.001));
     draw();
@@ -1162,6 +1254,7 @@ $("search").oninput = (e) => {
   layout();
   renderFiles();
 };
+$("file-order").onchange = () => { if (graph) renderFiles(); };
 $("role").onchange = (e) => {
   role = e.target.value;
   zoom = 1;
@@ -1171,6 +1264,7 @@ $("role").onchange = (e) => {
 $("lens").onchange = (e) => {
   lens = e.target.value;
   renderFiles();
+  if (selected) selectFile(selected, false);
 };
 $("large-untested").onchange = (e) => {
   largeUntested = e.target.checked;
@@ -1183,7 +1277,7 @@ $("connections").onchange = (e) => {
 };
 const controlHint = $("control-hint");
 const defaultHint = controlHint.textContent;
-document.querySelectorAll(".secondary-controls label").forEach((label) => {
+root.querySelectorAll(".secondary-controls label").forEach((label) => {
   const control = label.querySelector("[aria-describedby]");
   const help = control && $(control.getAttribute("aria-describedby"));
   if (!help) return;
@@ -1276,11 +1370,288 @@ $("download").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
+// Snapshot comparison: a local, read-only diff of file SHA-256 values. The chosen file is
+// untrusted input; it is parsed as JSON, validated, and only ever rendered with textContent.
+const COMPARE_MAX_BYTES = 50 * 1024 * 1024;
+const COMPARE_MAX_ROWS = 500;
+const SHA256 = /^[0-9a-f]{64}$/;
+
+function hashIndex(nodes) {
+  const index = new Map();
+  const unhashed = new Set();
+  for (const node of nodes) {
+    if (!node || typeof node.id !== "string" || !node.id || index.has(node.id) || unhashed.has(node.id))
+      throw new Error("Missing or duplicate path");
+    if (typeof node.sha256 === "string" && SHA256.test(node.sha256)) index.set(node.id, node.sha256);
+    else if (node.sha256 === null) unhashed.add(node.id);
+    else throw new Error("Invalid SHA-256");
+  }
+  return { index, unhashed };
+}
+
+function compareSnapshots(current, earlier) {
+  const now = hashIndex(current.nodes), before = hashIndex(earlier.nodes);
+  const added = [], removed = [], changed = [];
+  let unchanged = 0;
+  for (const [id, sha] of now.index) {
+    if (before.unhashed.has(id)) continue;
+    if (!before.index.has(id)) added.push(id);
+    else if (before.index.get(id) !== sha) changed.push(id);
+    else unchanged += 1;
+  }
+  for (const id of before.index.keys()) if (!now.index.has(id) && !now.unhashed.has(id)) removed.push(id);
+  const byPath = (a, b) => a.localeCompare(b);
+  return {
+    added: added.sort(byPath),
+    removed: removed.sort(byPath),
+    changed: changed.sort(byPath),
+    unchanged,
+    unhashedNow: now.unhashed.size,
+    unhashedBefore: before.unhashed.size,
+  };
+}
+
+// Group exact content by digest, independent of file name. Partial matches are
+// leads for inspection. Frequent windows are excluded to bound repeated templates.
+function sharedCode(current, other) {
+  const matches = new Map(), exact = new Map(), windows = new Map();
+  const partial = [current, other].every((map) => map.scope?.reuse?.method === "lines-v1");
+  const usable = (n) => n.sha256 && n.sha256 !== "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" &&
+    n.bytes !== 0 && n.git_status !== "Untracked";
+  function samples(node) {
+    if (!partial || node.fingerprints === undefined) return [];
+    const hashes = node.fingerprints;
+    if (!Array.isArray(hashes) || hashes.length > 256 ||
+        hashes.some((h) => typeof h !== "string" || !SHA256.test(h))) throw Error("Invalid fingerprints");
+    return new Set(hashes);
+  }
+  for (const node of other.nodes) {
+    if (!usable(node)) continue;
+    if (!exact.has(node.sha256)) exact.set(node.sha256, []);
+    exact.get(node.sha256).push(node.id);
+    for (const hash of samples(node)) {
+      if (!windows.has(hash)) windows.set(hash, []);
+      const hits = windows.get(hash);
+      if (hits.length <= 16) hits.push(node.id);
+    }
+  }
+  let identical = 0;
+  for (const node of current.nodes) {
+    if (!usable(node)) continue;
+    const paths = exact.get(node.sha256);
+    if (paths) {
+      matches.set(node.id, { exact: true, path: paths[0], others: paths.length - 1 });
+      identical++;
+      continue;
+    }
+    const counts = new Map();
+    for (const hash of samples(node)) {
+      const hits = windows.get(hash);
+      if (hits && hits.length <= 16)
+        for (const id of hits) counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    let best = 2;
+    for (const [path, count] of counts) {
+      if (count > best) {
+        matches.set(node.id, { exact: false, path, count });
+        best = count;
+      }
+    }
+  }
+  return { matches, identical, partial };
+}
+
+let reuse = null;
+let comparisonId = 0;
+function clearComparison(message) {
+  comparisonId++;
+  if (reuse) {
+    reuse = null;
+    $("reuse-option").disabled = true;
+    $("reuse-option").textContent = "Shared code · load a comparison";
+    if (lens === "reuse") $("lens").value = lens = "roles";
+    renderFiles();
+    if (selected) selectFile(selected, false);
+  }
+  $("compare-file").value = "";
+  $("compare-results").replaceChildren();
+  $("compare-results").hidden = true;
+  $("compare-count").textContent = "";
+  $("compare-clear").disabled = true;
+  $("compare-status").textContent =
+    message || "No comparison loaded. Choose an earlier map JSON to compare.";
+}
+
+function compareGroup(title, ids, note, selectable) {
+  const group = element("details", undefined, "compare-group");
+  group.open = ids.length > 0 && ids.length <= 50;
+  group.append(element("summary", `${title} · ${ids.length}`), element("p", note, "muted"));
+  const list = element("ul", undefined, "compare-list");
+  for (const id of ids.slice(0, COMPARE_MAX_ROWS)) {
+    const item = element("li");
+    if (selectable && graph.nodes.some((n) => n.id === id)) {
+      const button = element("button", id, "file-row");
+      button.type = "button";
+      button.title = "Select " + id + " in the open snapshot";
+      button.onclick = () => {
+        selectFile(id);
+        $("detail").closest(".inspector").scrollIntoView({ block: "nearest" });
+      };
+      item.append(button);
+    } else {
+      item.append(element("span", id));
+    }
+    list.append(item);
+  }
+  group.append(list);
+  if (ids.length > COMPARE_MAX_ROWS)
+    group.append(element("p", `Showing the first ${COMPARE_MAX_ROWS} of ${ids.length} paths.`, "muted"));
+  return group;
+}
+
+function showComparison(earlier, fileName) {
+  const result = compareSnapshots(graph, earlier);
+  reuse = sharedCode(graph, earlier);
+  $("reuse-option").disabled = false;
+  $("reuse-option").textContent = "Shared code";
+  const results = $("compare-results");
+  const short = (value) => (typeof value === "string" ? value.slice(0, 9) : "unknown");
+  const label = typeof earlier.repository === "string" ? earlier.repository.slice(0, 200) : "unnamed";
+  results.replaceChildren(
+    element(
+      "p",
+      `Earlier: ${label} · HEAD ${short(earlier.snapshot?.head)} · map ${short(earlier.snapshot?.digest)}. ` +
+        `Open: ${graph.repository} · HEAD ${short(graph.snapshot.head)} · map ${short(graph.snapshot.digest)}.`,
+      "compare-meta",
+    ),
+    compareGroup("Added", result.added,
+      "Hashed in the open snapshot, absent in the earlier export. Select one to inspect it.", true),
+    compareGroup("Changed", result.changed,
+      "Same path, different SHA-256. Bytes differ. Inspect the file to assess the impact.", true),
+    compareGroup("Removed", result.removed,
+      "Hashed in the earlier export only. A path can also drop out of scope. Renames appear as one removed and one added path.", false),
+  );
+  const show = element("button", "Show shared code on map", "reuse-action");
+  show.type = "button";
+  show.onclick = () => {
+    $("large-untested").checked = largeUntested = false;
+    $("lens").disabled = false;
+    $("lens").value = lens = "reuse";
+    $("role").value = role = "all";
+    $("search").value = filter = "";
+    setFocus(false);
+    if (reuse.matches.size) selectFile(reuse.matches.keys().next().value);
+    canvas.focus();
+    canvas.scrollIntoView({ block: "center" });
+  };
+  const skipped = (graph.scope?.reuse?.skipped || 0) + (earlier.scope?.reuse?.skipped || 0);
+  results.prepend(element("p",
+    `${reuse.identical} exact file matches. ` +
+    (reuse.partial ? `${reuse.matches.size - reuse.identical} possible partial matches. ` : "") +
+    (reuse.partial ? "Partial matches require three shared five-line windows. Common templates can match. " +
+      (skipped ? "Some files exceeded the fingerprint budget." : "")
+      : "Only exact matches checked. For partial matches generate both maps with --reuse."), "compare-meta"), show);
+  renderFiles();
+  if (selected) selectFile(selected, false);
+  const nameMismatch = typeof earlier.repository === "string" && earlier.repository !== graph.repository;
+  const notes = [
+    `Compared ${fileName}: ${result.added.length} added, ${result.changed.length} changed, ` +
+      `${result.removed.length} removed, ${result.unchanged} identical.`,
+    `${result.unhashedNow} open and ${result.unhashedBefore} earlier entries had no file hash and were skipped.` +
+      " excluded and ignored paths were never listed.",
+    ["analyzer", "digest_version"].some((key) => earlier.snapshot?.[key] !== graph.snapshot[key]) ||
+      earlier.scope?.typescript_version !== graph.scope?.typescript_version
+      ? "Analysis tools or versions differ. Map digests can change even when file hashes match." : "",
+    nameMismatch ? "Different repository names. Path differences may be unrelated." : "",
+    earlier.snapshot?.digest === graph.snapshot.digest ? "Both maps share the same digest." : "",
+  ];
+  $("compare-status").textContent = notes.filter(Boolean).join(" ");
+  $("compare-count").textContent =
+    `${result.added.length + result.changed.length + result.removed.length} differences`;
+  results.hidden = false;
+  $("compare-clear").disabled = false;
+}
+
+$("compare-file").onchange = async (event) => {
+  const file = event.target.files?.[0];
+  if (!file || !graph) return;
+  const fileName = file.name.slice(0, 120);
+  if (file.size > COMPARE_MAX_BYTES) {
+    clearComparison(`${fileName} is larger than 50 MB and was not read.`);
+    return;
+  }
+  const request = ++comparisonId;
+  let text;
+  try {
+    text = await file.text();
+  } catch {
+    if (request === comparisonId) clearComparison("Could not read the selected file.");
+    return;
+  }
+  if (request !== comparisonId) return;
+  let earlier;
+  try {
+    earlier = JSON.parse(text);
+  } catch {
+    clearComparison(`${fileName} is not valid JSON. Nothing was compared.`);
+    return;
+  }
+  if (!earlier || earlier.schema !== "repohunter.map.v1" || !Array.isArray(earlier.nodes)) {
+    clearComparison(`${fileName} is not a RepoHunter map export (repohunter.map.v1). Nothing was compared.`);
+    return;
+  }
+  try {
+    showComparison(earlier, fileName);
+  } catch {
+    clearComparison("Invalid map. Check for duplicate paths, missing paths or invalid file hashes.");
+  }
+};
+$("compare-clear").onclick = () => clearComparison();
+
+// A short, user-initiated orbit of the same file geometry used by the full viewer.
+function setupOrbit() {
+  const button = $("orbit");
+  if (!button) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let frame;
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = null;
+    button.textContent = reduced.matches ? "Turn map" : "Orbit map";
+  }
+  stop();
+  reduced.addEventListener("change", stop);
+  for (const event of ["pointerdown", "wheel", "keydown"]) canvas.addEventListener(event, stop);
+  button.onclick = () => {
+    if (frame != null) return stop();
+    if (reduced.matches) {
+      yaw += Math.PI / 6;
+      draw();
+      return;
+    }
+    const start = performance.now(), from = yaw;
+    button.textContent = "Stop orbit";
+    function turn(time) {
+      const t = Math.min(1, Math.max(0, (time - start) / 8000));
+      yaw = from + Math.PI * (1 - Math.cos(Math.PI * t));
+      draw();
+      if (t < 1) frame = requestAnimationFrame(turn);
+      else stop();
+    }
+    frame = requestAnimationFrame(turn);
+  };
+}
+
 async function boot() {
   try {
-    const response = await fetch("./api/map.json");
-    if (!response.ok) throw Error("snapshot unavailable");
-    graph = await response.json();
+    const embedded = $("embedded-map");
+    if (embedded) {
+      graph = JSON.parse(embedded.textContent);
+    } else {
+      const response = await fetch(preview ? "/explorer/api/map.json" : "./api/map.json");
+      if (!response.ok) throw Error("snapshot unavailable");
+      graph = await response.json();
+    }
     if (graph.schema !== "repohunter.map.v1") throw Error("unsupported map");
     $("repo-name").textContent = graph.repository;
     $("tour").disabled = false;
@@ -1335,7 +1706,7 @@ async function boot() {
           : "",
         scope.parse_errors ? `${scope.parse_errors} files could not be read as code.` : "",
         scope.script_structure_only
-          ? `${scope.script_structure_only} script files are shown without their connections because the required local analysis tool was unavailable.`
+          ? `${scope.script_structure_only} script ${scope.script_structure_only === 1 ? "file is" : "files are"} shown with structure only. ${scope.typescript_status || "This snapshot did not record the reason."}`
           : "",
         "Not every connection is shown.",
       ]
@@ -1347,14 +1718,54 @@ async function boot() {
         "Older snapshot: language omissions were not counted. This is an incomplete Python-only map; regenerate to analyze TypeScript.";
     warning.title = warning.textContent;
     $("download").disabled = false;
+    $("compare-file").disabled = false;
+    clearComparison();
+    const roleSummary = $("role-summary");
+    for (const category of roles) {
+      const count = graph.nodes.filter((node) => node.role === category).length;
+      if (!count) continue;
+      const button = element("button", names[category] + " · " + count);
+      button.type = "button";
+      button.onclick = () => {
+        $("role").value = category;
+        $("role").dispatchEvent(new Event("change"));
+      };
+      roleSummary.append(button);
+    }
+    const all = element("button", "All files · " + graph.nodes.length);
+    all.type = "button";
+    all.onclick = () => {
+      $("role").value = "all";
+      $("role").dispatchEvent(new Event("change"));
+    };
+    roleSummary.prepend(all);
     layout();
     renderFiles();
+    const requested = preview ? "repohunter_explorer/__init__.py" : new URLSearchParams(location.search).get("file");
+    if (preview) zoom = window.innerWidth > 760 ? 1.24 : 1.08;
+    if (!preview && new URLSearchParams(location.search).get("lens") === "authorship") {
+      $("lens").value = lens = "authorship";
+    } else if (requested && !preview) {
+      lens = "blast";
+      $("lens").value = lens;
+    }
     const initial =
+      graph.nodes.find((n) => n.id === requested) ||
       graph.nodes.find((n) => n.id.endsWith("intelligence/src/index.ts")) ||
       graph.nodes.find((n) => n.id === "repohunter_mcp.py") ||
       graph.nodes.find((n) => n.role === "engine") ||
       graph.nodes[0];
     if (initial) selectFile(initial.id, false);
+    if (!preview) {
+      const report = initReview(graph, locateSuggestion);
+      $("file-task").disabled = !initial;
+      $("file-task").onclick = () => report.prepare(selected);
+      if (location.hash === "#improvements") report.open();
+    }
+    if (preview && ctx) {
+      setupOrbit();
+      preview.host.dispatchEvent(new Event("map-ready"));
+    }
     new ResizeObserver(resize).observe(canvas);
     resize();
     if (!ctx) {
@@ -1369,6 +1780,7 @@ async function boot() {
         ? "This is the interface file, not a running explorer. Open the local http://127.0.0.1 preview, or run python3 -m repohunter_explorer --repo /path/to/repository from the RepoHunter checkout."
         : "Could not load the local map. Start the explorer from a Git checkout, then reload this page.";
     $("repo-name").textContent = "Map unavailable";
+    $("compare-status").textContent = "Comparison unavailable: no open snapshot to compare against.";
   }
 }
 boot();
