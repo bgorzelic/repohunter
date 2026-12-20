@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
-Owner: Brian Gorzelic / bgorzelic. Status: local implementation, not published or deployed.
-Last verified: 2026-12-06. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
+Release guide for v0.5.0, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Run RepoHunter on itself
 
@@ -17,7 +17,39 @@ to skip the browser, `--port N` to insist on a port (it fails rather than fallin
 `--repo PATH` to map another checkout. `python3 -m repohunter_explorer` is equivalent.
 The installed `repohunter explore` command works when the updated package has been installed.
 
-TypeScript/JavaScript connections need a trusted compiler (`tsc` on PATH or `REPOHUNTER_TYPESCRIPT`).
+## Explore a public GitHub project
+
+```sh
+repohunter explore --github https://github.com/bgorzelic/repohunter
+```
+
+You can also enter `--github owner/repo`. The homepage generates this command from the repository
+box. Run it on your computer. Git downloads the default branch anonymously into a temporary
+directory and removes the checkout after mapping. Large repositories may still use significant
+disk space. The clone times out after two minutes. Submodules, earlier history and repository-local
+compilers are unavailable in this mode. Use a full local checkout for history and private projects.
+
+## Compare snapshots
+
+Choose **Export evidence** in the full explorer. After a change, restart the explorer and choose
+the earlier JSON under **Compare with an earlier export**. The comparison runs in the browser
+and accepts map v1 exports up to 50 MB. Select an added or changed path to inspect the open file.
+Paths match by name and bytes by SHA-256. A rename can appear as a removal and an addition.
+Missing hashes are skipped. Differences in indexing scope can also change the path list.
+The display limits each group to 500 paths. Exported paths and identifiers may be sensitive.
+
+## Enable script imports
+
+TypeScript/JavaScript connections need Node and the TypeScript JavaScript API.
+Some native `tsc` installations omit `lib/typescript.js`. Install a compatible copy once
+outside your checkout without changing your global compiler.
+
+```sh
+npm install --prefix ~/.repohunter/typescript --ignore-scripts typescript@5.9.3
+```
+
+The explorer checks `REPOHUNTER_TYPESCRIPT` first. An explicit missing path disables parsing.
+Otherwise it checks the compiler beside `tsc` and then the dedicated installation above.
 If none is installed but the repo has its own `node_modules/typescript` (searched three folders deep),
 the explorer says so and does not run it: that compiler is code from the repository being mapped.
 Pass `--trust-repo-typescript` to use it anyway.
@@ -261,18 +293,15 @@ explicit and produce no import evidence for that file. No repository code is imp
 Includes `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`. The optional Node helper receives
 only already-filtered text over stdin. It calls the TypeScript compiler's syntax parser, never loads
 project tsconfig/plugins or target application modules, and returns identifiers and declarations only.
-Compiler discovery uses the installed `tsc` location, or an explicitly configured trusted compiler:
+See [Enable script imports](#enable-script-imports) for discovery order. To specify the compiler explicitly, run
 
 ```sh
 REPOHUNTER_TYPESCRIPT=/absolute/path/to/typescript/lib/typescript.js \
   python3 -m repohunter_explorer --repo /absolute/path/to/project --port 8770
 ```
 
-TypeScript 7 and later ship a native compiler with no `lib/typescript.js`, so they cannot be used here.
-If `tsc --version` reports 7 or higher, install TypeScript 5 or 6 in a folder you trust (for example
-`npm install --prefix ~/.repohunter-ts typescript@5 --ignore-scripts`) and point `REPOHUNTER_TYPESCRIPT` at
-its `node_modules/typescript/lib/typescript.js`. When no usable compiler is found, the manifest's
-`scope.typescript_status` and the warning above the map say why; they never include local paths.
+When no usable compiler is found, the manifest's `scope.typescript_status` and the warning above the map
+say why and name the setup command; they never include local paths.
 
 This path is executable tooling: choose a compiler installation you trust, not a file from an unknown
 repository. Node and compiler packages must already be installed; no network or model is used.

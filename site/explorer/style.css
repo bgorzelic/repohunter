@@ -1,4 +1,4 @@
-:root {
+:root, :host {
   color-scheme: dark;
   --bg: #070b16;
   --well: #060a13;
@@ -536,6 +536,53 @@ canvas:active {
 }
 .dot.config {
   background: #7892ba;
+}
+.compare {
+  margin-top: 28px;
+}
+.compare-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 12px 0;
+}
+.compare-controls label, #compare-file {
+  min-width: 0;
+  max-width: 100%;
+}
+.compare-controls label {
+  display: grid;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.compare-meta {
+  color: var(--soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.compare-group {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.compare-group summary {
+  color: var(--text);
+  font-weight: 650;
+  cursor: pointer;
+}
+.compare-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 320px;
+  overflow: auto;
+}
+.compare-list li > span {
+  display: block;
+  padding: 6px 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .method {
   padding-top: 2px;

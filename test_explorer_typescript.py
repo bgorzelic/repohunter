@@ -41,7 +41,8 @@ class TypeScriptMap(unittest.TestCase):
             tsc.parent.mkdir(parents=True)
             tsc.write_text('')
             found = {'node': '/usr/bin/node', 'tsc': str(tsc) if fake_tsc else None}
-            with patch('repohunter_explorer.shutil.which', side_effect=found.get):
+            with patch('repohunter_explorer.shutil.which', side_effect=found.get), \
+                    patch.object(Path, 'home', return_value=Path(d)):
                 scope = build_map(self.root)['scope']
             return scope, d
 
@@ -51,7 +52,7 @@ class TypeScriptMap(unittest.TestCase):
         self.assertIsNone(scope['typescript_version'])
         self.assertEqual(2, scope['script_structure_only'])
         self.assertIn('lib/typescript.js', scope['typescript_status'])
-        self.assertIn('REPOHUNTER_TYPESCRIPT', scope['typescript_status'])
+        self.assertIn('typescript@5.9.3', scope['typescript_status'])
         self.assertNotIn(tmp, scope['typescript_status'])  # static exports are published: no local paths
 
     def test_missing_configured_compiler_is_explained(self):
