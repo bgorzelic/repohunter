@@ -1094,3 +1094,16 @@ select {
 #review-lines a {color:var(--cyan)}
 #assignment label {display:block;margin-top:12px;color:var(--soft);font-size:14px}
 #review-filter:focus-visible, #task-goal:focus-visible, #task-text:focus-visible, #review-evidence summary:focus-visible {outline:2px solid var(--cyan);outline-offset:2px}
+.source-proof {
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid #42e8c6;
+  border-radius: 8px;
+  background: var(--well);
+  overflow-wrap: anywhere;
+}
+.source-proof strong { color: #42e8c6; font-size: 13px; }
+.source-proof p { margin: 6px 0; font-size: 13px; color: var(--soft); }
+.source-proof small { color: var(--muted); display: block; line-height: 1.5; }
+.reuse-action { margin: 0 0 12px; color: var(--lime); }

@@ -32,11 +32,37 @@ compilers are unavailable in this mode. Use a full local checkout for history an
 ## Compare snapshots
 
 Choose **Export evidence** in the full explorer. After a change, restart the explorer and choose
-the earlier JSON under **Compare with an earlier export**. The comparison runs in the browser
+the earlier JSON under **Compare snapshots or repositories**. The comparison runs in the browser
 and accepts map v1 exports up to 50 MB. Select an added or changed path to inspect the open file.
 Paths match by name and bytes by SHA-256. A rename can appear as a removal and an addition.
 Missing hashes are skipped. Differences in indexing scope can also change the path list.
 The display limits each group to 500 paths. Exported paths and identifiers may be sensitive.
+
+### Share an offline map and check for shared code
+
+```sh
+repohunter explore --repo ./project-a --reuse --json > a.json
+repohunter explore --repo ./project-b --reuse --json > b.json
+repohunter report a.json --format html -o review.html
+```
+
+Open the HTML file directly. The report includes the viewer and the first map.
+Choose `b.json` under **Compare snapshots or repositories**, then **Show shared code on map**.
+Teal marks an identical nonempty SHA-256 even if the path differs. Amber marks a
+possible partial match. Select a building to see a counterpart. The inspector shows
+one path for an exact match and the strongest observed counterpart for a partial match.
+Exported hashes are supplied evidence. The browser cannot authenticate them.
+
+Exact comparisons work on existing maps. Optional `--reuse` samples tracked, included
+source files. It normalizes whitespace and skips common comments and trivial lines.
+It retains up to 256 distinct SHA-256 values for overlapping five-line windows per file,
+using the first 262,144 characters and 10,000 lines. The map stops adding samples at
+16 MB of input or after reaching 150,000 hashes. Both maps need the same method.
+Three shared windows flag a candidate. Windows appearing in more than 16 comparison
+files are ignored. A template or library can match. These results establish neither
+originality nor copying direction, authorship or license. Changes can escape detection.
+Only share a map or report after reviewing paths, metadata and hashes. Partial hashes
+can reveal the presence of known code. No comparison file is uploaded by the viewer.
 
 ## Enable script imports
 
@@ -163,9 +189,14 @@ says when the selected file itself is filtered out. Labels whose anchor leaves t
   (marked commit), `human` (commit before the repo's first marker), `unmarked` (no marker, but made after
   markers began, so not proven human), `bot` or `unknown` (uncommitted, shallow-clone boundary, beyond
   the 50,000-commit cap). Purple: at least half of attributed lines AI-marked; amber: some; slate:
-  unmarked after markers began; blue: no AI marker in earlier history; gray: no evidence. Only counts and the first-marker
-  date are exported, never author names or emails.
-  The legacy field `human` does not establish human authorship. This view cannot identify a model. It can undercount (AI code committed without a marker)
+  unmarked after markers began; blue: no AI marker in earlier history; gray: no evidence. The inspector also shows
+  self-reported tool and model labels from allowlisted Git trailers, such as
+  `AI-Tool: Codex`, `AI-Model: gpt-4o` and versioned Claude co-author labels.
+  `Human-Reviewed: yes` declares human involvement only. Conflicting labels are flagged.
+  Counts in the inspector refer to commits associated with surviving lines. Repository counts
+  cover scanned history. Raw identities and commit messages are excluded from these fields.
+  No marker proves which model wrote a line. The legacy `human` field refers to timing.
+  The view can undercount (AI code committed without a marker)
   and overcount (a marked commit may contain human edits). Blame is capped at 60 seconds (remaining
   files get no evidence).
 - **Large files** checkbox: known-AST Engine/Interface/Tools files over 100 physical lines and without
