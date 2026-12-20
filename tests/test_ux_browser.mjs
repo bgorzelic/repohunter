@@ -217,7 +217,7 @@ test('visual comparison distinguishes snapshot changes from working-tree status 
       assert.equal(await selectedId(page), changed.id);
       await page.locator('#compare-clear').click();
       assert.equal(await page.locator('#lens').inputValue(), 'roles');
-      assert.equal(await page.locator('#changes-option').isDisabled(), true);
+      assert.equal(await page.locator('#changes-option').evaluate(option => option.disabled), true);
       await upload(map);
       await page.locator('.visual-diff').waitFor();
       await upload({schema: 'repohunter.map.v1', nodes: [changed, changed]});

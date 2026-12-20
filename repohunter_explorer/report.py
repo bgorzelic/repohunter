@@ -7,7 +7,7 @@ import re
 from typing import Optional
 
 
-def _embed(graph: dict, element_id: str) -> str:
+def _embed(graph: dict, element_id: str, comparing: bool) -> str:
     if not isinstance(graph, dict) or graph.get('schema') != 'repohunter.map.v1':
         raise ValueError('Expected a RepoHunter map.')
     snapshot = graph.get('snapshot')
@@ -25,6 +25,14 @@ def _embed(graph: dict, element_id: str) -> str:
                 for key in ('id', 'name', 'role', 'analysis')) or not node['id'] or node['id'] in ids
                 or not isinstance(node.get('lines'), int)):
             raise ValueError('Invalid file in map.')
+        if comparing:
+            digest = node.get('sha256', '')
+            if digest is not None and (not isinstance(digest, str) or not re.fullmatch('[a-f0-9]{64}', digest)):
+                raise ValueError('Invalid comparison hash.')
+            samples = node.get('fingerprints', [])
+            if (not isinstance(samples, list) or len(samples) > 256
+                    or any(not isinstance(h, str) or not re.fullmatch('[a-f0-9]{64}', h) for h in samples)):
+                raise ValueError('Invalid comparison fingerprints.')
         ids.add(node['id'])
     for edge in graph['edges']:
         if not isinstance(edge, dict) or edge.get('source') not in ids or edge.get('target') not in ids:
@@ -35,9 +43,9 @@ def _embed(graph: dict, element_id: str) -> str:
 
 def report_html(graph: dict, *, baseline: Optional[dict] = None) -> str:
     """Bundle the viewer with inert JSON for one map and an optional comparison."""
-    maps = _embed(graph, 'embedded-map')
+    maps = _embed(graph, 'embedded-map', baseline is not None)
     if baseline is not None:
-        maps += _embed(baseline, 'embedded-baseline')
+        maps += _embed(baseline, 'embedded-baseline', True)
     assets = resources.files(__package__).joinpath('static')
     template = assets.joinpath('index.html').read_text(encoding='utf-8')
     style = assets.joinpath('style.css').read_text(encoding='utf-8')

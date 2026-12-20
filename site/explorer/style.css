@@ -918,7 +918,7 @@ select {
   }
   .map-tools {
     top: auto;
-    bottom: 68px;
+    bottom: 112px;
     right: 12px;
   }
 }
@@ -1294,6 +1294,8 @@ select {
   }
 }
 
+#diff-link:not([hidden]) { display: inline-block; margin-bottom: 12px; color: var(--cyan); }
+#compare-results { scroll-margin-top: 18px; }
 .visual-diff {
   padding: 20px;
   margin: 16px 0;
@@ -1307,10 +1309,10 @@ select {
 .diff-stats { gap: 14px 28px; flex-wrap: wrap; color: var(--soft); }
 .diff-stats strong { margin-right: 6px; font-size: 22px; }
 .diff-bar { height: 9px; border-radius: 5px; overflow: hidden; margin: 10px 0 22px; }
-.diff-rows { max-height: 380px; overflow: auto; }
+.diff-rows { max-height: 520px; overflow: auto; }
 .diff-row {
   display: grid;
-  grid-template-columns: 145px minmax(0, 1fr) 155px;
+  grid-template-columns: 145px minmax(0, 1fr) 176px;
   align-items: center;
   gap: 12px;
   width: 100%;

@@ -88,3 +88,23 @@ class OfflineReport(unittest.TestCase):
         graph = json.loads(SOURCE.read_text(encoding='utf-8'))
         with self.assertRaises(ValueError):
             report_html(graph, baseline=dict(graph, edges=[{'source': 'missing', 'target': 'unknown'}]))
+
+    def test_both_maps_require_valid_or_explicitly_unavailable_hashes(self):
+        graph = json.loads(SOURCE.read_text(encoding='utf-8'))
+        other = dict(graph, nodes=[dict(n) for n in graph['nodes']])
+        node = other['nodes'][0]
+        del node['sha256']
+        for current, earlier in ((graph, other), (other, graph)):
+            with self.assertRaises(ValueError):
+                report_html(current, baseline=earlier)
+        node['sha256'] = 'unverified'
+        with self.assertRaises(ValueError):
+            report_html(graph, baseline=other)
+        node['sha256'] = None
+        self.assertIn('embedded-baseline', report_html(graph, baseline=other))
+
+    def test_comparison_rejects_unusable_reuse_samples(self):
+        graph = json.loads(SOURCE.read_text(encoding='utf-8'))
+        graph['nodes'][0]['fingerprints'] = ['invalid']
+        with self.assertRaises(ValueError):
+            report_html(graph, baseline=graph)

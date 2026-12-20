@@ -1543,7 +1543,7 @@ function visualDiff(earlier, result) {
     row.append(label, text);
     const tests = (n) => n?.decisions?.analysis_known && Array.isArray(n.decisions.direct_tests)
       ? n.decisions.direct_tests.length : "?";
-    row.append(element("span", "Direct tests  " + tests(a) + " → " + tests(b)));
+    row.append(element("span", "Direct test files  " + tests(a) + " → " + tests(b)));
     list.append(row);
   }
   panel.append(list);
@@ -1571,6 +1571,7 @@ function clearComparison(message) {
   comparisonId++;
   if (reuse) {
     changes = null;
+    $("diff-link").hidden = true;
     $("changes-option").disabled = true;
     reuse = null;
     $("reuse-option").disabled = true;
@@ -1668,7 +1669,9 @@ function showComparison(earlier, fileName) {
   $("compare-count").textContent =
     `${result.added.length + result.changed.length + result.removed.length} differences`;
   results.hidden = false;
+  $("diff-link").hidden = false;
   $("compare-clear").disabled = false;
+  return result;
 }
 
 $("compare-file").onchange = async (event) => {
@@ -1863,8 +1866,8 @@ async function boot() {
       const baseline = $("embedded-baseline");
       if (baseline) {
         try {
-          showComparison(JSON.parse(baseline.textContent), "embedded baseline");
-          $("compare-results").querySelector(".visual-diff > button").click();
+          const diff = showComparison(JSON.parse(baseline.textContent), "embedded baseline");
+          showComparisonLens("changes", diff.changed[0] || diff.added[0]);
         } catch {
           clearComparison("Cannot compare the embedded baseline. Choose a valid map JSON.");
         }
