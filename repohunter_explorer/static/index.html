@@ -105,6 +105,7 @@
                 <option value="diff">Changed files</option>
                 <option value="hotspots">Where to review testing</option>
                 <option value="authorship">AI markers in Git history</option>
+                <option id="changes-option" value="changes" disabled>Changes between maps</option>
                 <option id="reuse-option" value="reuse" disabled>Shared code · load a comparison</option>
               </select>
               <small id="lens-help" class="control-help">Change what the colors highlight. Read the explanation below.</small>
@@ -137,6 +138,7 @@
       <p id="lens-status" class="lens-status" role="status">
         Colors show groups of files, not a code-quality rating.
       </p>
+      <a id="diff-link" href="#compare-results" hidden>Review file and test changes ↓</a>
       <div class="workspace">
         <section class="viewport" aria-label="Interactive repository map">
           <div class="map-caption">

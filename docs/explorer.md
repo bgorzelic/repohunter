@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.7.0, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.8.0, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Code due diligence
 
@@ -54,6 +54,23 @@ and accepts map v1 exports up to 50 MB. Select an added or changed path to inspe
 Paths match by name and bytes by SHA-256. A rename can appear as a removal and an addition.
 Missing hashes are skipped. Differences in indexing scope can also change the path list.
 The display limits each group to 500 paths. Exported paths and identifiers may be sensitive.
+
+### Visual differences between two maps
+
+```sh
+repohunter report current.json --format html --compare earlier.json -o changes.html
+```
+
+The report embeds both maps and opens in **Changes between maps**. The same view is available
+after loading an earlier JSON file in the explorer. Teal marks added paths and amber marks files
+with changed bytes. Removed paths appear in the list. The working-tree view still shows Git
+status at scan time. Review both maps for sensitive filenames and metadata before sharing.
+
+The comparison runs the current recommendation rules on both maps. Select a current path to
+inspect its connections, even if only a test file changed. **No longer flagged** describes the
+signal, not a verified fix. **Signal changed** means another rule now takes priority for that path.
+**Check manually** marks missing paths, hashes, analysis or differing repository names or analyzers.
+A direct test import alone cannot establish coverage.
 
 ### Share an offline map and check for shared code
 
