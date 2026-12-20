@@ -9,9 +9,9 @@ function saveDiligence(report) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>RepoHunter | Code due diligence</title>
     <style>
-      body{font:16px/1.5 system-ui;color:#152337;margin:4% auto;max-width:880px;padding:0 5%;overflow-wrap:anywhere}
+      body{font:16px/1.5 system-ui;color:#373d48;margin:4% auto;max-width:880px;padding:0 5%;overflow-wrap:anywhere}
       section{border-top:1px solid #abbacb;margin-top:2rem}
-      code,small{display:block} h3,.dd-kicker,strong{color:#095688}
+      code,small{display:block} h3,.dd-kicker,strong{color:#555e6f}
       .dd-stats{display:flex;flex-wrap:wrap;gap:2rem}.dd-stats strong{display:block;font-size:1.8rem}
       .dd-row{padding:.5rem 0;border-bottom:1px solid #dae1e9}
       table{table-layout:fixed;width:100%;border-collapse:collapse}th,td{padding:.5em;text-align:left;border-bottom:1px solid #999}meter{margin-right:1em} .dd-item,.dd-row{break-inside:avoid}h2,h3{break-after:avoid}
