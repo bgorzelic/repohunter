@@ -1558,10 +1558,13 @@ function visualDiff(earlier, result) {
 async function loadReleaseDiff(explicitView) {
   const strip = $("release-diff");
   if (!strip) return;
+  const request = comparisonId;
   try {
     const response = await fetch(preview ? "/explorer/api/baseline.json" : "./api/baseline.json");
     if (!response.ok) throw new Error("Comparison unavailable");
     const earlier = await response.json();
+    // A user-selected or cleared comparison takes priority over the default.
+    if (request !== comparisonId) return;
     if (earlier.schema !== graph.schema || earlier.repository !== graph.repository)
       throw new Error("Different map");
     const diff = preview ? compareSnapshots(graph, earlier) : showComparison(earlier, "v0.7.0");
@@ -1585,6 +1588,7 @@ async function loadReleaseDiff(explicitView) {
       selectFile(first, false);
     }
   } catch {
+    if (request !== comparisonId) return;
     strip.hidden = true;
     if (!preview) clearComparison("Release comparison unavailable. Choose an earlier map to compare.");
   }

@@ -252,6 +252,22 @@ test('the homepage and public explorer start with a usable release diff',
       }
       await page.locator('#compare-clear').click();
       assert.ok(await page.locator('#release-diff').isHidden());
+      // An explicit upload wins even if the built-in comparison arrives afterwards.
+      const waiting = page.waitForRequest('**/api/baseline.json');
+      let resume;
+      const blocked = new Promise(resolve => { resume = resolve; });
+      await page.route('**/api/baseline.json', async route => {
+        await blocked;
+        await route.fulfill({path: resolve('site/explorer/api/baseline.json')});
+      });
+      await page.reload({waitUntil: 'domcontentloaded'});
+      await waiting;
+      await page.locator('#compare-file').setInputFiles(resolve('site/explorer/api/map.json'));
+      await page.getByText('0 differences', {exact: true}).waitFor();
+      resume();
+      await page.locator('#review-open:enabled').waitFor();
+      assert.equal(await page.locator('#compare-count').innerText(), '0 differences');
+      assert.ok(await page.locator('#release-diff').isHidden());
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   });
