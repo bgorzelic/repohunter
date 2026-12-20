@@ -12,7 +12,7 @@ Skills:
 
 MIT (c) 2026 Brian Gorzelic.
 """
-__version__ = "0.5.0"  # keep in step with pyproject.toml (test_versions_match)
+__version__ = "0.5.1"  # keep in step with pyproject.toml (test_versions_match)
 
 import json
 import math
@@ -38,7 +38,7 @@ def _token():
         return ""
 
 
-GHTOK = "" if os.environ.get("REPOHUNTER_SNAPSHOT") else _token()
+GHTOK = "" if os.environ.get("REPOHUNTER_SNAPSHOT") or "REPOHUNTER_REPO" in os.environ else _token()
 NOW = int(time.time())
 NOTE_SCORE = ("Scores are RepoHunter's transparent heuristic over public GitHub data — guidance, not a "
               "guarantee. Verify (especially security + license) before adopting.")
@@ -793,12 +793,23 @@ def _send(mid, result=None, error=None):
 
 def main():
     skills = SKILLS
-    local_mode = bool(os.environ.get("REPOHUNTER_SNAPSHOT"))
-    if local_mode:
+    checkout = os.environ.get("REPOHUNTER_REPO")
+    snapshot = os.environ.get("REPOHUNTER_SNAPSHOT")
+    local_mode = bool(snapshot) or checkout is not None
+    if checkout is not None:
+        if snapshot:
+            raise SystemExit("Choose either REPOHUNTER_REPO or REPOHUNTER_SNAPSHOT.")
+        from repohunter_explorer.checkout_mcp import checkout_skills
+        try:
+            skills = checkout_skills(checkout)
+        except Exception:
+            raise SystemExit("REPOHUNTER_REPO must be an absolute, readable and safe Git checkout root.") from None
+    elif snapshot:
         from repohunter_explorer.mcp_tools import local_skills
-        skills = local_skills(os.environ["REPOHUNTER_SNAPSHOT"])
+        skills = local_skills(snapshot)
     def local_problem(code):
-        provenance = skills["get_snapshot_gaps"][0]({})["provenance"]
+        provenance = ({"mode": "checkout"} if checkout is not None else
+                      skills["get_snapshot_gaps"][0]({})["provenance"])
         _send(mid, {"content": [{"type": "text", "text": json.dumps({
             "error": code, "message": "Local tool request could not be completed; no target action was taken.",
             "provenance": provenance})}], "isError": True})

@@ -105,7 +105,8 @@ def _load_config():
     user = {}
     if os.path.exists(path):
         try:
-            user = json.load(open(path))
+            with open(path) as config_file:
+                user = json.load(config_file)
             for k, v in user.items():
                 if isinstance(v, dict) and isinstance(defaults.get(k), dict):
                     defaults[k].update(v)
@@ -811,7 +812,8 @@ def make_dossier(meta, specs):
     cp = _cache(meta["id"], "dossier")
     if os.path.exists(cp) and os.path.getsize(cp) > 0:
         try:
-            cached = json.load(open(cp))
+            with open(cp) as cache_file:
+                cached = json.load(cache_file)
             # Older versions cached the no-LLM placeholder; never serve it as a real dossier.
             if not (cached.get("scores_only") or "No LLM configured" in str(cached.get("recommendation", ""))):
                 return cached
@@ -833,7 +835,8 @@ def make_dossier(meta, specs):
                 "recommendation": out[:400] or "Scores only (no AI write-up). Set an LLM backend "
                 "in config.json for the full dossier."}
     try:
-        json.dump(d, open(cp, "w"), indent=2)
+        with open(cp, "w") as cache_file:
+            json.dump(d, cache_file, indent=2)
     except Exception:
         pass
     return d
@@ -898,7 +901,8 @@ def _flock(timeout=180):
 def _load_store():
     if os.path.exists(OUT):
         try:
-            return json.load(open(OUT))
+            with open(OUT) as store_file:
+                return json.load(store_file)
         except Exception:
             pass
     return {"repos": []}

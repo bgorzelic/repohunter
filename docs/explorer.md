@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.5.0, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.5.1, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Run RepoHunter on itself
 
@@ -157,15 +157,15 @@ says when the selected file itself is filtered out. Labels whose anchor leaves t
   A test counts as a direct test only if it has a runtime-visible import of the file and declares no
   `vi.mock`/`jest.mock` for it. Tests that mock the file are listed separately in the inspector; a mock
   may be partial, so read the test before relying on either list.
-- **Human vs AI-marked code:** per-file line counts from `git blame -w -M` of the working copy (honoring
+- **AI markers in Git history:** per-file line counts from `git blame -w -M` of the working copy (honoring
   `.git-blame-ignore-revs`), joined to commit metadata. A commit is *AI-marked* when its author,
   `Co-authored-by:` or `Generated with` line names a known AI tool (see `AI_MARKER`). Lines are `ai`
   (marked commit), `human` (commit before the repo's first marker), `unmarked` (no marker, but made after
   markers began, so not proven human), `bot` or `unknown` (uncommitted, shallow-clone boundary, beyond
   the 50,000-commit cap). Purple: at least half of attributed lines AI-marked; amber: some; slate:
-  unmarked after markers began; blue: human era only; gray: no evidence. Only counts and the first-marker
+  unmarked after markers began; blue: no AI marker in earlier history; gray: no evidence. Only counts and the first-marker
   date are exported, never author names or emails.
-  This is commit-metadata evidence, not detection. It can undercount (AI code committed without a marker)
+  The legacy field `human` does not establish human authorship. This view cannot identify a model. It can undercount (AI code committed without a marker)
   and overcount (a marked commit may contain human edits). Blame is capped at 60 seconds (remaining
   files get no evidence).
 - **Large files** checkbox: known-AST Engine/Interface/Tools files over 100 physical lines and without
@@ -182,7 +182,7 @@ importers. Other direct neighbors are read-only. The explicit exception order pr
 fallback. Unknown or unread selections receive no automatic writable paths.
 Tests that mock the selection or import only its types are read-only neighbors, never writable and
 never part of the suggested test command. Literal `import("…")` callers count as importers and are
-labelled dynamic; declaration-level `import type` / `export type` rows are labelled type-only. Computed imports and `require()` stay unmapped.
+labelled dynamic; declaration-level `import type` / `export type` rows are labelled type-only. Literal `require("…")` calls are labelled `require`; computed imports and computed `require()` stay unmapped.
 
 These are **advisory documents**, not a sandbox, agent permission configuration, or authority to edit.
 The brief does not create a branch/worktree or execute anything. Revalidate HEAD, snapshot identity and
@@ -284,7 +284,7 @@ Excluded paths/reasons are recorded. This scope is conservative, not a general s
 paths or identifiers may be sensitive. Review the manifest before sharing or publishing it.
 
 HTML/CSS/shell/docs appear as structural nodes only. Dynamic imports, aliases resolved at runtime,
-package search-path overrides, external packages, and unsupported languages are not analyzed.
+package search-path overrides other than `baseUrl`/`paths`, external packages, and unsupported languages are not analyzed.
 Unresolved module names are metadata, not verified installed dependencies. Parse errors are
 explicit and produce no import evidence for that file. No repository code is imported or executed.
 
@@ -312,15 +312,27 @@ repository. Node and compiler packages must already be installed; no network or 
 The helper has a 30-second timeout and 16 MB aggregate source-input budget. Without a working parser,
 script nodes still appear as structure-only and the warning explains the gap.
 
-Resolution only links unambiguous included relative paths, including NodeNext `.js` → `.ts`/`.tsx`,
+Resolution only links unambiguous included paths, including NodeNext `.js` → `.ts`/`.tsx`,
 `.mjs` → `.mts`, `.cjs` → `.cts`, extensionless and directory-index candidates. Ambiguous paths remain
-unresolved rather than guessing compiler precedence. It does not load tsconfig aliases, package
-exports or node_modules. `require()` calls and `import()` expressions are not resolved. Re-export
-arcs are labelled separately; type-only imports are static declarations, not runtime usage.
+unresolved rather than guessing compiler precedence. Besides relative paths, aliases resolve through
+`compilerOptions.baseUrl` and `compilerOptions.paths` of the nearest tracked `tsconfig.json` or
+`jsconfig.json` (a `tsconfig.json` wins over `jsconfig.json` in the same folder). The config is read
+as plain data: comments and trailing commas are tolerated, nothing is executed, and plugins are
+ignored. A relative `extends` is followed only when its target is a tracked, non-symlink file inside
+the repository; package `extends`, project references, `package.json` `imports`/`exports` and
+node_modules are not loaded. Exact aliases take priority over wildcard patterns. The longest matching prefix wins.
+Targets are tried in order. The first matching target must point to exactly one included file.
+When no pattern matches, the resolver checks `baseUrl`. Config inheritance is bounded to 10
+levels and 64 distinct configs per root.
+The explorer shows literal CommonJS calls as `require` edges. It skips these calls in files
+that declare their own `require` binding and skips computed `require()` or `import()` targets. Re-export arcs are labelled separately; type-only imports are static declarations, not
+runtime usage.
 
 Manifest additions: `scope` records omitted source-type counts, structural files, parse failures,
-script-parser gaps, compiler version and unresolved-relative count; `unresolved_imports` records
-source/specifier/line/reason. The warning above the controls displays these limits even on filtered
+script-parser gaps, compiler version, unresolved-relative and unresolved-alias counts and `alias_configs`
+(configs in use, unreadable configs, `extends` not followed); `unresolved_imports` records
+source/specifier/line/reason, where an alias reason is `alias-target-not-included` (a `paths` pattern
+matched but no included file) or `alias-ambiguous` (several included files matched). The warning above the controls displays these limits even on filtered
 views. Counts concern indexed scope plus eligible untracked metadata: ignored files are not inventoried. Exclusion
 does not necessarily mean missing language support; privacy, symlink and size rules also apply.
 

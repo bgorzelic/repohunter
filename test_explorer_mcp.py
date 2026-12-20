@@ -79,7 +79,10 @@ class LocalMCP(unittest.TestCase):
         brief = skills['export_worktree_brief'][0]({'target_path': 'engine.ts'})
         self.assertNotIn('mock.test.ts', brief['allowed_paths'])
         self.assertIn('mock.test.ts', brief['read_only_paths'])
-        self.g['edges'][-1]['kind'] = 'require'
+        self.g['edges'][-1]['kind'] = 'require'  # CommonJS require('literal') is a valid declaration kind
+        self.path.write_text(json.dumps(self.g))
+        self.assertNotIn('error', self.module.local_skills(self.path)['get_blast_radius'][0]({'file_path': 'engine.ts'}))
+        self.g['edges'][-1]['kind'] = 'eval'
         self.path.write_text(json.dumps(self.g))
         self.assertEqual('snapshot_unavailable',
                          self.module.local_skills(self.path)['get_blast_radius'][0]({'file_path': 'engine.ts'})['error'])
