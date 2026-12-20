@@ -163,9 +163,12 @@ python3 repohunter.py serve             # → http://127.0.0.1:8130
 > brain is a local Ollama model (no API bill); point it at OpenAI/OpenRouter in `config.json` if
 > you'd rather.
 
-**Commands:**
+**Commands:** type `repohunter` on its own for a four-line quick start, or `repohunter help` for
+the full list. A repo on its own is enough — `repohunter fastapi/fastapi` runs the check.
 
 ```
+repohunter                            quick start: the four things to try first
+repohunter <owner/repo>               same as evaluate (a GitHub link works too)
 repohunter scan <owner/repo>          safety scan only — prompt-injection, hidden text, leaked secrets
 repohunter evaluate <owner/repo>      deep-evaluate: dossier + GO/MAYBE/SKIP
 repohunter plan <owner/repo>          draft an integration plan

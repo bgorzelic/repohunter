@@ -61,6 +61,40 @@ class Cli(unittest.TestCase):
         self.assertEqual(rh.main(["decide", "owner/repo"]), 2)  # needs 2
 
 
+class EaseOfUse(unittest.TestCase):
+    """A newcomer who types the bare command, or just a repo, gets somewhere useful."""
+
+    def run_main(self, argv):
+        import contextlib, io
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = rh.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_bare_command_shows_the_quick_start_and_does_no_work(self):
+        code, out, _ = self.run_main([])
+        self.assertEqual(code, 0)
+        self.assertIn("repohunter explore", out)
+        self.assertLess(len(out.splitlines()), 25)
+
+    def test_a_repo_or_a_link_alone_means_evaluate(self):
+        self.assertEqual(rh._shorthand(["fastapi/fastapi"]), ["evaluate", "fastapi/fastapi"])
+        self.assertEqual(rh._shorthand(["https://github.com/fastapi/fastapi"])[0], "evaluate")
+        self.assertEqual(rh._shorthand(["https://youtu.be/abc123XYZ_-"])[0], "ingest-video")
+        self.assertEqual(rh._shorthand(["scan", "a/b"]), ["scan", "a/b"])
+        self.assertEqual(rh._shorthand(["nonsense"]), ["nonsense"])
+
+    def test_a_typo_gets_a_suggestion_not_a_wall_of_text(self):
+        code, _, err = self.run_main(["evalute", "a/b"])
+        self.assertEqual(code, 2)
+        self.assertIn("repohunter evaluate", err)
+        self.assertLess(len(err.splitlines()), 4)
+
+    def test_every_command_is_in_the_help(self):
+        for name in rh.COMMANDS:
+            self.assertIn("repohunter " + name, rh.USAGE + "repohunter help")
+
+
 class YoutubeGuard(unittest.TestCase):
     """Locks the yt-dlp argument-injection fix."""
     def test_accepts_real_youtube(self):

@@ -1685,24 +1685,59 @@ def report_mode(argv):
     return 0
 
 
+START = """RepoHunter — reuse, don't reinvent.
+
+Four things you can do right now:
+
+  1. Check a repo before you use it
+       repohunter fastapi/fastapi
+     (a GitHub link works too)
+
+  2. See a codebase as a 3-D map
+       repohunter explore                       the folder you are in
+       repohunter explore --github owner/repo   any public repo
+
+  3. Safety-scan a repo before your agent reads it
+       repohunter scan owner/repo
+
+  4. Find what is trending
+       repohunter trending agents
+
+Everything else:  repohunter help
+"""
+
 USAGE = """RepoHunter — reuse, don't reinvent.
 
-  repohunter refresh                     build the store from your config.json seed
-  repohunter evaluate <owner/repo>       deep-evaluate one repo
-  repohunter plan <owner/repo>           draft an integration plan
-  repohunter decide <owner/repo> approve|reject
-  repohunter ingest-video <youtube-url>  mine a video for the repos it recommends
+Run `repohunter` with nothing after it for the four-line quick start.
+A repo is written owner/name, or paste its GitHub link.
+
+CHECK A REPO
+  repohunter <owner/repo>                same as evaluate
+  repohunter evaluate <owner/repo>       full check with a GO / MAYBE / SKIP verdict
   repohunter scan <owner/repo> [--json]  safety scan only: prompt-injection, hidden
                                          text, piped installs, leaked secrets
-  repohunter trending [topic]            search trending GitHub repos (topic, language, since)
-  repohunter badge --repo PATH -o badge.svg   static badge for a private README
-  repohunter diligence (--repo PATH | --github OWNER/REPO) -o review.html   offline code due diligence
-  repohunter report <file|->             generate report from JSON (stdin or file) in md/json/html
-  repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
+  repohunter plan <owner/repo>           draft an integration plan
+  repohunter decide <owner/repo> approve|reject
+
+SEE THE CODE
   repohunter explore [--repo PATH | --github OWNER/REPO] [--no-open] [--port N] [--trust-repo-typescript]
                                          local 3-D map of file and import evidence
+  repohunter diligence (--repo PATH | --github OWNER/REPO) -o review.html   offline code due diligence
+  repohunter report <file|->             generate report from JSON (stdin or file) in md/json/html
+  repohunter badge --repo PATH -o badge.svg   static badge for a private README
+
+FIND REPOS
+  repohunter trending [topic]            search trending GitHub repos (topic, language, since)
+  repohunter <youtube-link>              same as ingest-video
+  repohunter ingest-video <youtube-url>  mine a video for the repos it recommends
+
+KEEP AN AGENT IN SCOPE
   repohunter verify-scope --scope FILE [--base REF] [--head REF] [--scope-at-base] [--json]
                                          check a change stayed inside a saved agent scope
+
+YOUR OWN LIST
+  repohunter refresh                     build the store from your config.json seed
+  repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
   repohunter profiles                    list the project lenses in your config
 
 Trending options:
@@ -1724,11 +1759,30 @@ Global:
                        (or set REPOHUNTER_PROFILE)
 """
 
+COMMANDS = ("evaluate", "scan", "plan", "decide", "explore", "diligence", "report", "badge",
+            "trending", "ingest-video", "verify-scope", "refresh", "serve", "profiles", "help")
+
+
+def _shorthand(argv):
+    """`repohunter owner/repo` and `repohunter <youtube link>` mean the obvious command."""
+    first = argv[0]
+    if first in COMMANDS or first.startswith("-"):
+        return argv
+    if _is_youtube_url(first):
+        return ["ingest-video"] + argv
+    if re.match(r"^(https?://(www\.)?github\.com/)?[\w.-]+/[\w.-]+/?$", first):
+        return ["evaluate"] + argv
+    return argv
+
 
 def main(argv=None):
     """CLI entry point. Also the console_scripts target so `repohunter <cmd>` works."""
     argv = list(sys.argv[1:] if argv is None else argv)
-    cmd = argv[0] if argv else "refresh"
+    if not argv:
+        print(START)
+        return 0
+    argv = _shorthand(argv)
+    cmd = argv[0]
     a = argv[1:]
     if cmd == "badge":
         from repohunter_explorer.badge import badge_mode
@@ -1758,7 +1812,8 @@ def main(argv=None):
 
     needs = {"evaluate": 1, "plan": 1, "ingest-video": 1, "decide": 2, "scan": 1, "trending": 0, "report": 0}
     if cmd in needs and len(a) < needs[cmd]:
-        sys.stderr.write("error: '%s' needs %d argument(s).\n\n%s" % (cmd, needs[cmd], USAGE))
+        line = next((l.strip() for l in USAGE.splitlines() if l.strip().startswith("repohunter " + cmd)), "")
+        sys.stderr.write("error: '%s' needs %d argument(s).\n  %s\n" % (cmd, needs[cmd], line))
         return 2
     fn = {"evaluate": lambda: evaluate(a[0]), "plan": lambda: plan_mode(a[0]),
           "decide": lambda: decide_mode(a[0], a[1]), "ingest-video": lambda: ingest_video(a[0]),
@@ -1766,7 +1821,10 @@ def main(argv=None):
           "trending": lambda: trending_mode(a), "report": lambda: report_mode(a),
           "serve": serve, "refresh": refresh, "profiles": profiles_mode}.get(cmd)
     if fn is None:
-        sys.stderr.write("error: unknown command '%s'.\n\n%s" % (cmd, USAGE))
+        import difflib
+        near = difflib.get_close_matches(cmd, COMMANDS, n=1)
+        hint = "Did you mean `repohunter %s`?" % near[0] if near else "See them all: repohunter help"
+        sys.stderr.write("error: unknown command '%s'. %s\n" % (cmd, hint))
         return 2
     return fn() or 0
 
