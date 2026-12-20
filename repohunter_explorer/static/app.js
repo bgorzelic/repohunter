@@ -270,6 +270,11 @@ function lensStyle(node) {
           label: "Outside large-file test review",
         };
   }
+  if (lens === "changes" && changes) {
+    if (changes.added.has(node.id)) return { color: "#42e8c6", alpha: 1, label: "Added path" };
+    if (changes.changed.has(node.id)) return { color: "#ffbb58", alpha: 1, label: "Changed bytes" };
+    return { color: "#94a5c2", alpha: 0.24, label: "Unchanged or skipped" };
+  }
   if (lens === "reuse") {
     const match = reuse?.matches.get(node.id);
     if (!match) return { color: "#8293a6", alpha: 0.24, label: "No observed match" };
@@ -700,6 +705,8 @@ function draw() {
     diff: `${graph.nodes.filter((n) => n.decisions?.changed).length} files had Git changes when this picture was saved. Coral: edited files. Green: new files. Amber: files that name a changed file. Deleted files are not shown. This is not a live view.`,
     hotspots: `${graph.nodes.filter((n) => n.decisions?.untested_hotspot === true).length} files need a closer look at testing: other code names them, but no test file directly names them in the relationships we found. Pink highlights these files; gray means we could not check. This does not mean they have no tests.`,
     authorship: authorshipStatus(),
+    changes: changes ? "Teal · " + changes.added.size + " added. Amber · " + changes.changed.size +
+      " changed. Gray · unchanged or skipped. " + changes.removed + " removed paths listed under Compare." : "",
     reuse: reuse ? `Teal · ${reuse.identical} exact file matches. ` +
       (reuse.partial ? `Amber · ${reuse.matches.size - reuse.identical} possible partial matches. ` : "Partial matching off. ") +
       "Select a file to inspect the other path. Shared content cannot establish copying."
@@ -1461,15 +1468,114 @@ function sharedCode(current, other) {
   return { matches, identical, partial };
 }
 
+// Re-run the same rules on both maps. A missing signal isn't proof of a fix.
+function findingChanges(current, earlier) {
+  const compatible = current.repository && current.repository === earlier.repository &&
+    current.snapshot?.analyzer && current.snapshot.analyzer === earlier.snapshot?.analyzer &&
+    current.snapshot.digest_version === earlier.snapshot.digest_version &&
+    current.scope?.typescript_version === earlier.scope?.typescript_version;
+  const index = (data) => new Map(data.nodes.map((node) => [node.id, node]));
+  const before = index(earlier), after = index(current);
+  const findings = (data) => new Map(recommendImprovements(data).map((f) => [f.path, f]));
+  const old = findings(earlier), now = findings(current);
+  const known = (n) => n?.sha256 && n.decisions?.analysis_known === true &&
+    Array.isArray(n.decisions.direct_tests) && Array.isArray(n.decisions.importers);
+  const rows = [];
+  for (const path of new Set([...old.keys(), ...now.keys()])) {
+    const a = before.get(path), b = after.get(path);
+    const left = old.get(path), right = now.get(path);
+    let state = "Check manually";
+    if (compatible && known(a) && known(b)) {
+      if (!left) state = "New";
+      else if (!right) state = "No longer flagged";
+      else state = left.kind === right.kind ? "Still flagged" : "Signal changed";
+    }
+    rows.push({ path, state, before: left, after: right, a, b });
+  }
+  return rows;
+}
+
+function visualDiff(earlier, result) {
+  const panel = element("section", undefined, "visual-diff");
+  const button = element("button", "Show changes on map", "review-primary");
+  button.type = "button";
+  button.onclick = () => showComparisonLens("changes", result.changed[0] || result.added[0]);
+  panel.append(button, element("h3", "File changes"));
+  const stats = element("div", undefined, "diff-stats");
+  const bar = element("div", undefined, "diff-bar");
+  bar.setAttribute("aria-hidden", "true");
+  for (const [label, count, color] of [
+    ["Added", result.added.length, "#42e8c6"],
+    ["Changed", result.changed.length, "#ffbb58"],
+    ["Removed", result.removed.length, "#f29abd"],
+    ["Identical", result.unchanged, "#94a5c2"],
+  ]) {
+    const stat = element("span", label);
+    const number = element("strong", count);
+    number.style.color = color;
+    stat.prepend(number);
+    stats.append(stat);
+    if (count) {
+      const segment = element("span");
+      segment.style.flex = String(count);
+      segment.style.backgroundColor = color;
+      bar.append(segment);
+    }
+  }
+  panel.append(stats, bar);
+  const rows = findingChanges(graph, earlier);
+  if (!rows.length) return panel;
+  panel.append(element("h3", "Improvement signals"),
+    element("p", "Earlier → Open. A direct test import doesn’t prove coverage. Missing evidence or different analyzers need manual review.", "muted"));
+  const list = element("div", undefined, "diff-rows");
+  const titles = (f) => f?.title || "No signal";
+  for (const { path, state, before, after, a, b } of rows.slice(0, COMPARE_MAX_ROWS)) {
+    const row = element(b ? "button" : "div", undefined, "diff-row");
+    if (b) {
+      row.type = "button";
+      row.onclick = () => locateSuggestion(path);
+    }
+    const text = element("span");
+    const title = before?.kind === after?.kind ? titles(before) : titles(before) + " → " + titles(after);
+    text.append(element("code", path), element("small", title));
+    const label = element("strong", state);
+    label.dataset.state = state;
+    row.append(label, text);
+    const tests = (n) => n?.decisions?.analysis_known && Array.isArray(n.decisions.direct_tests)
+      ? n.decisions.direct_tests.length : "?";
+    row.append(element("span", "Direct tests  " + tests(a) + " → " + tests(b)));
+    list.append(row);
+  }
+  panel.append(list);
+  if (rows.length > COMPARE_MAX_ROWS)
+    panel.append(element("small", "Showing the first " + COMPARE_MAX_ROWS + " of " + rows.length + " signals."));
+  return panel;
+}
+
+function showComparisonLens(mode, first) {
+  $("large-untested").checked = largeUntested = false;
+  $("lens").disabled = false;
+  $("lens").value = lens = mode;
+  $("role").value = role = "all";
+  $("search").value = filter = "";
+  setFocus(false);
+  if (first) selectFile(first);
+  canvas.focus();
+  canvas.scrollIntoView({ block: "center" });
+}
+
+let changes = null;
 let reuse = null;
 let comparisonId = 0;
 function clearComparison(message) {
   comparisonId++;
   if (reuse) {
+    changes = null;
+    $("changes-option").disabled = true;
     reuse = null;
     $("reuse-option").disabled = true;
     $("reuse-option").textContent = "Shared code · load a comparison";
-    if (lens === "reuse") $("lens").value = lens = "roles";
+    if (lens === "reuse" || lens === "changes") $("lens").value = lens = "roles";
     renderFiles();
     if (selected) selectFile(selected, false);
   }
@@ -1512,6 +1618,8 @@ function compareGroup(title, ids, note, selectable) {
 function showComparison(earlier, fileName) {
   const result = compareSnapshots(graph, earlier);
   reuse = { ...sharedCode(graph, earlier), repository: earlier.repository, snapshot: earlier.snapshot };
+  changes = { added: new Set(result.added), changed: new Set(result.changed), removed: result.removed.length };
+  $("changes-option").disabled = false;
   $("reuse-option").disabled = false;
   $("reuse-option").textContent = "Shared code";
   const results = $("compare-results");
@@ -1533,17 +1641,7 @@ function showComparison(earlier, fileName) {
   );
   const show = element("button", "Show shared code on map", "reuse-action");
   show.type = "button";
-  show.onclick = () => {
-    $("large-untested").checked = largeUntested = false;
-    $("lens").disabled = false;
-    $("lens").value = lens = "reuse";
-    $("role").value = role = "all";
-    $("search").value = filter = "";
-    setFocus(false);
-    if (reuse.matches.size) selectFile(reuse.matches.keys().next().value);
-    canvas.focus();
-    canvas.scrollIntoView({ block: "center" });
-  };
+  show.onclick = () => showComparisonLens("reuse", reuse.matches.keys().next().value);
   const skipped = (graph.scope?.reuse?.skipped || 0) + (earlier.scope?.reuse?.skipped || 0);
   results.prepend(element("p",
     `${reuse.identical} exact file matches. ` +
@@ -1551,6 +1649,7 @@ function showComparison(earlier, fileName) {
     (reuse.partial ? "Partial matches require three shared five-line windows. Common templates can match. " +
       (skipped ? "Some files exceeded the fingerprint budget." : "")
       : "Only exact matches checked. For partial matches generate both maps with --reuse."), "compare-meta"), show);
+  results.prepend(visualDiff(earlier, result));
   renderFiles();
   if (selected) selectFile(selected, false);
   const nameMismatch = typeof earlier.repository === "string" && earlier.repository !== graph.repository;
@@ -1761,6 +1860,15 @@ async function boot() {
       initDiligence(graph, report, locateSuggestion, () => reuse);
       $("file-task").disabled = !initial;
       $("file-task").onclick = () => report.prepare(selected);
+      const baseline = $("embedded-baseline");
+      if (baseline) {
+        try {
+          showComparison(JSON.parse(baseline.textContent), "embedded baseline");
+          $("compare-results").querySelector(".visual-diff > button").click();
+        } catch {
+          clearComparison("Cannot compare the embedded baseline. Choose a valid map JSON.");
+        }
+      }
       if (location.hash === "#improvements") report.open();
     }
     if (preview && ctx) {

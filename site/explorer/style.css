@@ -1293,3 +1293,44 @@ select {
     break-after: avoid;
   }
 }
+
+.visual-diff {
+  padding: 20px;
+  margin: 16px 0;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.visual-diff h3 { margin: 0 0 8px; font-size: 19px; }
+.visual-diff > button { float: right; margin-bottom: 12px; }
+.diff-stats, .diff-bar { display: flex; clear: both; }
+.diff-stats { gap: 14px 28px; flex-wrap: wrap; color: var(--soft); }
+.diff-stats strong { margin-right: 6px; font-size: 22px; }
+.diff-bar { height: 9px; border-radius: 5px; overflow: hidden; margin: 10px 0 22px; }
+.diff-rows { max-height: 380px; overflow: auto; }
+.diff-row {
+  display: grid;
+  grid-template-columns: 145px minmax(0, 1fr) 155px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  padding: 12px 6px;
+  text-align: left;
+  background: transparent;
+  color: var(--soft);
+  font-size: 14px;
+}
+.diff-row code { display: block; color: var(--cyan); overflow-wrap: anywhere; }
+.diff-row small { font-size: 13px; }
+.diff-row [data-state="No longer flagged"] { color: #42e8c6; }
+.diff-row [data-state="New"], .diff-row [data-state="Signal changed"] { color: #ffbb58; }
+button.diff-row:hover, button.diff-row:focus-visible { background: var(--well); }
+@media (max-width: 680px) {
+  .visual-diff { padding: 12px; }
+  .visual-diff > button { float: none; }
+  .diff-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 13px; }
+  .diff-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

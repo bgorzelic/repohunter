@@ -61,3 +61,43 @@ test("ignore common templates and reject invalid samples", () => {
   b.nodes[0].fingerprints = ["not a hash"];
   assert.throws(() => shared(a, b), /Invalid fingerprints/);
 });
+
+const { recommendImprovements } = require("../repohunter_explorer/static/recommend.js");
+const findingChanges = vm.runInNewContext(
+  source.slice(source.indexOf("const COMPARE_MAX_BYTES"), source.indexOf("let comparisonId")) +
+    "\nfindingChanges",
+  { recommendImprovements },
+);
+const evidence = (tested) => ({
+  repository: "sample",
+  snapshot: { analyzer: "a", digest_version: 2 },
+  nodes: [{
+    id: "lib.py", sha256: "a".repeat(64), analysis: "python-ast",
+    decisions: {
+      analysis_known: true, untested_hotspot: !tested,
+      importers: ["client.py"], direct_tests: tested ? ["test_lib.py"] : [],
+    },
+  }],
+});
+
+test("compare findings even when the selected file itself has identical bytes", () => {
+  assert.equal(findingChanges(evidence(true), evidence(false))[0].state, "No longer flagged");
+  assert.equal(findingChanges(evidence(false), evidence(true))[0].state, "New");
+  assert.equal(findingChanges(evidence(false), evidence(false))[0].state, "Still flagged");
+  assert.equal(findingChanges(evidence(true), evidence(true)).length, 0);
+});
+
+test("missing paths, hashes, analysis and mismatched sources are never fixes", () => {
+  for (const mutate of [
+    m => m.nodes.pop(),
+    m => m.nodes[0].sha256 = null,
+    m => delete m.nodes[0].decisions,
+    m => m.nodes[0].decisions.analysis_known = false,
+    m => m.snapshot.analyzer = "b",
+    m => m.repository = "other",
+  ]) {
+    const current = evidence(true);
+    mutate(current);
+    assert.equal(findingChanges(current, evidence(false))[0].state, "Check manually");
+  }
+});

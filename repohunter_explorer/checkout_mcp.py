@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import secrets
+from threading import Lock
 
 from . import _REPO_SCOPES, RepoCommandConfig, _git, _isolated_roots, build_map, refuse_repo_filters
 from .decisions import agent_scope
@@ -48,16 +49,23 @@ def _identity(root):
     return [(s.st_dev, s.st_ino) for s in (root.stat(), git.stat(), gitdir.stat(), common.stat())]
 
 
+_session_start = Lock()
+
+
 def checkout_skills(path):
     if not Path(path).is_absolute():
         raise ValueError('absolute root required')
     root = Path(path).resolve(strict=True)
-    _isolated_roots.add(root)
-    try:
-        identity = _identity(root)
-    except Exception:
-        _isolated_roots.discard(root)
-        raise
+    # A failed setup may only undo its own registration, even for concurrent callers.
+    with _session_start:
+        already_isolated = root in _isolated_roots
+        _isolated_roots.add(root)
+        try:
+            identity = _identity(root)
+        except Exception:
+            if not already_isolated:
+                _isolated_roots.discard(root)
+            raise
 
     # One process serves one checkout. Store the original scope, never a client-edited copy.
     scopes = {}

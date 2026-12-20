@@ -191,3 +191,37 @@ test('improvement decisions and AI tasks follow the selected file and snapshot',
       assert.deepEqual(errors, []);
     } finally {await browser.close();}
   });
+
+test('visual comparison distinguishes snapshot changes from working-tree status and resets',
+  { skip: !url || !library }, async () => {
+    const { chromium } = await import(pathToFileURL(resolve(library)).href);
+    const {browser, page, errors} = await open(chromium, {width: 390, height: 844});
+    try {
+      const map = await page.request.get(url + 'api/map.json').then(r => r.json());
+      const [changed, added] = map.nodes.filter(n => n.sha256);
+      assert.ok(changed && added);
+      changed.sha256 = changed.sha256 === 'a'.repeat(64) ? 'b'.repeat(64) : 'a'.repeat(64);
+      map.nodes = map.nodes.filter(n => n !== added);
+      map.nodes.push({id: '<b>removed</b>', sha256: 'f'.repeat(64)});
+      const upload = data => page.locator('#compare-file').setInputFiles({
+        name: 'earlier.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+      });
+      await upload(map);
+      await page.locator('.visual-diff').waitFor();
+      assert.deepEqual((await page.locator('.diff-stats strong').allTextContents()).slice(0, 3),
+        ['1', '1', '1']);
+      assert.equal(await page.locator('.compare-list b').count(), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await page.getByRole('button', {name: 'Show changes on map'}).click();
+      await page.locator('#map[data-lens="changes"]').waitFor();
+      assert.equal(await selectedId(page), changed.id);
+      await page.locator('#compare-clear').click();
+      assert.equal(await page.locator('#lens').inputValue(), 'roles');
+      assert.equal(await page.locator('#changes-option').isDisabled(), true);
+      await upload(map);
+      await page.locator('.visual-diff').waitFor();
+      await upload({schema: 'repohunter.map.v1', nodes: [changed, changed]});
+      await page.locator('.visual-diff').waitFor({state: 'detached'});
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });

@@ -190,6 +190,10 @@ repohunter explore --repo . --reuse --json > map.json
 repohunter report map.json --format html -o review.html
 ```
 
+For an offline visual diff, add `--compare earlier.json` to the HTML report command.
+Select **Show changes on map** to locate added and changed files. Under **Compare snapshots or repositories**,
+inspect each improvement signal and its direct test imports before and after the change.
+
 Choose another map under **Compare snapshots or repositories** to highlight identical files.
 Use `--reuse` for both maps to look for shared blocks, including across filenames.
 Templates can match too. Review paths and hashes before sharing.

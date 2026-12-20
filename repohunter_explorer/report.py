@@ -4,10 +4,12 @@ import hashlib
 from importlib import resources
 import json
 import re
+from typing import Optional
 
 
-def report_html(graph: dict) -> str:
-    """Only the packaged viewer can execute. Untrusted map data is inert JSON."""
+def _embed(graph: dict, element_id: str) -> str:
+    if not isinstance(graph, dict) or graph.get('schema') != 'repohunter.map.v1':
+        raise ValueError('Expected a RepoHunter map.')
     snapshot = graph.get('snapshot')
     if (not isinstance(graph.get('repository'), str) or not isinstance(graph.get('scope'), dict)
             or not isinstance(graph['scope'].get('omitted_source_types'), dict)
@@ -27,6 +29,15 @@ def report_html(graph: dict) -> str:
     for edge in graph['edges']:
         if not isinstance(edge, dict) or edge.get('source') not in ids or edge.get('target') not in ids:
             raise ValueError('Invalid edge in map.')
+    data = json.dumps(graph, ensure_ascii=True, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
+    return f'<script id="{element_id}" type="application/json">{data}</script>'
+
+
+def report_html(graph: dict, *, baseline: Optional[dict] = None) -> str:
+    """Bundle the viewer with inert JSON for one map and an optional comparison."""
+    maps = _embed(graph, 'embedded-map')
+    if baseline is not None:
+        maps += _embed(baseline, 'embedded-baseline')
     assets = resources.files(__package__).joinpath('static')
     template = assets.joinpath('index.html').read_text(encoding='utf-8')
     style = assets.joinpath('style.css').read_text(encoding='utf-8')
@@ -41,13 +52,11 @@ def report_html(graph: dict) -> str:
     bundle = ''.join(f'<script>{src}</script>' for src in scripts)
     policy = (f"default-src 'none'; script-src {allowed}; style-src 'unsafe-inline'; "
               "base-uri 'none'; form-action 'none'")
-    data = json.dumps(graph, ensure_ascii=True, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
     return (template.replace('<link rel="stylesheet" href="./style.css" />',
                              f'<meta http-equiv="Content-Security-Policy" content="{policy}"><style>{style}</style>')
             .replace('href="./" aria-label="RepoHunter explorer home"', 'href="#title" aria-label="Report overview"')
             .replace('Local · read-only', 'Offline report')
-            .replace('</body>', f'<script id="embedded-map" type="application/json">{data}</script>'
-                                f'{bundle}</body>'))
+            .replace('</body>', f'{maps}{bundle}</body>'))
 
 
 def diligence_mode(argv):

@@ -5,6 +5,12 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- Compare file changes and improvement signals on the 3D map. Bundle both snapshots offline with `report current.json --format html --compare earlier.json`.
+
+### Fixed
+- Preserve Git isolation for an existing checkout session if another session fails to start on the same root.
+
 ## [0.7.0] - 2026-12-20
 
 ### Added
