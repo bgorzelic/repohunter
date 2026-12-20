@@ -151,6 +151,9 @@ test('improvement decisions and AI tasks follow the selected file and snapshot',
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const brief = await download('#dd-save');
       assert.ok(brief.includes(first) && brief.includes('Planned') && brief.includes('Map digest'));
+      assert.ok(brief.includes('resolved source-to-target references'));
+      assert.ok(brief.includes('unresolved JS/TS import records'));
+      assert.ok(brief.includes('distinct top-level names recorded outside the map'));
       assert.doesNotMatch(brief, /<script|<button/i);
       await page.keyboard.press('Escape');
       assert.ok(await page.isHidden('#diligence'));

@@ -134,7 +134,7 @@ function initDiligence(map, review, locate, comparison) {
     )
       decision(
         "Incomplete evidence.",
-        `${m.analyzed} files parsed. ${map.unresolved_imports.length} unresolved imports, including any external packages. Check the analysis limits before estimating work.`,
+        `${m.analyzed} files parsed. ${map.unresolved_imports.length} unresolved JS/TS import records, which can include external packages. Check the analysis limits before estimating work.`,
       );
     const start =
       review.issues.find((i) => review.choices.get(i.path) === "Planned") ||
@@ -217,7 +217,7 @@ function initDiligence(map, review, locate, comparison) {
     );
     p(
       tech,
-      `${m.declarations} resolved static declarations form ${m.connections} distinct directed links. The bars show up to five files by direct importer count, relative to the largest. Mock and self links are excluded.`,
+      `${m.declarations} resolved source-to-target references form ${m.connections} distinct directed links. The bars show up to five files by direct importer count, relative to the largest. Mock and self links are excluded.`,
     );
     for (const hub of m.hubs) {
       const line = row(tech, hub.path);
@@ -274,8 +274,13 @@ function initDiligence(map, review, locate, comparison) {
     const methods = section("05   /   Audit trail", "Snapshot and limits");
     p(
       methods,
-      `${m.analyzed} of ${m.files} files parsed for imports. ${scope.parse_errors ?? "Unknown"} parse errors. ${scope.script_structure_only ?? "Unknown"} scripts mapped as structure only. ${map.unresolved_imports.length} unresolved declarations. ${map.excluded.length} excluded paths recorded.`,
+      `${m.analyzed} of ${m.files} files parsed for imports. ${scope.parse_errors ?? "Unknown"} parse errors. ${scope.script_structure_only ?? "Unknown"} scripts mapped as structure only. ${map.unresolved_imports.length} unresolved JS/TS import records. ${map.excluded.length} excluded paths recorded.`,
     );
+    if (Array.isArray(map.external_modules))
+      p(
+        methods,
+        `Python · ${new Set(map.external_modules).size} distinct top-level names recorded outside the map. This can include standard library modules. The list is partial and does not establish missing dependencies.`,
+      );
     const omitted = Object.entries(scope.omitted_source_types).map(
       ([ext, count]) => ext + " (" + count + ")",
     );
