@@ -5,6 +5,14 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-20
+
+### Added
+- Compare repository evidence in a personalized, downloadable brief. Review static risk changes, aggregate commit concentration and optional npm audit or pip-audit summaries.
+- Check private GitHub metadata with one direct browser request or run the interactive report locally.
+- Generate a static README badge with `repohunter badge`. An opt-in GitHub Actions example keeps the SVG in a private repository.
+
+
 ## [0.8.0] - 2026-12-20
 
 ### Added

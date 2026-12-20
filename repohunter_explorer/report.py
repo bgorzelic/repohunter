@@ -80,6 +80,10 @@ def diligence_mode(argv):
     source.add_argument('--github', type=github_slug, help='Public OWNER/REPO (shallow clone)')
     parser.add_argument('--reuse', action='store_true', help='Include partial-match fingerprints for comparison')
     parser.add_argument('-o', '--output', required=True, type=Path, help='New private HTML file')
+    parser.add_argument('--compare', type=Path, help='Embed a second map JSON as a comparison')
+    parser.add_argument('--audit', type=Path, help='Summarize a local npm audit v2 or pip-audit JSON')
+    parser.add_argument('--prepared-by', help='Organization or team to credit on the report')
+    parser.add_argument('--prepared-for', help='Intended audience for the report')
     args = parser.parse_args(argv)
     if args.output.suffix.lower() != '.html':
         parser.error('Choose a new .html file.')
@@ -88,14 +92,35 @@ def diligence_mode(argv):
             raise FileExistsError
         graph = (github_map(args.github, reuse=args.reuse) if args.github
                  else build_map(args.repo, reuse=args.reuse))
-        report = report_html(graph).replace('<body>', '<body data-diligence>', 1)
+        graph['brief'] = {'by': (args.prepared_by or '')[:100], 'for': (args.prepared_for or '')[:100]}
+        if args.audit:
+            from .audit_evidence import audit_summary
+            try:
+                graph['scope']['dependency_audit'] = audit_summary(args.audit)
+            except (OSError, ValueError, TypeError, AttributeError, RecursionError):
+                parser.error('Expected complete npm audit v2 or pip-audit JSON under 10 MB.')
+        baseline = None
+        if args.compare:
+            try:
+                if not args.compare.is_file():
+                    raise ValueError
+                with args.compare.open('rb') as source:
+                    raw = source.read(50 * 1024 * 1024 + 1)
+                if len(raw) > 50 * 1024 * 1024:
+                    raise ValueError
+                baseline = json.loads(raw)
+                if not isinstance(baseline, dict):
+                    raise ValueError
+            except (OSError, ValueError, RecursionError):
+                parser.error('Expected comparison map JSON under 50 MB.')
+        report = report_html(graph, baseline=baseline).replace('<body>', '<body data-diligence>', 1)
         with args.output.open('x', encoding='utf-8') as stream:
             stream.write(report)
     except FileExistsError:
         parser.error('Output already exists. Choose a new file.')
     except RepoCommandConfig as exc:
         parser.error(str(exc))
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, RecursionError):
         parser.error('Cannot generate report. Check the repository, Git and output directory.')
     print(f'Open {args.output} in your browser. Review paths, identifiers and hashes before sharing.')
     return 0
