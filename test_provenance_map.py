@@ -54,6 +54,13 @@ class ProvenanceMap(unittest.TestCase):
             generate_report({'schema': 'repohunter.map.v1', 'scope': {}, 'nodes': [],
                              'edges': [], 'snapshot': {}}, 'html')
 
+    def test_missing_scope_metadata_is_rejected(self):
+        source = Path(__file__).parent / 'site/explorer/api/map.json'
+        data = json.loads(source.read_text())
+        data['scope'] = {}
+        with self.assertRaises(ValueError):
+            generate_report(data, 'html')
+
     def test_html_map_keeps_input_inert(self):
         source = Path(__file__).parent / 'site/explorer/api/map.json'
         data = json.loads(source.read_text())

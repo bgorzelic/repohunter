@@ -10,6 +10,7 @@ def report_html(graph: dict) -> str:
     """Only the packaged viewer can execute. Untrusted map data is inert JSON."""
     snapshot = graph.get('snapshot')
     if (not isinstance(graph.get('repository'), str) or not isinstance(graph.get('scope'), dict)
+            or not isinstance(graph['scope'].get('omitted_source_types'), dict)
             or not isinstance(snapshot, dict)
             or not all(isinstance(snapshot.get(k), str) and snapshot[k]
                        for k in ('head', 'digest', 'observed_at', 'state'))
