@@ -8,9 +8,24 @@ import re
 
 def report_html(graph: dict) -> str:
     """Only the packaged viewer can execute. Untrusted map data is inert JSON."""
-    if (not isinstance(graph.get('nodes'), list) or not isinstance(graph.get('edges'), list)
-            or not isinstance(graph.get('scope'), dict) or not isinstance(graph.get('snapshot'), dict)):
+    snapshot = graph.get('snapshot')
+    if (not isinstance(graph.get('repository'), str) or not isinstance(graph.get('scope'), dict)
+            or not isinstance(snapshot, dict)
+            or not all(isinstance(snapshot.get(k), str) and snapshot[k]
+                       for k in ('head', 'digest', 'observed_at', 'state'))
+            or not all(isinstance(graph.get(k), list)
+                       for k in ('nodes', 'edges', 'limits', 'excluded', 'unresolved_imports'))):
         raise ValueError('Incomplete map. Export a new RepoHunter snapshot.')
+    ids = set()
+    for node in graph['nodes']:
+        if (not isinstance(node, dict) or not all(isinstance(node.get(key), str)
+                for key in ('id', 'name', 'role', 'analysis')) or not node['id'] or node['id'] in ids
+                or not isinstance(node.get('lines'), int)):
+            raise ValueError('Invalid file in map.')
+        ids.add(node['id'])
+    for edge in graph['edges']:
+        if not isinstance(edge, dict) or edge.get('source') not in ids or edge.get('target') not in ids:
+            raise ValueError('Invalid edge in map.')
     assets = resources.files(__package__).joinpath('static')
     template = assets.joinpath('index.html').read_text(encoding='utf-8')
     style = assets.joinpath('style.css').read_text(encoding='utf-8')

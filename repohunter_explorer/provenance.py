@@ -128,6 +128,8 @@ def parse_declarations(trailers: str) -> dict:
                 tools.add(TOOLS[_norm(value)])
         if found:
             models[found[0]] = found[1]
+    if ai_yes and not tools and not models:
+        tools.add("AI (tool unspecified)")
     conflict = (no_ai and bool(tools or models or ai_yes)) or len(set(models.values())) > 1
     return {"tools": sorted(tools), "models": sorted(models), "human": human,
             "conflict": conflict}

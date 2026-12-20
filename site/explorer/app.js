@@ -723,7 +723,7 @@ function authorshipStatus() {
     ? ` AI markers first appear ${meta.era_start}; since then only ${Math.round((meta.era_marker_rate ?? 0) * 100)}% of commits carry one, so unmarked code is not proven human.`
     : " No commit carries an AI marker, so this shows no evidence either way.";
   const labels = declarationsText(meta.declarations);
-  return (labels ? "Unverified commit declarations · " + labels + ". " : "") + `Purple: ${mostly} files mostly in AI-marked commits. Amber: ${some} with some. Slate: ${unmarked} with no marker but written after markers began. Blue: ${human} with no marker in earlier history. ${meta.ai_commits} of ${meta.commits_scanned} commits mention an AI tool in author or attribution metadata. Markers cannot establish who wrote each line or which model generated it.${era}${meta.shallow ? " Shallow clone: older lines are unknown." : ""}`;
+  return (labels ? "Unverified commit declarations · " + labels + ". " : "") + `Purple: ${mostly} files mostly in AI-marked commits. Amber: ${some} with some. Slate: ${unmarked} with no marker but written after markers began. Blue: ${human} with no marker in earlier history. ${meta.ai_commits} of ${meta.commits_scanned} commits carry an AI marker in author or attribution metadata. Markers cannot establish who wrote each line or which model generated it.${era}${meta.shallow ? " Shallow clone: older lines are unknown." : ""}`;
 }
 
 function resize() {

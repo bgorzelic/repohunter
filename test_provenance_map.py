@@ -35,9 +35,29 @@ class ProvenanceMap(unittest.TestCase):
             self.assertNotIn('fixture@example.invalid', json.dumps(after))
             self.assertNotIn('sensitive body', json.dumps(after))
 
+    def test_unnamed_ai_use_is_retained(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'app.py').write_text('value = 1\n')
+            for args in [('init', '-q'), ('add', 'app.py'),
+                         ('commit', '-qm', 'edit\n\nAI-Assisted: yes')]:
+                subprocess.run(['git', '-C', str(root), '-c', 'user.name=Fixture',
+                                '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+                                *args], check=True)
+            graph = build_map(root)
+            self.assertEqual(graph['nodes'][0]['authorship']['ai'], 1)
+            self.assertEqual(graph['scope']['authorship']['ai_commits'], 1)
+            self.assertEqual(graph['nodes'][0]['declarations']['tools'], {'AI (tool unspecified)': 1})
+
+    def test_incomplete_report_is_rejected(self):
+        with self.assertRaises(ValueError):
+            generate_report({'schema': 'repohunter.map.v1', 'scope': {}, 'nodes': [],
+                             'edges': [], 'snapshot': {}}, 'html')
+
     def test_html_map_keeps_input_inert(self):
-        data = {'schema': 'repohunter.map.v1', 'repository': '</script><script>alert(1)</script>',
-                'scope': {}, 'nodes': [], 'edges': [], 'snapshot': {}}
+        source = Path(__file__).parent / 'site/explorer/api/map.json'
+        data = json.loads(source.read_text())
+        data['repository'] = '</script><script>alert(1)</script>'
         page = generate_report(data, 'html')
         self.assertIn('id="embedded-map"', page)
         self.assertIn("script-src 'sha256-", page)
