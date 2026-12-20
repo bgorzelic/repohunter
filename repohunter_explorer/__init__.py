@@ -558,12 +558,15 @@ SECURITY_POLICY = ("default-src 'self'; connect-src 'self'; script-src 'self'; s
                    "base-uri 'none'; form-action 'none'")
 
 
+VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'review.js')
+
+
 def export_map(graph, destination):
     """Write an offline-hostable demo, refusing to overwrite an existing directory."""
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=False)
     assets = resources.files(__package__).joinpath('static')
-    for name in ('index.html', 'app.js', 'style.css'):
+    for name in ('index.html', 'style.css', *VIEWER_SCRIPTS):
         (destination / name).write_bytes(assets.joinpath(name).read_bytes())
     (destination / 'api').mkdir()
     (destination / 'api/map').write_text(json.dumps(graph, ensure_ascii=True), encoding='utf-8')
@@ -577,8 +580,10 @@ def export_map(graph, destination):
 def make_server(graph, port=0):
     """Loopback only, fixed assets only, no file reader or mutation API."""
     payload = json.dumps(graph, ensure_ascii=True).encode()
-    assets = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
+    assets = {'/': ('index.html', 'text/html'),
               '/style.css': ('style.css', 'text/css')}
+
+    assets.update({'/' + name: (name, 'text/javascript') for name in VIEWER_SCRIPTS})
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -603,9 +608,11 @@ def make_server(graph, port=0):
                 return self.reply(403)
             if self.path in ('/api/map', '/api/map.json'):
                 return self.reply(200, payload, 'application/json')
-            if self.path not in assets:
+            # A selection is interpreted by the browser against the map only.
+            asset = '/' if self.path.startswith('/?file=') else self.path
+            if asset not in assets:
                 return self.reply(404)
-            name, content_type = assets[self.path]
+            name, content_type = assets[asset]
             body = resources.files(__package__).joinpath('static').joinpath(name).read_bytes()
             self.reply(200, body, content_type)
 

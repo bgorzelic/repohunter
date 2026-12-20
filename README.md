@@ -103,13 +103,13 @@ _(An automated builder that runs the plan and opens the PR for you is on the roa
 **Fastest — no clone, one command:**
 
 ```bash
-uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.1 repohunter scan <owner/repo>
+uvx --from git+https://github.com/bgorzelic/repohunter@v0.6.0 repohunter scan <owner/repo>
 ```
 
 **To keep using it — install it properly:**
 
 ```bash
-uv tool install git+https://github.com/bgorzelic/repohunter@v0.5.1   # or: pipx install git+https://...
+uv tool install git+https://github.com/bgorzelic/repohunter@v0.6.0   # or: pipx install git+https://...
 repohunter profiles                                            # confirm it's on your PATH
 ```
 
@@ -146,7 +146,7 @@ Add `--profile <name>` to any command to evaluate against a different configured
 `config.json` to switch between what you're juggling.
 
 **As an MCP server or Claude Code plugin, instead of the CLI:** see
-[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.1 repohunter-mcp`, or `/plugin install repohunter` in
+[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.6.0 repohunter-mcp`, or `/plugin install repohunter` in
 Claude Code. Same engine, wired into your agent instead of your terminal.
 
 ## Explore any local repository in 3-D
@@ -161,7 +161,7 @@ repohunter explore
 ```
 
 One command: it maps the Git checkout you are in, picks a free local port, and opens your browser.
-Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.1 repohunter explore`.
+Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.6.0 repohunter explore`.
 Use `--repo PATH` for another checkout and `--no-open` to skip the browser. It serves on loopback only.
 
 For a public repository, run `repohunter explore --github https://github.com/bgorzelic/repohunter`.
@@ -197,6 +197,14 @@ Set `REPOHUNTER_REPO` to one absolute Git checkout root in a separate MCP server
 Ask which files depend on a file, save its suggested edit scope, and verify the changes
 against that saved scope. The server keeps the original scope for this session.
 [Setup and limits](MCP-INSTALL.md#optional-single-checkout-mode).
+
+### Turn the map into an improvement plan
+
+Open [Improvements](https://repohunter.dev/explorer/#improvements) to review evidence, see the
+affected file on the map, and plan or defer a change. Save the report or your plan as Markdown.
+From any building, choose **AI task** in the inspector. Add a goal and select **Build**, **Review**
+or **Explain**. Copy the assignment to a model you choose or download it with its separate scope
+file. RepoHunter does not submit tasks or change your code.
 
 ### Check that an agent stayed in scope
 

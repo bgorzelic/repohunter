@@ -958,6 +958,23 @@ function selectFile(id, announce = true) {
   draw();
 }
 
+function locateSuggestion(path) {
+  if (tourState) closeTour();
+  $("search").value = filter = "";
+  $("role").value = role = "all";
+  $("large-untested").checked = largeUntested = false;
+  $("lens").disabled = false;
+  $("lens").value = lens = "blast";
+  $("connections").value = connections = "selected";
+  focusSet = neighborhood(path);
+  layout();
+  renderFiles();
+  selectFile(path);
+  reset();
+  $("map").focus({preventScroll: true});
+  $("map").closest(".workspace").scrollIntoView({block: "center"});
+}
+
 function stepSelection(direction) {
   const files = graph.nodes.filter(visible);
   if (!files.length) return;
@@ -1565,6 +1582,12 @@ async function boot() {
       graph.nodes.find((n) => n.role === "engine") ||
       graph.nodes[0];
     if (initial) selectFile(initial.id, false);
+    if (!preview) {
+      const report = initReview(graph, locateSuggestion);
+      $("file-task").disabled = !initial;
+      $("file-task").onclick = () => report.prepare(selected);
+      if (location.hash === "#improvements") report.open();
+    }
     if (preview && ctx) preview.host.dispatchEvent(new Event("map-ready"));
     new ResizeObserver(resize).observe(canvas);
     resize();

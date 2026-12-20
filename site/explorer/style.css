@@ -1045,3 +1045,52 @@ select {
   font-size: 13px;
   padding: 4px 10px;
 }
+
+/* Improvement report and per-file assignments */
+.review-primary, #task-open[aria-expanded=true] {
+  background:var(--lime);color:#101825;border-color:var(--lime);font-weight:700;
+}
+.review-primary:hover {background:#d3ff83;color:#09101c}
+#file-task {font-size:13px;color:var(--lime);padding:6px 12px}
+.review {margin:28px 0;scroll-margin-top:15px;border-top:1px solid var(--line);padding-top:22px}
+.review [hidden],.review[hidden] {display:none}
+.review-bar,.review-buttons {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.review-bar {justify-content:space-between}
+.review-kicker {font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--lime);font-weight:700}
+#review-title {margin:3px 0;font-size:clamp(26px,3.4vw,40px);line-height:1.14;letter-spacing:-.04em}
+.review p {margin:5px 0 12px;color:var(--soft);font-size:15px;max-width:86ch}
+#review-storage,#review-count {font-size:13px;color:var(--muted);margin:9px 0}
+.review-grid {display:grid;grid-template-columns:minmax(270px,30%) minmax(0,1fr);gap:16px;margin:12px 0}
+.review-left,.review article {min-width:0}
+.review-left label {display:block;font-size:14px;color:var(--soft)}
+#review-filter, #task-goal {background:var(--well);color:var(--text);border:1px solid #425679;border-radius:8px;display:block;width:100%;max-width:none;margin:6px 0 12px;padding:10px}
+#suggestions {display:grid;max-height:560px;overflow:auto;gap:8px;align-content:start}
+#suggestions button {display:grid;text-align:left;gap:5px;min-width:0;padding:14px;line-height:1.4;background:var(--raised);border:1px solid var(--line);white-space:normal}
+#suggestions button[aria-pressed=true] {color:var(--text);background:#12252b;border-color:var(--lime);box-shadow:inset 3px 0 var(--lime)}
+#suggestions button:hover {border-color:var(--cyan)}
+#suggestions span,#suggestions code,#suggestions small {font-weight:500;font-size:12px;color:var(--muted)}
+#suggestions span {color:var(--cyan)}
+#suggestions small {color:var(--lime)}
+#review-detail {background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,28px);overflow-wrap:anywhere}
+#review-path {color:var(--cyan);font-size:14px}
+#review-detail h3 {font-size:clamp(20px,2.4vw,27px);line-height:1.2;margin:12px 0 8px;letter-spacing:-.02em}
+#review-detail h4 {font-size:15px;margin:14px 0 3px}
+#review-facts {display:grid;grid-template-columns:repeat(3,1fr);padding:12px;gap:10px;margin:16px 0;background:var(--well);border-radius:10px}
+#review-facts div {display:grid;align-content:start;gap:2px}
+#review-facts strong {font-size:23px;color:var(--lime);line-height:1.2}
+#review-facts small {color:var(--soft)}
+#review-evidence summary {color:var(--cyan);cursor:pointer}
+#review-lines {font:13px/1.65 ui-monospace,monospace;padding-left:20px}
+.review-buttons {margin-top:18px}
+.review-buttons button {min-height:42px}
+#assignment {margin-top:20px;border-top:1px solid var(--line);padding-top:6px}
+#task-text {width:100%;height:265px;background:var(--well);color:var(--soft);padding:15px;border:1px solid var(--line);border-radius:8px;resize:vertical;font:13px/1.6 ui-monospace,monospace;margin-top:14px}
+#review-status {color:var(--lime);font-size:14px;margin:10px 0 0}
+@media(max-width:980px){.masthead {gap:12px;flex-wrap:wrap}.masthead .product-name{display:none}}
+@media(max-width:760px){.review-grid{grid-template-columns:minmax(0,1fr)}#suggestions{max-height:235px}#suggestions button{padding:10px}.review-buttons button{padding:8px 11px;font-size:14px}#review-facts small{font-size:12px}#review-issue{scroll-margin-top:115px}}
+
+#review-lines a {color:var(--cyan)}
+#assignment label {display:block;margin-top:12px;color:var(--soft);font-size:14px}
+#review-filter:focus-visible, #task-goal:focus-visible, #task-text:focus-visible, #review-evidence summary:focus-visible {outline:2px solid var(--cyan);outline-offset:2px}
