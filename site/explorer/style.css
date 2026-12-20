@@ -1366,7 +1366,7 @@ button.diff-row:hover, button.diff-row:focus-visible { background: var(--well); 
 
 /* Put the interactive map ahead of the filter controls on narrow public demos. */
 @media (max-width: 700px) {
-  main:has(> #release-diff:not([hidden])) {
+  body:not(.dd-active) > main:has(> #release-diff:not([hidden])) {
     display: flex;
     flex-direction: column;
   }

@@ -39,7 +39,7 @@ class Intelligence(unittest.TestCase):
                 audit_summary(self.audit)
 
     def test_concentration_aggregates_without_exporting_names(self):
-        data = b''.join(f'{i:040x}\\0{100+i}\\0User <{i%2}@invalid>\\0message\\0\\0'.encode() for i in range(105))
+        data = b''.join(f'{i:040x}\0{100+i}\0User <{i%2}@invalid>\0message\0\0'.encode() for i in range(105))
         with patch('repohunter_explorer._git', return_value=data):
             stats = _classify_commits(self.directory)[-1]
         self.assertEqual(stats, {'sample': 100, 'window': 100, 'latest_author_time': 199,

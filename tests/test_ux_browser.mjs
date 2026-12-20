@@ -250,6 +250,12 @@ test('the homepage and public explorer start with a usable release diff',
         assert.notEqual(await file.innerText(), before);
         assert.match(await page.locator('#changed-count').innerText(), /^[1-9]\d* changed$/);
       }
+      await page.click('#diligence-open');
+      assert.ok(await page.isHidden('main'), 'mobile brief hides the map');
+      await page.emulateMedia({media: 'print'});
+      assert.ok(await page.isHidden('main'), 'PDF excludes the underlying diff');
+      await page.emulateMedia({media: 'screen'});
+      await page.click('#dd-back');
       await page.locator('#compare-clear').click();
       assert.ok(await page.locator('#release-diff').isHidden());
       // An explicit upload wins even if the built-in comparison arrives afterwards.
