@@ -151,6 +151,10 @@ Claude Code. Same engine, wired into your agent instead of your terminal.
 
 ## Explore any local repository in 3-D
 
+[![Orbit of the RepoHunter file map with importers highlighted](docs/explorer-orbit.gif)](https://repohunter.dev/explorer/?file=repohunter_explorer%2F__init__.py)
+
+The amber arcs show files that import the selected module in snapshot `1103247`.
+
 [Try the interactive public demo](https://repohunter.dev/explorer/) on a pinned
 RepoHunter source snapshot. Sort visible files by observed direct importers,
 dependencies or line count, and select a file role to filter the map.
@@ -166,8 +170,21 @@ Use `--repo PATH` for another checkout and `--no-open` to skip the browser. It s
 
 For a public repository, run `repohunter explore --github https://github.com/bgorzelic/repohunter`.
 Git downloads a temporary shallow clone of the default branch. **Export evidence** saves the map as
-JSON. Open a later snapshot and choose the earlier JSON under **Compare with an earlier export**
+JSON. Open a later snapshot and choose the earlier JSON under **Compare snapshots or repositories**
 to see added, changed and removed paths. The file stays in your browser.
+
+**Save a portable 3-D report** and open it directly in a browser.
+
+```sh
+repohunter explore --repo . --reuse --json > map.json
+repohunter report map.json --format html -o review.html
+```
+
+Choose another map under **Compare snapshots or repositories** to highlight identical files.
+Use `--reuse` for both maps to look for shared blocks, including across filenames.
+Templates can match too. Review paths and hashes before sharing.
+[Explore Git declarations](https://repohunter.dev/explorer/?lens=authorship) to see reported
+tool names, model labels and human involvement. These claims are unverified.
 
 The miniature city groups files into role districts and parent-folder neighborhoods. Search reframes
 the visible city; selecting a building focuses its static import connections. Choose **For every visible

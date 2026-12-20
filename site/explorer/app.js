@@ -270,6 +270,13 @@ function lensStyle(node) {
           label: "Outside large-file test review",
         };
   }
+  if (lens === "reuse") {
+    const match = reuse?.matches.get(node.id);
+    if (!match) return { color: "#8293a6", alpha: 0.24, label: "No observed match" };
+    return match.exact
+      ? { color: "#42e8c6", alpha: 1, label: "Identical file hash" }
+      : { color: "#ffbb58", alpha: 1, label: "Possible shared code" };
+  }
   if (lens === "blast") {
     const focus = graph.nodes.find((n) => n.id === selected)?.decisions;
     if (node.id === selected)
@@ -693,6 +700,10 @@ function draw() {
     diff: `${graph.nodes.filter((n) => n.decisions?.changed).length} files had Git changes when this picture was saved. Coral: edited files. Green: new files. Amber: files that name a changed file. Deleted files are not shown. This is not a live view.`,
     hotspots: `${graph.nodes.filter((n) => n.decisions?.untested_hotspot === true).length} files need a closer look at testing: other code names them, but no test file directly names them in the relationships we found. Pink highlights these files; gray means we could not check. This does not mean they have no tests.`,
     authorship: authorshipStatus(),
+    reuse: reuse ? `Teal · ${reuse.identical} exact file matches. ` +
+      (reuse.partial ? `Amber · ${reuse.matches.size - reuse.identical} possible partial matches. ` : "Partial matching off. ") +
+      "Select a file to inspect the other path. Shared content cannot establish copying."
+      : "Choose another map in Compare below.",
   };
   $("lens-status").textContent = largeUntested
     ? `Review ${graph.nodes.filter((n) => n.decisions?.analysis_known && ["engine", "interface", "tools"].includes(n.role) && n.lines > 100 && n.decisions.direct_tests.length === 0).length} analyzed files over 100 lines without a direct link from a test file. This takes priority over the selected highlight view; it is not proof of missing tests.`
@@ -711,7 +722,8 @@ function authorshipStatus() {
   const era = meta.era_start
     ? ` AI markers first appear ${meta.era_start}; since then only ${Math.round((meta.era_marker_rate ?? 0) * 100)}% of commits carry one, so unmarked code is not proven human.`
     : " No commit carries an AI marker, so this shows no evidence either way.";
-  return `Purple: ${mostly} files mostly in AI-marked commits. Amber: ${some} with some. Slate: ${unmarked} with no marker but written after markers began. Blue: ${human} with no marker in earlier history. ${meta.ai_commits} of ${meta.commits_scanned} commits mention an AI tool in author or attribution metadata. Markers cannot establish who wrote each line or which model generated it.${era}${meta.shallow ? " Shallow clone: older lines are unknown." : ""}`;
+  const labels = declarationsText(meta.declarations);
+  return (labels ? "Unverified commit declarations · " + labels + ". " : "") + `Purple: ${mostly} files mostly in AI-marked commits. Amber: ${some} with some. Slate: ${unmarked} with no marker but written after markers began. Blue: ${human} with no marker in earlier history. ${meta.ai_commits} of ${meta.commits_scanned} commits carry an AI marker in author or attribution metadata. Markers cannot establish who wrote each line or which model generated it.${era}${meta.shallow ? " Shallow clone: older lines are unknown." : ""}`;
 }
 
 function resize() {
@@ -752,6 +764,41 @@ function summaryLine(node, incoming, outgoing, evidence) {
     ? countFiles(evidence.direct_tests.length).replace("file", "direct test file")
     : "tests unknown";
   return `Imported by ${countFiles(incoming.length)} · imports ${countFiles(outgoing.length)} · ${tests}`;
+}
+
+function declarationsText(record) {
+  if (!record) return "";
+  const labels = (group) => Object.entries(group || {}).slice(0, 8)
+    .map(([name, count]) => name + " × " + count).join(", ");
+  const models = labels(record.models), tools = labels(record.tools);
+  return [
+    tools && "Tools · " + tools,
+    models && "Models · " + models,
+    record.human_involvement ? "Human involvement declared · " + record.human_involvement : "",
+    record.conflicts ? "Conflicting declarations · " + record.conflicts : "",
+  ].filter(Boolean).join(" / ");
+}
+
+function showEvidence(box, node) {
+  const matched = reuse?.matches.get(node.id);
+  if (matched) {
+    const panel = element("div", undefined, "source-proof");
+    panel.append(element("strong", matched.exact ? "Identical file hash" : "Possible shared code"),
+      element("code", matched.path),
+      element("p", matched.exact
+        ? "Same SHA-256 in the comparison map." + (matched.others ? " Other matches: " + matched.others : "")
+        : matched.count + " shared five-line windows in the best match. Windows may overlap."),
+      element("small", "Templates and common dependencies can match. Origin and direction are unknown."));
+    box.append(panel);
+  }
+  const text = declarationsText(node.declarations);
+  if (text || lens === "authorship") {
+    const panel = element("div", undefined, "source-proof");
+    panel.append(element("strong", "Git declarations"),
+      element("p", text || "No recognized declarations for the lines mapped here."),
+      element("small", "Counts refer to commits associated with surviving lines. Labels are self-reported. They cannot prove line authorship."));
+    box.append(panel);
+  }
 }
 
 function selectFile(id, announce = true) {
@@ -800,6 +847,7 @@ function selectFile(id, announce = true) {
     : "Show only this file and the files directly connected to it";
   focus.onclick = () => setFocus(!focusSet);
   box.append(focus);
+  showEvidence(box, node);
   const facts = element("dl", undefined, "facts");
   [
     [
@@ -1199,6 +1247,7 @@ $("role").onchange = (e) => {
 $("lens").onchange = (e) => {
   lens = e.target.value;
   renderFiles();
+  if (selected) selectFile(selected, false);
 };
 $("large-untested").onchange = (e) => {
   largeUntested = e.target.checked;
@@ -1345,9 +1394,68 @@ function compareSnapshots(current, earlier) {
   };
 }
 
+// Group exact content by digest, independent of file name. Partial matches are
+// leads for inspection. Frequent windows are excluded to bound repeated templates.
+function sharedCode(current, other) {
+  const matches = new Map(), exact = new Map(), windows = new Map();
+  const partial = [current, other].every((map) => map.scope?.reuse?.method === "lines-v1");
+  const usable = (n) => n.sha256 && n.sha256 !== "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" &&
+    n.bytes !== 0 && n.git_status !== "Untracked";
+  function samples(node) {
+    if (!partial || node.fingerprints === undefined) return [];
+    const hashes = node.fingerprints;
+    if (!Array.isArray(hashes) || hashes.length > 256 ||
+        hashes.some((h) => typeof h !== "string" || !SHA256.test(h))) throw Error("Invalid fingerprints");
+    return new Set(hashes);
+  }
+  for (const node of other.nodes) {
+    if (!usable(node)) continue;
+    if (!exact.has(node.sha256)) exact.set(node.sha256, []);
+    exact.get(node.sha256).push(node.id);
+    for (const hash of samples(node)) {
+      if (!windows.has(hash)) windows.set(hash, []);
+      const hits = windows.get(hash);
+      if (hits.length <= 16) hits.push(node.id);
+    }
+  }
+  let identical = 0;
+  for (const node of current.nodes) {
+    if (!usable(node)) continue;
+    const paths = exact.get(node.sha256);
+    if (paths) {
+      matches.set(node.id, { exact: true, path: paths[0], others: paths.length - 1 });
+      identical++;
+      continue;
+    }
+    const counts = new Map();
+    for (const hash of samples(node)) {
+      const hits = windows.get(hash);
+      if (hits && hits.length <= 16)
+        for (const id of hits) counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    let best = 2;
+    for (const [path, count] of counts) {
+      if (count > best) {
+        matches.set(node.id, { exact: false, path, count });
+        best = count;
+      }
+    }
+  }
+  return { matches, identical, partial };
+}
+
+let reuse = null;
 let comparisonId = 0;
 function clearComparison(message) {
   comparisonId++;
+  if (reuse) {
+    reuse = null;
+    $("reuse-option").disabled = true;
+    $("reuse-option").textContent = "Shared code · load a comparison";
+    if (lens === "reuse") $("lens").value = lens = "roles";
+    renderFiles();
+    if (selected) selectFile(selected, false);
+  }
   $("compare-file").value = "";
   $("compare-results").replaceChildren();
   $("compare-results").hidden = true;
@@ -1386,6 +1494,9 @@ function compareGroup(title, ids, note, selectable) {
 
 function showComparison(earlier, fileName) {
   const result = compareSnapshots(graph, earlier);
+  reuse = sharedCode(graph, earlier);
+  $("reuse-option").disabled = false;
+  $("reuse-option").textContent = "Shared code";
   const results = $("compare-results");
   const short = (value) => (typeof value === "string" ? value.slice(0, 9) : "unknown");
   const label = typeof earlier.repository === "string" ? earlier.repository.slice(0, 200) : "unnamed";
@@ -1403,6 +1514,28 @@ function showComparison(earlier, fileName) {
     compareGroup("Removed", result.removed,
       "Hashed in the earlier export only. A path can also drop out of scope. Renames appear as one removed and one added path.", false),
   );
+  const show = element("button", "Show shared code on map", "reuse-action");
+  show.type = "button";
+  show.onclick = () => {
+    $("large-untested").checked = largeUntested = false;
+    $("lens").disabled = false;
+    $("lens").value = lens = "reuse";
+    $("role").value = role = "all";
+    $("search").value = filter = "";
+    setFocus(false);
+    if (reuse.matches.size) selectFile(reuse.matches.keys().next().value);
+    canvas.focus();
+    canvas.scrollIntoView({ block: "center" });
+  };
+  const skipped = (graph.scope?.reuse?.skipped || 0) + (earlier.scope?.reuse?.skipped || 0);
+  results.prepend(element("p",
+    `${reuse.identical} exact file matches. ` +
+    (reuse.partial ? `${reuse.matches.size - reuse.identical} possible partial matches. ` : "") +
+    (reuse.partial ? "Partial matches require three shared five-line windows. Common templates can match. " +
+      (skipped ? "Some files exceeded the fingerprint budget." : "")
+      : "Only exact matches checked. For partial matches generate both maps with --reuse."), "compare-meta"), show);
+  renderFiles();
+  if (selected) selectFile(selected, false);
   const nameMismatch = typeof earlier.repository === "string" && earlier.repository !== graph.repository;
   const notes = [
     `Compared ${fileName}: ${result.added.length} added, ${result.changed.length} changed, ` +
@@ -1412,7 +1545,7 @@ function showComparison(earlier, fileName) {
     ["analyzer", "digest_version"].some((key) => earlier.snapshot?.[key] !== graph.snapshot[key]) ||
       earlier.scope?.typescript_version !== graph.scope?.typescript_version
       ? "Analysis tools or versions differ. Map digests can change even when file hashes match." : "",
-    nameMismatch ? "Repository names differ. Check that this export is from the same project." : "",
+    nameMismatch ? "Different repository names. Path differences may be unrelated." : "",
     earlier.snapshot?.digest === graph.snapshot.digest ? "Both maps share the same digest." : "",
   ];
   $("compare-status").textContent = notes.filter(Boolean).join(" ");
@@ -1458,11 +1591,50 @@ $("compare-file").onchange = async (event) => {
 };
 $("compare-clear").onclick = () => clearComparison();
 
+// A short, user-initiated orbit of the same file geometry used by the full viewer.
+function setupOrbit() {
+  const button = $("orbit");
+  if (!button) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let frame;
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = null;
+    button.textContent = reduced.matches ? "Turn map" : "Orbit map";
+  }
+  stop();
+  reduced.addEventListener("change", stop);
+  for (const event of ["pointerdown", "wheel", "keydown"]) canvas.addEventListener(event, stop);
+  button.onclick = () => {
+    if (frame != null) return stop();
+    if (reduced.matches) {
+      yaw += Math.PI / 6;
+      draw();
+      return;
+    }
+    const start = performance.now(), from = yaw;
+    button.textContent = "Stop orbit";
+    function turn(time) {
+      const t = Math.min(1, Math.max(0, (time - start) / 8000));
+      yaw = from + Math.PI * (1 - Math.cos(Math.PI * t));
+      draw();
+      if (t < 1) frame = requestAnimationFrame(turn);
+      else stop();
+    }
+    frame = requestAnimationFrame(turn);
+  };
+}
+
 async function boot() {
   try {
-    const response = await fetch(preview ? "/explorer/api/map.json" : "./api/map.json");
-    if (!response.ok) throw Error("snapshot unavailable");
-    graph = await response.json();
+    const embedded = $("embedded-map");
+    if (embedded) {
+      graph = JSON.parse(embedded.textContent);
+    } else {
+      const response = await fetch(preview ? "/explorer/api/map.json" : "./api/map.json");
+      if (!response.ok) throw Error("snapshot unavailable");
+      graph = await response.json();
+    }
     if (graph.schema !== "repohunter.map.v1") throw Error("unsupported map");
     $("repo-name").textContent = graph.repository;
     $("tour").disabled = false;
@@ -1554,7 +1726,9 @@ async function boot() {
     renderFiles();
     const requested = preview ? "repohunter_explorer/__init__.py" : new URLSearchParams(location.search).get("file");
     if (preview) zoom = window.innerWidth > 760 ? 1.24 : 1.08;
-    if (requested && !preview) {
+    if (!preview && new URLSearchParams(location.search).get("lens") === "authorship") {
+      $("lens").value = lens = "authorship";
+    } else if (requested && !preview) {
       lens = "blast";
       $("lens").value = lens;
     }
@@ -1565,7 +1739,10 @@ async function boot() {
       graph.nodes.find((n) => n.role === "engine") ||
       graph.nodes[0];
     if (initial) selectFile(initial.id, false);
-    if (preview && ctx) preview.host.dispatchEvent(new Event("map-ready"));
+    if (preview && ctx) {
+      setupOrbit();
+      preview.host.dispatchEvent(new Event("map-ready"));
+    }
     new ResizeObserver(resize).observe(canvas);
     resize();
     if (!ctx) {

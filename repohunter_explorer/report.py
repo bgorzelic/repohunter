@@ -1,0 +1,50 @@
+"""Self-contained, offline 3-D reports from RepoHunter maps."""
+import base64
+import hashlib
+from importlib import resources
+import json
+import re
+
+
+def report_html(graph: dict) -> str:
+    """Only the packaged viewer can execute. Untrusted map data is inert JSON."""
+    snapshot = graph.get('snapshot')
+    if (not isinstance(graph.get('repository'), str) or not isinstance(graph.get('scope'), dict)
+            or not isinstance(graph['scope'].get('omitted_source_types'), dict)
+            or not isinstance(snapshot, dict)
+            or not all(isinstance(snapshot.get(k), str) and snapshot[k]
+                       for k in ('head', 'digest', 'observed_at', 'state'))
+            or not all(isinstance(graph.get(k), list)
+                       for k in ('nodes', 'edges', 'limits', 'excluded', 'unresolved_imports'))):
+        raise ValueError('Incomplete map. Export a new RepoHunter snapshot.')
+    ids = set()
+    for node in graph['nodes']:
+        if (not isinstance(node, dict) or not all(isinstance(node.get(key), str)
+                for key in ('id', 'name', 'role', 'analysis')) or not node['id'] or node['id'] in ids
+                or not isinstance(node.get('lines'), int)):
+            raise ValueError('Invalid file in map.')
+        ids.add(node['id'])
+    for edge in graph['edges']:
+        if not isinstance(edge, dict) or edge.get('source') not in ids or edge.get('target') not in ids:
+            raise ValueError('Invalid edge in map.')
+    assets = resources.files(__package__).joinpath('static')
+    template = assets.joinpath('index.html').read_text(encoding='utf-8')
+    style = assets.joinpath('style.css').read_text(encoding='utf-8')
+    # Maintain classic script order from the bundled template, never from the input.
+    tags = re.compile(r'<script src="\./([a-zA-Z0-9_-]+\.js)" defer></script>')
+    scripts = [assets.joinpath(name).read_text(encoding='utf-8') for name in tags.findall(template)]
+    if not scripts or any('</script' in src.lower() for src in scripts):
+        raise ValueError('Cannot bundle the installed explorer assets.')
+    template = tags.sub('', template)
+    hashes = [base64.b64encode(hashlib.sha256(src.encode()).digest()).decode() for src in scripts]
+    allowed = ' '.join(f"'sha256-{digest}'" for digest in hashes)
+    bundle = ''.join(f'<script>{src}</script>' for src in scripts)
+    policy = (f"default-src 'none'; script-src {allowed}; style-src 'unsafe-inline'; "
+              "base-uri 'none'; form-action 'none'")
+    data = json.dumps(graph, ensure_ascii=True, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
+    return (template.replace('<link rel="stylesheet" href="./style.css" />',
+                             f'<meta http-equiv="Content-Security-Policy" content="{policy}"><style>{style}</style>')
+            .replace('href="./" aria-label="RepoHunter explorer home"', 'href="#title" aria-label="Report overview"')
+            .replace('Local · read-only', 'Offline report')
+            .replace('</body>', f'<script id="embedded-map" type="application/json">{data}</script>'
+                                f'{bundle}</body>'))

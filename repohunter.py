@@ -391,6 +391,9 @@ def generate_report(data, format="markdown", title=None):
     if isinstance(data, dict) and {"title", "generated_at", "data"} <= data.keys():
         title = title or data["title"]
         data = data["data"]
+    if isinstance(data, dict) and data.get("schema") == "repohunter.map.v1" and format == "html":
+        from repohunter_explorer.report import report_html
+        return report_html(data)
     title = title or "RepoHunter Report"
     timestamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(NOW))
 
@@ -1655,7 +1658,10 @@ def report_mode(argv):
                 data = json.load(source)
     except (OSError, ValueError):
         ap.error("Cannot read input. Supply a valid JSON file or pipe JSON to stdin.")
-    report = generate_report(data, args.format, args.title or "RepoHunter Report")
+    try:
+        report = generate_report(data, args.format, args.title)
+    except (TypeError, ValueError, AttributeError, KeyError):
+        ap.error("Unrecognized report data. Use a complete map or trending JSON export.")
     if args.output:
         with open(args.output, "w", encoding="utf-8") as output:
             output.write(report)

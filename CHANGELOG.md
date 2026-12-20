@@ -6,6 +6,9 @@ All notable changes to RepoHunter are documented here. Format follows
 ## [Unreleased]
 
 ### Added
+- Open a self-contained interactive 3-D map offline with `repohunter report map.json --format html -o review.html`.
+- Inspect unverified model, tool and human involvement declarations in the explorer. Missing attribution remains unknown.
+- Compare maps for identical files across paths. Add `--reuse` to both exports for sampled partial matches.
 - `repohunter trending` (GitHub search by topic, language and period) and `repohunter report`
   (markdown, JSON or HTML from trending or evaluate output).
 - MCP tools `research_topic`, `research_papers` and `research_book`: reading lists of books and papers

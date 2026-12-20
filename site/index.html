@@ -234,10 +234,13 @@
           #selection {color:var(--text);font-weight:600;overflow-wrap:anywhere}
           #links {color:var(--muted);display:block}
           #inspect {color:var(--lime);font-weight:600;flex-shrink:0}
+          .readout>div {min-width:0}
+          #orbit {font-size:12px;padding:7px 10px;white-space:nowrap}
+          @media(max-width:540px){.readout{flex-wrap:wrap}.readout>div{flex-basis:100%}}
         </style>
-        <div class="readout"><div aria-live="polite"><span id="selection"></span><span id="links"></span></div><a id="inspect" href="/explorer/">Inspect file →</a></div>
+        <div class="readout"><div aria-live="polite"><span id="selection"></span><span id="links"></span></div><button id="orbit" type="button">Orbit map</button><a id="inspect" href="/explorer/">Inspect file →</a></div>
       </template>
-      <a id="map-fallback" href="/explorer/"><img src="/img/explorer-preview.png" alt="RepoHunter native map with highlighted direct import connections and the selected file inspector" width="1208" height="570"></a><figcaption>Drag to orbit. Select a building to trace imports. Height shows lines of code.</figcaption></figure>
+      <a id="map-fallback" href="/explorer/"><img src="/img/explorer-preview.png" alt="RepoHunter native map with highlighted direct import connections and the selected file inspector" width="1208" height="570"></a><figcaption>Drag to orbit. Select a building to trace imports. Height shows lines of code. <a href="/explorer/?lens=authorship">See AI markers</a></figcaption></figure>
   </header>
 
   <section class="hero" aria-label="Repository adoption check">
