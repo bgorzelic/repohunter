@@ -168,7 +168,7 @@ This system was recorded from the shipped homepage (site/index.html, 2026-10-04)
 
 **Key Characteristics:**
 - Navy ground with tonal layering. No shadows.
-- Lime is rationed to verdicts, primary actions and interaction state.
+- Lime is rationed to verdicts, primary actions, interaction state, the key phrase of a page headline (`h1 em`) and the header Install button.
 - Agent-session panels with monospace tool calls are the signature component.
 - Hairline ledger rows instead of card grids for explanatory content.
 - Mono for machine text, system sans for human text.
