@@ -36,6 +36,8 @@ import urllib.request
 import urllib.error
 import urllib.parse
 
+from repohunter_providers import GITHUB
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 NOW = int(time.time())
 UA = "RepoHunter/0.1"
@@ -282,11 +284,7 @@ def _json_from(text, opener="{", closer="}"):
 
 # ── GitHub ────────────────────────────────────────────────────────────────────
 def gh(path, want_headers=False):
-    req = urllib.request.Request("https://api.github.com" + path,
-                                 headers={"User-Agent": UA, "Accept": "application/vnd.github+json"})
-    if GHTOK:
-        req.add_header("Authorization", "Bearer " + GHTOK)
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with GITHUB.open(path, ua=UA, token=GHTOK, timeout=20) as r:
         data = json.loads(r.read().decode("utf-8", "ignore"))
         return (data, dict(r.headers)) if want_headers else data
 
@@ -310,7 +308,7 @@ def fetch_repo(slug):
     meta = {
         "id": d.get("full_name", slug), "name": d.get("name", slug.split("/")[-1]),
         "owner": (d.get("owner") or {}).get("login", slug.split("/")[0]),
-        "url": d.get("html_url", "https://github.com/" + slug),
+        "url": d.get("html_url", GITHUB.html_url(slug)),
         "desc": (d.get("description") or "").strip(), "language": d.get("language") or "",
         "license": lic.get("spdx_id") or lic.get("name") or "—",
         "stars": d.get("stargazers_count", 0), "forks": d.get("forks_count", 0),
@@ -1188,7 +1186,7 @@ def refresh():
 def _repo_slug(text):
     """owner/name from 'owner/name' or a github.com URL. Only a .git that ends a path segment (the clone-URL
     suffix) is dropped: names like bgorzelic.github.io must reach GitHub unchanged."""
-    s = re.sub(r".*github\.com/", "", text or "").strip("/")
+    s = GITHUB.strip_web_prefix(text or "").strip("/")
     return re.sub(r"\.git(?=/|$)", "", s)
 
 

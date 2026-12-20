@@ -5,6 +5,11 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- Code-host access now goes through one provider layer (`repohunter_providers.py`): GitHub's API base,
+  auth header, media types, rate-limit detection and web URLs are defined once instead of in three HTTP
+  helpers. No change in behaviour; this is groundwork for GitLab support.
+
 ### Added
 - `repohunter trending` (GitHub search by topic, language and period) and `repohunter report`
   (markdown, JSON or HTML from trending or evaluate output).

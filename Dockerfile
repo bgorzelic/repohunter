@@ -7,6 +7,6 @@ LABEL org.opencontainers.image.title="RepoHunter MCP" \
       org.opencontainers.image.source="https://github.com/bgorzelic/repohunter" \
       org.opencontainers.image.licenses="MIT"
 WORKDIR /app
-COPY repohunter.py repohunter_mcp.py ./
+COPY repohunter.py repohunter_mcp.py repohunter_providers.py ./
 # MCP speaks over stdio (stdin/stdout) — no ports to expose.
 ENTRYPOINT ["python3", "repohunter_mcp.py"]
