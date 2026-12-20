@@ -5,6 +5,13 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- GitLab provider (`GitLabProvider` in `repohunter_providers.py`) reads gitlab.com projects, including
+  nested groups: metadata, contributor count, releases, file tree, files, README, commits, and issues with
+  merge requests, all returned in GitHub's shape. It is not reachable from the CLI or MCP tools yet.
+  Fields GitLab does not show without a token (such as `archived`) come back as unknown, not false.
+  Set `GITLAB_TOKEN` to send a token.
+
 ## [0.6.0] - 2026-12-20
 
 ### Changed
