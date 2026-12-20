@@ -25,6 +25,14 @@ jobs:
         run: cp config.example.json config.json
       - name: Byte-compile
         run: python -m py_compile repohunter.py
+      - name: Enable TypeScript parser coverage
+        if: matrix.python-version == '3.12'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ts" --ignore-scripts --no-audit --no-fund typescript@5.9.3
+          echo "REPOHUNTER_TYPESCRIPT=$RUNNER_TEMP/ts/node_modules/typescript/lib/typescript.js" >> "$GITHUB_ENV"
+      - name: Check parser availability
+        if: matrix.python-version == '3.12'
+        run: python -c "from repohunter_explorer import _typescript; assert _typescript([])['version'] == '5.9.3'"
       - name: Unit tests
         run: python -m unittest -v
 

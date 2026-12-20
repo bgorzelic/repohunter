@@ -121,7 +121,7 @@ def _load(path):
         if e['source'] not in ids or e['target'] not in ids:
             raise ValueError('snapshot edge')
         if (type(e.get('line')) is not int or e['line'] < 1 or
-                e.get('kind') not in ('import', 're-export', 'dynamic-import', 'mock') or
+                e.get('kind') not in ('import', 're-export', 'dynamic-import', 'require', 'mock') or
                 e.get('evidence') not in ('python-ast', 'typescript-ast')):
             raise ValueError('snapshot edge evidence')
         graph['edges'].append({k: e[k] for k in ('source', 'target', 'line', 'kind', 'evidence')})
@@ -237,6 +237,13 @@ def _brief(graph, args):
     return scope
 
 
+def valid_args(args, definition):
+    return not (not isinstance(args, dict) or set(args) - set(definition['properties'])
+                or any(k not in args for k in definition['required'])
+                or any(not _valid_value(v, definition['properties'][k]) for k, v in args.items())
+                or any(k in args and not safe_path(args[k]) for k in ('file_path', 'target_path')))
+
+
 def local_skills(path):
     try:
         graph = _load(path)
@@ -249,10 +256,7 @@ def local_skills(path):
             if not graph:
                 return failure(graph, 'snapshot_unavailable')
             definition = DEFINITIONS[name][1]
-            if (not isinstance(args, dict) or set(args) - set(definition['properties'])
-                    or any(k not in args for k in definition['required'])
-                    or any(not _valid_value(v, definition['properties'][k]) for k, v in args.items())
-                    or any(k in args and not safe_path(args[k]) for k in ('file_path', 'target_path'))):
+            if not valid_args(args, definition):
                 return failure(graph, 'invalid_arguments')
             if ((args.get('expected_head') and args['expected_head'] != graph['snapshot']['head'])
                     or (args.get('expected_digest') and args['expected_digest'] != graph['snapshot']['digest'])):

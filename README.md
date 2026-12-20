@@ -103,13 +103,13 @@ _(An automated builder that runs the plan and opens the PR for you is on the roa
 **Fastest — no clone, one command:**
 
 ```bash
-uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.0 repohunter scan <owner/repo>
+uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.1 repohunter scan <owner/repo>
 ```
 
 **To keep using it — install it properly:**
 
 ```bash
-uv tool install git+https://github.com/bgorzelic/repohunter@v0.5.0   # or: pipx install git+https://...
+uv tool install git+https://github.com/bgorzelic/repohunter@v0.5.1   # or: pipx install git+https://...
 repohunter profiles                                            # confirm it's on your PATH
 ```
 
@@ -146,7 +146,7 @@ Add `--profile <name>` to any command to evaluate against a different configured
 `config.json` to switch between what you're juggling.
 
 **As an MCP server or Claude Code plugin, instead of the CLI:** see
-[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.0 repohunter-mcp`, or `/plugin install repohunter` in
+[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.1 repohunter-mcp`, or `/plugin install repohunter` in
 Claude Code. Same engine, wired into your agent instead of your terminal.
 
 ## Explore any local repository in 3-D
@@ -161,7 +161,7 @@ repohunter explore
 ```
 
 One command: it maps the Git checkout you are in, picks a free local port, and opens your browser.
-Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.0 repohunter explore`.
+Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.5.1 repohunter explore`.
 Use `--repo PATH` for another checkout and `--no-open` to skip the browser. It serves on loopback only.
 
 For a public repository, run `repohunter explore --github https://github.com/bgorzelic/repohunter`.
@@ -175,9 +175,9 @@ file** for the full visible graph or **Hide the lines** for the skyline. Flat ma
 
 Start with **Explain this map**, a repository-aware guide for project owners. The highlight views
 cover connected files (Blast radius), changed files (Working-tree diff), files to review for
-testing (Untested hotspots), and Human vs AI-marked code, which counts lines by whether their commit
-names an AI tool. That last view reads commit metadata; a repository with no such markers shows as
-all human, whoever wrote it. The File Inspector shows source locations, hashes, Git status, importers,
+testing (Untested hotspots), and AI markers in Git history. This last view shows which commits
+name an AI tool. An unmarked line can still contain AI assistance. A marker cannot identify
+the model behind a particular line. The File Inspector shows source locations, hashes, Git status, importers,
 dependencies and direct test imports. **Copy Agent Scope** and **Export Worktree Brief** produce
 snapshot-bound advisory scopes; they do not enforce permissions or create worktrees.
 
@@ -190,6 +190,13 @@ gpg commands is refused instead of mapped. Building height represents
 scaled physical line count—not quality, complexity or security. Missing test-import links are not
 proof of absent tests. [Read the explorer guide](docs/explorer.md) for setup, limits and static export,
 or the [verification matrix](tests/TEST_PLAN.md). Nothing is published by these commands.
+
+### Check a live repository from an MCP client
+
+Set `REPOHUNTER_REPO` to one absolute Git checkout root in a separate MCP server entry.
+Ask which files depend on a file, save its suggested edit scope, and verify the changes
+against that saved scope. The server keeps the original scope for this session.
+[Setup and limits](MCP-INSTALL.md#optional-single-checkout-mode).
 
 ### Check that an agent stayed in scope
 

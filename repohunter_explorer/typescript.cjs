@@ -10,7 +10,17 @@ const files = input.map(({ path, text }) => {
     return { path, error: true, imports: [], symbols: [] };
   const imports = [],
     symbols = [];
+  // No type checker or project loading. Omit CommonJS links throughout a file
+  // if it binds its own require, even when a binding only applies to one block.
+  let localRequire = false;
   function visit(n) {
+    if (
+      n.name && ts.isIdentifier(n.name) && n.name.text === "require" &&
+      (ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isBindingElement(n) ||
+        ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isClassDeclaration(n) ||
+        ts.isImportSpecifier(n) || ts.isImportClause(n) || ts.isNamespaceImport(n) ||
+        ts.isImportEqualsDeclaration(n))
+    ) localRequire = true;
     if (
       (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) &&
       n.moduleSpecifier &&
@@ -35,16 +45,21 @@ const files = input.map(({ path, text }) => {
     ) {
       // Literal specifiers only: a computed import(name) stays unknown, never guessed.
       const callee = n.expression;
+      // CommonJS require("literal") only; require(name) and require.resolve() stay unmapped.
+      const cjs =
+        ts.isIdentifier(callee) &&
+        callee.text === "require" &&
+        n.arguments.length === 1;
       const mock =
         ts.isPropertyAccessExpression(callee) &&
         ts.isIdentifier(callee.expression) &&
         ["vi", "jest"].includes(callee.expression.text) &&
         ["mock", "doMock"].includes(callee.name.text);
-      if (callee.kind === ts.SyntaxKind.ImportKeyword || mock)
+      if (callee.kind === ts.SyntaxKind.ImportKeyword || mock || cjs)
         imports.push({
           specifier: n.arguments[0].text,
           line: line(n),
-          kind: mock ? "mock" : "dynamic-import",
+          kind: cjs ? "require" : mock ? "mock" : "dynamic-import",
         });
     } else if (
       ts.isImportEqualsDeclaration(n) &&
@@ -78,6 +93,6 @@ const files = input.map(({ path, text }) => {
           symbols.push({ name: d.name.text, kind: "variable", line: line(d) });
       }
   }
-  return { path, imports, symbols };
+  return { path, imports: localRequire ? imports.filter((i) => i.kind !== "require") : imports, symbols };
 });
 process.stdout.write(JSON.stringify({ version: ts.version, files }));
