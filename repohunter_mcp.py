@@ -24,6 +24,8 @@ import urllib.error
 import urllib.request
 import urllib.parse
 
+from repohunter_providers import GITHUB
+
 UA = "RepoHunter-MCP/0.2"
 def _token():
     """GITHUB_TOKEN if set, else the gh CLI's token (raises the search limit from 10 to 30 a minute). Never logged."""
@@ -63,8 +65,8 @@ def _evidence(endpoint, *, method, inputs, scope):
     return {
         "schema": "repohunter.evidence.v1",
         "observed_at": _observed_at(),
-        "sources": [{"provider": "GitHub REST API",
-                     "endpoint": "https://api.github.com" + endpoint,
+        "sources": [{"provider": GITHUB.label,
+                     "endpoint": GITHUB.api_url(endpoint),
                      "scope": scope}],
         "derivation": {"method": method, "inputs": inputs,
                        "formula_version": "repohunter-mcp-0.2"},
@@ -84,18 +86,14 @@ def _desc(text):
 
 
 def gh(path):
-    req = urllib.request.Request("https://api.github.com" + path,
-                                 headers={"User-Agent": UA, "Accept": "application/vnd.github+json"})
     # A long-lived MCP process can predate the user signing in through gh.
     token = GHTOK or _token()
-    if token:
-        req.add_header("Authorization", "Bearer " + token)
     try:
-        with urllib.request.urlopen(req, timeout=25) as r:
+        with GITHUB.open(path, ua=UA, token=token, timeout=25) as r:
             return json.loads(r.read().decode("utf-8", "ignore"))
     except urllib.error.HTTPError as e:
-        if e.code in (403, 429) and e.headers.get("X-RateLimit-Remaining") == "0":
-            reset = int(e.headers.get("X-RateLimit-Reset") or 0)
+        reset = GITHUB.rate_limit_reset(e)
+        if reset is not None:
             wait = max(0, reset - int(time.time()))
             raise RuntimeError("GitHub rate limit reached (%s); resets in about %d s. %s" % (
                 "authenticated" if token else "unauthenticated: set GITHUB_TOKEN or run 'gh auth login'", wait,
@@ -105,14 +103,10 @@ def gh(path):
 
 def gh_text(path, limit=6000):
     """Raw text endpoint (README). Returns '' on any failure: it only ever adds evidence."""
-    req = urllib.request.Request("https://api.github.com" + path,
-                                 headers={"User-Agent": UA, "Accept": "application/vnd.github.raw"})
     # A long-lived MCP process can predate the user signing in through gh.
     token = GHTOK or _token()
-    if token:
-        req.add_header("Authorization", "Bearer " + token)
     try:
-        with urllib.request.urlopen(req, timeout=25) as r:
+        with GITHUB.open(path, ua=UA, token=token, accept=GITHUB.RAW, timeout=25) as r:
             return r.read(limit).decode("utf-8", "ignore")
     except Exception:
         return ""
@@ -598,7 +592,7 @@ def _signal_result(future, name):
 def _repo_slug(text):
     """owner/name from 'owner/name' or a github.com URL, else None. Only a trailing .git (the clone-URL
     suffix) is dropped: names like bgorzelic.github.io must reach GitHub unchanged."""
-    s = re.sub(r".*github\.com/", "", text if isinstance(text, str) else "").strip("/")
+    s = GITHUB.strip_web_prefix(text if isinstance(text, str) else "").strip("/")
     m = re.match(r"^([\w.\-]+/[\w.\-]+)", s)
     return re.sub(r"\.git$", "", m.group(1)) if m else None
 
@@ -635,9 +629,9 @@ def skill_evaluate_repo(args):
                            "published OpenSSF Scorecard",
                            "last year of commits and recent issues/pull requests"],
                    scope="one public repository")
-    ev["sources"] += [{"provider": "GitHub REST API", "endpoint": "https://api.github.com" + e,
+    ev["sources"] += [{"provider": GITHUB.label, "endpoint": GITHUB.api_url(e),
                        "scope": "recent release notes / published security advisories"} for e in eps]
-    ev["sources"] += [{"provider": "GitHub REST API", "endpoint": "https://api.github.com" + e,
+    ev["sources"] += [{"provider": GITHUB.label, "endpoint": GITHUB.api_url(e),
                        "scope": "recent commits / issues and pull requests"} for e in maint.pop("endpoints")]
     ev["sources"] += [{"provider": "deps.dev (Open Source Insights)", "endpoint": e,
                        "scope": "packages published from this repository"} for e in adopt.pop("endpoints")]
