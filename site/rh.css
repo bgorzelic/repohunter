@@ -1,6 +1,6 @@
 /* RepoHunter shared styles: tokens, type, buttons, code blocks. The header and footer live in brand.css. Page-specific rules stay in each page. */
 :root{
-  --bg:#070b16; --bg2:#0b1220; --well:#060a13; --card:#111a2b; --line:#22304a; --line2:#2e4064;
+  --bg:#16181d; --bg2:#1c1f25; --well:#111317; --card:#23272f; --line:#333944; --line2:#464e5c;
   --lime:#b8ff3c; --cyan:#38bdf8; --green:#34d399; --amber:#fbbf24; --red:#fb7185;
   --text:#e6edf7; --soft:#c9d5ea; --muted:#94a5c2;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
@@ -28,7 +28,7 @@ section{padding:72px 0;border-top:1px solid var(--line)}
 
 /* buttons */
 .btn{display:inline-block;border-radius:12px;padding:12px 20px;font:700 15px/1.2 var(--sans);border:0;cursor:pointer;transition:filter .15s,transform .15s}
-.btn.primary{background:var(--lime);color:#08101f}
+.btn.primary{background:var(--lime);color:#14161a}
 .btn.primary:hover{filter:brightness(1.06);transform:translateY(-1px);text-decoration:none}
 .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line2)}
 .btn.ghost:hover{border-color:var(--lime);text-decoration:none}
@@ -36,7 +36,7 @@ section{padding:72px 0;border-top:1px solid var(--line)}
 .copy{background:var(--bg2);border:1px solid var(--line2);color:var(--text);border-radius:8px;padding:5px 12px;font:600 13px/1.4 var(--sans);cursor:pointer;transition:border-color .15s}
 .copy:hover{border-color:var(--lime)}
 .copy.done{border-color:var(--lime);color:var(--lime)}
-.copy.primary{background:var(--lime);border-color:var(--lime);color:#08101f;font-weight:700;padding:6px 16px}
+.copy.primary{background:var(--lime);border-color:var(--lime);color:#14161a;font-weight:700;padding:6px 16px}
 .copy.primary:hover{filter:brightness(1.06)}
 .copy.primary.done{background:transparent;color:var(--lime)}
 
