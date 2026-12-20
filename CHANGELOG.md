@@ -5,6 +5,19 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- `repohunter trending` (GitHub search by topic, language and period) and `repohunter report`
+  (markdown, JSON or HTML from trending or evaluate output).
+- MCP tools `research_topic`, `research_papers` and `research_book`: reading lists of books and papers
+  from arXiv, OpenAlex, Open Library and Project Gutenberg, with citations. They need
+  `skills/research-hunter/`, so they are listed only in a source checkout, not in a pip or uvx install.
+
+### Security
+- HTML reports escape every value, link only `https://` URLs and carry a no-script CSP, so a repo
+  description cannot inject script into `trending --format html` output.
+- Research tools send queries only to the named sources (no third-party proxy), cap `limit` at 50 and
+  mark their results untrusted.
+
 ## [0.5.1] - 2026-12-20
 
 - **Review a local change from your MCP client.** Set `REPOHUNTER_REPO` to one checkout. Inspect dependencies with `get_blast_radius`, save a scope with `agent_scope`, and pass its session ID to `verify_scope` after editing. The checks are advisory. [Setup and limits](https://github.com/bgorzelic/repohunter/blob/v0.5.1/MCP-INSTALL.md#optional-single-checkout-mode).
