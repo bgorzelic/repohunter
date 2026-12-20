@@ -166,6 +166,12 @@ python3 repohunter.py serve             # → http://127.0.0.1:8130
 **Commands:** type `repohunter` on its own for a four-line quick start, or `repohunter help` for
 the full list. A repo on its own is enough — `repohunter fastapi/fastapi` runs the check.
 
+- **Short name:** `hunt` is the same command — `hunt fastapi/fastapi`.
+- **Manual:** `repohunter man` opens it; `repohunter man --install` makes `man repohunter` work.
+- **Slash commands** in Claude Code (after `/plugin install repohunter`) and Gemini CLI
+  (after `gemini extensions install https://github.com/bgorzelic/repohunter`):
+  `/repohunter:check <repo>`, `/repohunter:scan <repo>`, `/repohunter:map [repo]`, `/repohunter:find <need>`.
+
 ```
 repohunter                            quick start: the four things to try first
 repohunter <owner/repo>               same as evaluate (a GitHub link works too)

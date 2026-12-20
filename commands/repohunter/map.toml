@@ -1,0 +1,8 @@
+description = "Open the 3-D map of a codebase"
+prompt = """
+Open the RepoHunter 3-D map.
+
+If an argument was given ({{args}}), run `repohunter explore --github {{args}}` in the terminal.
+With no argument, run `repohunter explore` for the current folder. Run it in the background, give
+the user the local address it prints, and stop the server when they are done.
+"""

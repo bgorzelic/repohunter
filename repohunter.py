@@ -1703,7 +1703,8 @@ Four things you can do right now:
   4. Find what is trending
        repohunter trending agents
 
-Everything else:  repohunter help
+Everything else:  repohunter help      (or the manual: repohunter man)
+Short name:       hunt                 (hunt fastapi/fastapi)
 """
 
 USAGE = """RepoHunter — reuse, don't reinvent.
@@ -1740,6 +1741,11 @@ YOUR OWN LIST
   repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
   repohunter profiles                    list the project lenses in your config
 
+HELP
+  repohunter help                        this list
+  repohunter man [--install | --roff]    the manual; --install makes `man repohunter` work
+  hunt ...                               short name for repohunter
+
 Trending options:
   --topic, -t <name>   GitHub topic (e.g., machine-learning, llm, rag, agents)
   --language <lang>    Programming language (e.g., python, rust, typescript)
@@ -1760,7 +1766,7 @@ Global:
 """
 
 COMMANDS = ("evaluate", "scan", "plan", "decide", "explore", "diligence", "report", "badge",
-            "trending", "ingest-video", "verify-scope", "refresh", "serve", "profiles", "help")
+            "trending", "ingest-video", "verify-scope", "refresh", "serve", "profiles", "help", "man")
 
 
 def _shorthand(argv):
@@ -1773,6 +1779,57 @@ def _shorthand(argv):
     if re.match(r"^(https?://(www\.)?github\.com/)?[\w.-]+/[\w.-]+/?$", first):
         return ["evaluate"] + argv
     return argv
+
+
+def man_page():
+    """The help text as a roff man page. One source: USAGE, so the two cannot drift."""
+    esc = lambda t: t.replace("\\", "\\e").replace("-", "\\-")
+    out = ['.TH REPOHUNTER 1 "" "RepoHunter" "User Commands"', ".SH NAME",
+           "repohunter \\- check a repo before you reuse it, and see its code as a map",
+           ".SH SYNOPSIS", ".B repohunter", "[\\fIcommand\\fR] [\\fIarguments\\fR]", ".br",
+           ".B hunt", "[\\fIcommand\\fR] [\\fIarguments\\fR]", ".SH QUICK START", ".nf"]
+    out += [esc(l) for l in START.splitlines()[2:-2]]
+    out += [".fi"]
+    in_block = False
+    for line in USAGE.splitlines()[4:]:
+        heading = line.rstrip(":")
+        if line and not line.startswith(" ") and (line.isupper() or line.endswith(":")):
+            if in_block:
+                out.append(".fi")
+            out += [".SH " + esc(heading.upper()), ".nf"]
+            in_block = True
+        elif in_block:
+            out.append(esc(line) if line else "")
+    out += [".fi", ".SH SEE ALSO", "https://repohunter.dev"]
+    return "\n".join(out) + "\n"
+
+
+def man_mode(a):
+    """`repohunter man` opens the manual; --install puts it where `man repohunter` finds it."""
+    page = man_page()
+    if "--roff" in a:
+        sys.stdout.write(page)
+        return 0
+    if "--install" in a:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+        dest = os.path.join(base, "man", "man1")
+        os.makedirs(dest, exist_ok=True)
+        path = os.path.join(dest, "repohunter.1")
+        with open(path, "w") as f:
+            f.write(page)
+        print("Installed %s\nNow `man repohunter` works. If it does not, add this to your shell profile:\n"
+              "  export MANPATH=\"%s:$MANPATH\"" % (path, os.path.dirname(dest)))
+        return 0
+    import shutil
+    if shutil.which("man") and sys.stdout.isatty():
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "repohunter.1")
+            with open(path, "w") as f:
+                f.write(page)
+            if subprocess.call(["man", path]) == 0:
+                return 0
+    print(USAGE)
+    return 0
 
 
 def main(argv=None):
@@ -1796,6 +1853,8 @@ def main(argv=None):
     if cmd == "verify-scope":
         from repohunter_explorer.verify_scope import main as verify_scope
         return verify_scope(a)
+    if cmd == "man":
+        return man_mode(a)
     if cmd in ("help", "-h", "--help"):
         print(USAGE)
         return 0

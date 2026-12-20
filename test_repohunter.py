@@ -95,6 +95,68 @@ class EaseOfUse(unittest.TestCase):
             self.assertIn("repohunter " + name, rh.USAGE + "repohunter help")
 
 
+class Manual(unittest.TestCase):
+    """The man page and the slash commands are generated from, or checked against, the CLI."""
+
+    def test_checked_in_man_page_matches_the_help(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "docs", "repohunter.1")) as f:
+            self.assertEqual(f.read(), rh.man_page(),
+                             "regenerate: python3 repohunter.py man --roff > docs/repohunter.1")
+
+    def test_man_page_is_well_formed_roff(self):
+        page = rh.man_page()
+        self.assertTrue(page.startswith(".TH REPOHUNTER 1"))
+        for name in rh.COMMANDS:
+            self.assertIn("repohunter " + name.replace("-", "\\-"), page)
+        macros = {l.split()[0] for l in page.splitlines() if l.startswith(".")}
+        self.assertLessEqual(macros, {".TH", ".SH", ".B", ".br", ".nf", ".fi"})
+
+    def test_man_install_writes_where_man_looks(self):
+        import contextlib, io, tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_DATA_HOME": tmp}):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(rh.main(["man", "--install"]), 0)
+            self.assertTrue(os.path.exists(os.path.join(tmp, "man", "man1", "repohunter.1")))
+
+    def test_slash_commands_only_name_real_cli_commands(self):
+        import glob, re
+        here = os.path.dirname(os.path.abspath(__file__))
+        files = glob.glob(os.path.join(here, "commands", "*.md"))
+        self.assertGreaterEqual(len(files), 4)
+        for path in files:
+            text = open(path).read()
+            self.assertTrue(text.startswith("---\ndescription: "), path)
+            for sub in re.findall(r"`repohunter ([a-z-]+)", text):
+                self.assertIn(sub, rh.COMMANDS, path)
+
+
+class GeminiExtension(unittest.TestCase):
+    """Gemini CLI reads gemini-extension.json and commands/**/*.toml from the repo root."""
+
+    here = os.path.dirname(os.path.abspath(__file__))
+
+    def test_manifest_matches_the_claude_plugin(self):
+        import json
+        with open(os.path.join(self.here, "gemini-extension.json")) as f:
+            ext = json.load(f)
+        with open(os.path.join(self.here, ".claude-plugin", "plugin.json")) as f:
+            plugin = json.load(f)
+        self.assertEqual(ext["name"], "repohunter")
+        self.assertEqual(ext["version"], plugin["version"])
+        self.assertEqual(ext["mcpServers"], plugin["mcpServers"])
+
+    def test_every_slash_command_has_a_gemini_twin_with_the_same_words(self):
+        import glob
+        for path in glob.glob(os.path.join(self.here, "commands", "*.md")):
+            name = os.path.basename(path)[:-3]
+            body = open(path).read().split("---\n", 2)[2].strip().replace("$ARGUMENTS", "{{args}}")
+            twin = open(os.path.join(self.here, "commands", "repohunter", name + ".toml")).read()
+            self.assertIn('prompt = """\n' + body + '\n"""', twin, name)
+            self.assertTrue(twin.startswith('description = "'), name)
+
+
 class YoutubeGuard(unittest.TestCase):
     """Locks the yt-dlp argument-injection fix."""
     def test_accepts_real_youtube(self):
