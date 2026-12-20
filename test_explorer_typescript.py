@@ -63,6 +63,13 @@ class TypeScriptMap(unittest.TestCase):
         scope, _ = self._status_without_compiler(fake_tsc=False)
         self.assertIn('No tsc on PATH', scope['typescript_status'])
 
+    def test_script_budget_is_distinct_from_missing_compiler(self):
+        with patch('repohunter_explorer.SCRIPT_BUDGET_BYTES', 1):
+            scope = build_map(self.root)['scope']
+        self.assertEqual(2, scope['script_budget_skipped'])
+        self.assertIn('input budget', scope['typescript_status'])
+        self.assertNotIn('compiler', scope['typescript_status'])
+
     def test_typescript_files_are_included_and_classified(self):
         graph = build_map(self.root)
         nodes = {n['id']: n for n in graph['nodes']}

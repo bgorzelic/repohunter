@@ -22,6 +22,7 @@ from .decisions import annotate, agent_scope
 
 MAX_BYTES = 512_000
 MAX_FILES = 4000
+SCRIPT_BUDGET_BYTES = 16_000_000
 SCRIPT_EXTENSIONS = {'.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts'}
 SOURCE_EXTENSIONS = SCRIPT_EXTENSIONS | {'.py', '.rs', '.go', '.java', '.kt', '.swift', '.rb', '.php', '.c', '.cpp', '.h', '.vue', '.svelte'}
 EXTENSIONS = {'.py', '.html', '.css', '.md', '.toml', '.yml', '.yaml', '.sh'} | SOURCE_EXTENSIONS  # non-Python, non-script sources are structure-only
@@ -340,7 +341,7 @@ def build_map(root):
     paths = sorted(set(filter(None, tracked)) | {p for p, xy in statuses.items() if xy == '??'} |
                    {p for p in FEATURE_FILES if (root / p).is_file()})
     nodes, excluded, trees, scripts = [], [], {}, []
-    script_bytes = 0
+    script_bytes = budget_skipped = 0
     for path in paths[:MAX_FILES]:
         p = Path(path)
         if (set(p.parts) & PRIVATE or any(word in p.name.lower() for word in
@@ -379,8 +380,10 @@ def build_map(root):
         node['git_status'] = 'Untracked' if path not in tracked else 'Modified' if path in statuses else 'Clean'
         if p.suffix in SCRIPT_EXTENSIONS:
             script_bytes += len(raw)
-            if script_bytes <= 16_000_000:
+            if script_bytes <= SCRIPT_BUDGET_BYTES:
                 scripts.append({'path': path, 'text': text})
+            else:
+                budget_skipped += 1
         if p.suffix == '.py':
             try:
                 tree = ast.parse(text)
@@ -412,9 +415,13 @@ def build_map(root):
     external = set()
     unresolved = []
     parser = _typescript(scripts) if scripts else None
-    ts_status = None
+    reasons = []
     if scripts and not parser:
-        ts_status = _typescript_compiler()[2] or 'The TypeScript helper failed, timed out or returned no files.'
+        reasons.append(_typescript_compiler()[2] or 'The TypeScript helper failed or timed out.')
+    if budget_skipped:
+        reasons.append(f'{budget_skipped} script {"file" if budget_skipped == 1 else "files"} exceeded the '
+                       f'{SCRIPT_BUDGET_BYTES:,}-byte input budget.')
+    ts_status = ' '.join(reasons) or None
     if parser:
         by_id = {n['id']: n for n in nodes}
         for record in parser['files']:
@@ -477,6 +484,7 @@ def build_map(root):
                                                    and n['analysis'] == 'structure-only' for n in nodes),
                       'typescript_version': parser['version'] if parser else None,
                       'typescript_status': ts_status,
+                      'script_budget_skipped': budget_skipped,
                       'unresolved_relative': sum(d['reason'] == 'relative-unresolved' for d in unresolved)},
             'limits': [
                 'Static Python and optional TypeScript/JavaScript AST declarations, not calls, execution traces, or test coverage.',
@@ -668,10 +676,9 @@ def main(argv=None):
                   'Re-run with --trust-repo-typescript to use it.' % local, file=sys.stderr)
     try:
         graph = github_map(args.github) if args.github else build_map(args.repo)
-        if graph.get('scope', {}).get('script_structure_only'):
-            print('Some script files have structure only. For import links, install Node and a trusted '
-                  'TypeScript JS API: npm install --prefix ~/.repohunter/typescript --ignore-scripts typescript@5.9.3',
-                  file=sys.stderr)
+        scope = graph.get('scope', {})
+        if scope.get('typescript_status'):
+            print(scope['typescript_status'], file=sys.stderr)
         if args.export:
             export_map(graph, args.export)
             print('Static demo written to %s. Not published.' % args.export)
