@@ -197,11 +197,11 @@ class VerifyInstallClaudeRoutes(unittest.TestCase):
                                                          "args": args, "env": {}}}}, f)
             out = "Added stdio MCP server repohunter"
         elif sub == ["plugin", "install"]:
-            root = os.path.join(self.cfg_dir, "plugins", "cache", "repohunter", "repohunter", "0.6.0")
+            root = os.path.join(self.cfg_dir, "plugins", "cache", "repohunter", "repohunter", "0.7.0")
             os.makedirs(os.path.join(root, ".claude-plugin"))
             with open(os.path.join(root, ".claude-plugin", "plugin.json"), "w") as f:
                 json.dump({"mcpServers": {"repohunter": {"command": "uvx", "args": [
-                    "--from", "git+https://github.com/bgorzelic/repohunter@v0.6.0", "repohunter-mcp"]}}}, f)
+                    "--from", "git+https://github.com/bgorzelic/repohunter@v0.7.0", "repohunter-mcp"]}}}, f)
             with open(os.path.join(self.cfg_dir, "plugins", "installed_plugins.json"), "w") as f:
                 json.dump({"version": 2, "plugins": {"repohunter@repohunter": [{"installPath": root}]}}, f)
             out = "Successfully installed plugin"
@@ -231,10 +231,10 @@ class VerifyInstallClaudeRoutes(unittest.TestCase):
                 mock.patch.object(self.vi, "handshake", self.fake_handshake):
             ok, detail = self.vi.m_claude_plugin("/src", self.tmp)
         self.assertTrue(ok, detail)
-        self.assertEqual(self.calls[0][-2:], ["git+https://github.com/bgorzelic/repohunter@v0.6.0",
+        self.assertEqual(self.calls[0][-2:], ["git+https://github.com/bgorzelic/repohunter@v0.7.0",
                                               "repohunter-mcp"])
         self.assertIn("folder not trusted", detail)
-        self.assertIn("@v0.6.0", detail)  # the plugin pins the release, not --source
+        self.assertIn("@v0.7.0", detail)  # the plugin pins the release, not --source
 
     def test_a_real_connection_failure_is_not_masked(self):
         def failing_list(cmd, env=None, timeout=300, cwd=None):

@@ -1,7 +1,24 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.6.0, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.7.0, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+
+## Code due diligence
+
+[Open the demo](https://repohunter.dev/explorer/#diligence). Select **Due diligence** in any current explorer or create an offline interactive file directly.
+
+```sh
+repohunter diligence --repo . --reuse -o review.html
+repohunter diligence --github bgorzelic/repohunter -o public.html
+```
+
+Use one source and a new .html path. The public option downloads a temporary shallow clone. Local analysis uses working files, including tracked edits. For an existing snapshot, run `repohunter report map.json --format html -o map.html`, then choose **Due diligence**. Older maps can lack license or test evidence.
+
+- **Executive brief** identifies the most widely imported file and where to start review. Planned and deferred actions from Improvements appear when you reopen the brief in the same session.
+- **License evidence** checks included tracked source files for comment-style SPDX identifiers in the first 40 lines. Complex or unknown identifiers stay unresolved. Text cues in a root LICENSE or LICENSE.md can suggest MIT, Apache-2.0 or BSD-3-Clause. Read the complete terms, dependencies and notices independently. Modified terms and unconventional headers can be missed.
+- **Origin** summarizes declarations from scanned commits. Markers cannot establish who wrote a line. Load another map in Compare before opening the report to see identical nonempty files. Use --reuse on both maps for candidate partial matches. Shared templates can match, and direction is unknown.
+- **Developer evidence** counts unique directed file pairs separately from repeated declarations. Self and mock edges are excluded. Each cyclic group is a strongly connected component with at least two files. The test review lists parsed engine, tooling and interface files over 100 lines with known analysis and no direct test imports. Indirect tests can exist. Run the tests to determine actual coverage.
+- **Export** saves a script-free HTML brief including comparison paths and current decisions. Print to PDF from the browser. Review all exports before sharing. The interactive file also contains the map, including paths, hashes and identifiers. No source bodies are embedded.
 
 ## Run RepoHunter on itself
 

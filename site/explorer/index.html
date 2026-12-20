@@ -12,6 +12,8 @@
     <script src="./recommend.js" defer></script>
     <script src="./assignment.js" defer></script>
     <script src="./review.js" defer></script>
+    <script src="./metrics.js" defer></script>
+    <script src="./diligence.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -20,9 +22,18 @@
       <a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>
       <span class="product-name">Repository anatomy</span>
       <span class="local">Public demo · read-only</span>
-      <button id="review-open" class="review-primary" disabled>Improvements</button>
+      <button id="diligence-open" class="review-primary" disabled>Due diligence</button>
+      <button id="review-open" disabled>Improvements</button>
       <button id="download" disabled>Export evidence</button>
     </header>
+    <section id="diligence" aria-labelledby="dd-title" hidden>
+      <div class="dd-controls">
+        <button id="dd-back">Back to map</button>
+        <button id="dd-save" class="review-primary">Download HTML</button>
+        <button id="dd-print">Print / PDF</button>
+      </div>
+      <article id="dd-report"></article>
+    </section>
     <main>
       <section class="intro" aria-labelledby="title">
         <div>

@@ -1107,3 +1107,189 @@ select {
 .source-proof p { margin: 6px 0; font-size: 13px; color: var(--soft); }
 .source-proof small { color: var(--muted); display: block; line-height: 1.5; }
 .reuse-action { margin: 0 0 12px; color: var(--lime); }
+/* Keep the map mounted so filters and the current comparison survive a report visit. */
+.dd-active > :is(.masthead, main, footer, .skip) {
+  display: none;
+}
+#diligence {
+  width: min(100% - 36px, 1024px);
+  margin: auto;
+  padding-bottom: 64px;
+  overflow-wrap: anywhere;
+}
+.dd-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  z-index: 2;
+  flex-wrap: wrap;
+}
+#dd-back {
+  margin-right: auto;
+}
+#dd-report {
+  padding-top: 30px;
+  color: var(--soft);
+  font-size: 16px;
+}
+#dd-report :is(h1, h2, h3, strong) {
+  color: var(--text);
+}
+#dd-report h1 {
+  font-size: clamp(30px, 5vw, 56px);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  margin: 8px 0;
+  outline: none;
+}
+#dd-report h2 {
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  margin: 6px 0 20px;
+}
+#dd-report h3 {
+  font-size: 18px;
+  margin: 20px 0 8px;
+}
+#dd-report p {
+  max-width: 78ch;
+  margin: 12px 0;
+}
+#dd-report code {
+  display: block;
+  font-size: 14px;
+  color: var(--cyan);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#dd-report section {
+  border-top: 1px solid var(--line);
+  margin-top: 32px;
+  padding-top: 18px;
+}
+.dd-kicker {
+  color: var(--lime);
+  font:
+    700 12px/1.4 ui-monospace,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.dd-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--line);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 28px 0;
+}
+.dd-stats div {
+  background: var(--raised);
+  padding: 18px 22px;
+}
+#dd-report .dd-stats strong {
+  display: block;
+  font-size: 38px;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  color: var(--lime);
+  font-variant-numeric: tabular-nums;
+}
+.dd-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.dd-row code {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.dd-row meter {
+  width: 18%;
+  height: 16px;
+}
+.dd-row span {
+  min-width: 95px;
+}
+.dd-item {
+  background: var(--raised);
+  padding: 2px 22px 22px;
+  margin: 16px 0;
+  border-radius: 12px;
+}
+#dd-report button {
+  font-size: 14px;
+}
+@media (max-width: 1100px) {
+  .masthead {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+@media (max-width: 700px) {
+  .dd-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .dd-stats div {
+    padding: 12px;
+    font-size: 14px;
+  }
+  .dd-row code {
+    flex-basis: 100%;
+  }
+  .dd-controls {
+    gap: 4px;
+  }
+  .dd-controls button {
+    padding: 7px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+  .dd-item {
+    padding: 2px 14px 16px;
+  }
+  #dd-report {
+    padding-top: 10px;
+  }
+}
+@media print {
+  .dd-active,
+  .dd-active #dd-report * {
+    background: white !important;
+    color: #121a25 !important;
+    box-shadow: none !important;
+  }
+  .dd-active :is(.dd-controls, button) {
+    display: none;
+  }
+  #diligence {
+    width: 100%;
+  }
+  #dd-report {
+    padding: 0;
+    font-size: 11pt;
+  }
+  .dd-stats {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .dd-row,
+  .dd-item,
+  .dd-stats {
+    break-inside: avoid;
+  }
+  #dd-report :is(h2, h3, .dd-kicker) {
+    break-after: avoid;
+  }
+}
