@@ -1366,7 +1366,7 @@ button.diff-row:hover, button.diff-row:focus-visible { background: var(--well); 
 
 /* Put the interactive map ahead of the filter controls on narrow public demos. */
 @media (max-width: 700px) {
-  main:has(> #release-diff:not([hidden])) {
+  body:not(.dd-active) > main:has(> #release-diff:not([hidden])) {
     display: flex;
     flex-direction: column;
   }
@@ -1382,4 +1382,25 @@ button.diff-row:hover, button.diff-row:focus-visible { background: var(--well); 
     height: clamp(330px, 48svh, 440px);
   }
   main:has(> #release-diff:not([hidden])) #diff-link { order: -2; padding-top: 10px; }
+}
+
+.dd-table {width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.dd-table td,.dd-table th {text-align:right;padding:10px;border-bottom:1px solid var(--line)}
+.dd-table th:first-child {text-align:left;width:33%}
+.dd-table th:last-child {width:13%}
+.dd-table td:nth-child(3) {color:var(--lime);font-weight:bold;background:var(--raised)}
+.dd-table td:last-child {color:var(--cyan)}
+.dd-credit {font-weight:600}
+#dd-status:empty {display:none}
+#dd-custom:not([hidden]) {display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding-top:16px}
+#dd-custom input {display:block;max-width:100%}
+@media(max-width:700px) {
+  .dd-table {font-size:13px}
+  .dd-table th,.dd-table td {padding:6px 3px}
+  .dd-controls {position:static}
+  .dd-controls button {flex:auto}
+}
+@media print {
+  #dd-status,#dd-custom:not([hidden]) {display:none}
+  .dd-table {break-inside:avoid}
 }

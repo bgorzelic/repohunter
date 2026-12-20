@@ -170,7 +170,15 @@ def _classify_commits(root):
                '--format=%H%x00%at%x00%an <%ae>%x00%B%x00%(trailers:only)').decode('utf-8', 'replace')
     fields = iter(raw.split('\0'))
     parsed, declarations = [], {}
+    recent = Counter()
+    latest = None
     for sha, when, author, body, trailers in zip(fields, fields, fields, fields, fields):
+        # Aggregate only. Never include an identity or a per-person breakdown in a map.
+        if len(parsed) < 100:
+            latest = max(latest or 0, int(when))
+            email = author.rpartition('<')[2].rstrip('>').strip().casefold()
+            if email and not BOT_AUTHOR.search(author):
+                recent[email] += 1
         declaration = parse_declarations(trailers)
         if any(declaration.values()):
             declarations[sha] = declaration
@@ -184,7 +192,11 @@ def _classify_commits(root):
     for sha, when, is_ai, is_bot in parsed:
         classes[sha] = ('ai' if is_ai else 'bot' if is_bot
                         else 'unmarked' if era_start is not None and when >= era_start else 'human')
-    return classes, era_start, declarations
+    sample = sum(recent.values())
+    continuity = {'sample': sample, 'window': min(100, len(parsed)),
+                  'largest_share_pct': round(100 * max(recent.values()) / sample) if sample >= 5 else None,
+                  'latest_author_time': latest}
+    return classes, era_start, declarations, continuity
 
 
 def _summary(records):
@@ -222,7 +234,7 @@ def _git_timeout(root, seconds, *args):
 def _authorship(root, nodes):
     """Add per-file line counts: ai, human, unmarked, bot, unknown. Counts only; no identities leave Git."""
     try:
-        classes, era_start, declarations = _classify_commits(root)
+        classes, era_start, declarations, continuity = _classify_commits(root)
         shallow = _git(root, 'rev-parse', '--is-shallow-repository').decode().strip() == 'true'
     except (subprocess.CalledProcessError, OSError):
         return {'available': False, 'ai_commits': 0, 'commits_scanned': 0, 'shallow': False,
@@ -257,7 +269,9 @@ def _authorship(root, nodes):
                 node['declarations'] = _summary(retained)
     ai = sum(k == 'ai' for k in classes.values())
     in_era = ai + sum(k == 'unmarked' for k in classes.values())
-    return {'available': True, 'ai_commits': ai, 'commits_scanned': len(classes), 'shallow': shallow,
+    if shallow:
+        continuity['largest_share_pct'] = None
+    return {'available': True, 'continuity': continuity, 'ai_commits': ai, 'commits_scanned': len(classes), 'shallow': shallow,
             'unattributed_files': unattributed, 'declarations': _summary(declarations.values()),
             'era_start': datetime.fromtimestamp(era_start, timezone.utc).date().isoformat()
             if era_start is not None else None,

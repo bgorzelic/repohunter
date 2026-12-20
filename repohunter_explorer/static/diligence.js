@@ -14,7 +14,7 @@ function saveDiligence(report) {
       code,small{display:block} h3,.dd-kicker,strong{color:#095688}
       .dd-stats{display:flex;flex-wrap:wrap;gap:2rem}.dd-stats strong{display:block;font-size:1.8rem}
       .dd-row{padding:.5rem 0;border-bottom:1px solid #dae1e9}
-      meter{margin-right:1em} .dd-item,.dd-row{break-inside:avoid}h2,h3{break-after:avoid}
+      table{table-layout:fixed;width:100%;border-collapse:collapse}th,td{padding:.5em;text-align:left;border-bottom:1px solid #999}meter{margin-right:1em} .dd-item,.dd-row{break-inside:avoid}h2,h3{break-after:avoid}
     </style><body>${copy.outerHTML}</body></html>`;
   const link = element("a");
   link.href = URL.createObjectURL(
@@ -51,6 +51,206 @@ function initDiligence(map, review, locate, comparison) {
     add(group, "h2", title);
     return group;
   };
+  function compareEvidence(current, other) {
+    const group = section("Comparison", "Repository changes");
+    const base = other.earlier;
+    const diff = other.result;
+    const repo =
+      typeof base.repository === "string" ? base.repository : "Other map";
+    const earlier = diligenceMetrics(base);
+    const hasEdges = Array.isArray(base.edges);
+    const table = add(group, "table", undefined, "dd-table");
+    const top = add(add(table, "thead"), "tr");
+    const name = (g) =>
+      typeof g.snapshot?.head === "string"
+        ? g.snapshot.head.slice(0, 8)
+        : "unknown";
+    for (const text of [
+      "Evidence",
+      repo + " · " + name(base),
+      map.repository + " · " + name(map),
+      "Δ",
+    ])
+      add(top, "th", text).scope = "col";
+    const body = add(table, "tbody");
+    function metric(label, left, right) {
+      const row = add(body, "tr");
+      add(row, "th", label).scope = "row";
+      const known = Number.isFinite(left) && Number.isFinite(right);
+      for (const value of [left, right, known ? right - left : null]) {
+        const str = Number.isFinite(value) ? String(value) : "—";
+        add(row, "td", str);
+      }
+      if (known && right > left)
+        row.lastChild.textContent = "+" + (right - left);
+    }
+    const canReview = (g) =>
+      g.nodes.some(
+        (n) =>
+          n?.decisions?.analysis_known === true &&
+          Array.isArray(n.decisions.direct_tests),
+      );
+    metric("Mapped files", earlier.files, current.files);
+    metric(
+      "Import links",
+      hasEdges ? earlier.connections : null,
+      current.connections,
+    );
+    metric(
+      "Cyclic groups",
+      hasEdges ? earlier.cycles.length : null,
+      current.cycles.length,
+    );
+    metric(
+      "Test review",
+      canReview(base) ? earlier.reviewGaps.length : null,
+      canReview(map) ? current.reviewGaps.length : null,
+    );
+    metric("Parse errors", base.scope?.parse_errors, map.scope.parse_errors);
+    metric(
+      "Scripts without analysis",
+      base.scope?.script_structure_only,
+      map.scope.script_structure_only,
+    );
+    metric(
+      "Largest commit share (%)",
+      base.scope?.authorship?.continuity?.largest_share_pct,
+      map.scope.authorship?.continuity?.largest_share_pct,
+    );
+    if (
+      base.scope?.dependency_audit?.source ===
+        map.scope.dependency_audit?.source &&
+      map.scope.dependency_audit
+    )
+      metric(
+        "Flagged packages",
+        base.scope.dependency_audit.affected,
+        map.scope.dependency_audit.affected,
+      );
+    add(
+      group,
+      "p",
+      `Open minus comparison · ${diff.added.length} added, ${diff.changed.length} changed, ${diff.removed.length} removed by file path and hash. Missing measures show as —. Check scope before interpreting any difference.`,
+    );
+    if (repo !== map.repository)
+      add(
+        group,
+        "strong",
+        "Different repositories. Differences describe the two maps and do not establish a trend.",
+      );
+    if (
+      base.snapshot?.analyzer !== map.snapshot.analyzer ||
+      base.scope?.typescript_version !== map.scope.typescript_version
+    )
+      add(
+        group,
+        "p",
+        "Analysis tools differ. Parser changes can affect the counts.",
+      );
+    if (canReview(base) && canReview(map) && repo === map.repository) {
+      const before = new Set(earlier.reviewGaps);
+      const added = current.reviewGaps.filter((x) => !before.has(x));
+      const now = new Set(current.reviewGaps);
+      const removed = earlier.reviewGaps.filter((x) => !now.has(x));
+      add(
+        group,
+        "h3",
+        `Test review changes · ${added.length} entered, ${removed.length} left`,
+      );
+      for (const path of added.slice(0, 10)) row(group, path);
+      if (added.length > 10) add(group, "p", "First 10 new candidates shown.");
+      if (removed.length)
+        add(
+          group,
+          "p",
+          "Leaving this list can reflect scope, file removal or a new test link. Confirm behavior directly.",
+        );
+    }
+  }
+
+  function intelligence(m) {
+    const group = section(
+      "Repository intelligence",
+      "What should we verify before adoption?",
+    );
+    const { authorship, dependency_audit: audit } = map.scope;
+    const history = authorship?.continuity;
+    add(group, "h3", "Maintenance and handover");
+    const when = new Date(history?.latest_author_time * 1000);
+    if (history && Number.isFinite(when.getTime())) {
+      add(
+        group,
+        "p",
+        `Latest author date in the last ${history.window} history records · ${when.toISOString().slice(0, 10)} UTC. ${authorship.shallow ? "Shallow history. " : ""}This is an activity signal only.`,
+      );
+    }
+    const pct = history?.largest_share_pct;
+    if (Number.isFinite(pct) && !authorship.shallow) {
+      add(
+        group,
+        "p",
+        `One author address accounts for ${pct}% of ${history.sample} sampled commits after filtering recognized bots. Addresses can be shared or split and merge strategies can distort this figure. It does not establish ownership.`,
+      );
+      if (pct >= 50)
+        add(
+          group,
+          "strong",
+          "Handover check · Ask a second maintainer to demonstrate a release and recovery from a failed deployment.",
+        );
+    } else
+      add(
+        group,
+        "p",
+        "Commit concentration unavailable. Use a full history with at least five eligible commits.",
+      );
+    add(group, "h3", "Dependency advisories");
+    if (audit && Number.isInteger(audit.affected)) {
+      add(
+        group,
+        "p",
+        `${audit.source} · Flagged package records · ${audit.affected}. ${
+          audit.severity
+            ? Object.entries(audit.severity)
+                .map(([key, n]) => key + " " + n)
+                .join(" · ")
+            : audit.checked + " checked, " + audit.skipped + " skipped."
+        }`,
+      );
+      add(group, "code", "Supplied audit SHA-256 · " + audit.sha256);
+      add(
+        group,
+        "p",
+        "Confirm the supplied file covers this revision and production dependencies. RepoHunter did not independently rescan or verify the audit.",
+      );
+    } else
+      add(
+        group,
+        "p",
+        "No audit supplied. Request a current dependency audit for the deployed build. Import existing npm audit v2 or pip-audit JSON with --audit.",
+      );
+    add(group, "h3", "Questions for the review meeting");
+    const list = add(group, "ul");
+    add(
+      list,
+      "li",
+      "Buyer · Request evidence of rights to the code, third-party licenses and any exclusions before signing off.",
+    );
+    add(
+      list,
+      "li",
+      "Investor · Ask who can operate and maintain the product after a handover. Verify that access and runbooks transfer.",
+    );
+    add(
+      list,
+      "li",
+      m.hubs.length
+        ? "Engineering · Trace the callers of " +
+            m.hubs[0].path +
+            " and demonstrate regression tests for a change."
+        : "Engineering · Confirm language support and trace a request from entry point to storage.",
+    );
+  }
+
   function render() {
     report.replaceChildren();
     const m = diligenceMetrics(map);
@@ -77,6 +277,8 @@ function initDiligence(map, review, locate, comparison) {
     const lead = m.hubs[0];
     add(report, "p", "RepoHunter   /   Code due diligence", "dd-kicker");
     const title = add(report, "h1", map.repository);
+    if (credit) add(report, "p", "Prepared by " + credit, "dd-credit");
+    if (audience) add(report, "p", "Prepared for " + audience, "dd-credit");
     title.id = "dd-title";
     title.tabIndex = -1;
     add(
@@ -95,6 +297,10 @@ function initDiligence(map, review, locate, comparison) {
       add(stat, "strong", value);
       add(stat, "span", label);
     }
+    $("dd-compare").textContent = comparison()
+      ? "Clear comparison"
+      : "Compare map";
+    if (comparison()) compareEvidence(m, comparison());
     const summary = section(
       "01   /   Executive brief",
       "What needs a decision?",
@@ -141,6 +347,7 @@ function initDiligence(map, review, locate, comparison) {
       review.issues.find((i) => review.choices.get(i.path) !== "Deferred");
     if (start) decision("Start here.", start.path + " — " + start.fix);
     action(summary, "Review action plan", review.open);
+    intelligence(m);
     const origin = section(
       "02   /   Origin and permissions",
       "What can we verify?",
@@ -198,7 +405,12 @@ function initDiligence(map, review, locate, comparison) {
         origin,
         `Compared with ${other.repository || "unnamed snapshot"} · ${other.snapshot?.head || "unknown revision"} · ${other.snapshot?.digest || "unknown digest"}. ${other.identical} identical nonempty files by hash. ${other.partial ? other.matches.size - other.identical + " possible partial matches by shared line windows." : "Partial comparison disabled."} Similarity alone cannot establish copying or direction.`,
       );
-      for (const [path, match] of other.matches)
+      if (other.matches.size > 10)
+        p(
+          origin,
+          "First 10 matching paths shown. Open Shared code on the map to inspect more.",
+        );
+      for (const [path, match] of [...other.matches].slice(0, 10))
         add(
           origin,
           "code",
@@ -297,6 +509,10 @@ function initDiligence(map, review, locate, comparison) {
   }
   function close() {
     panel.hidden = true;
+    $("dd-custom").hidden = true;
+    $("dd-status").textContent = "";
+    picker.value = "";
+    comparisonId++;
     document.body.classList.remove("dd-active");
     $("diligence-open").focus();
   }
@@ -307,6 +523,41 @@ function initDiligence(map, review, locate, comparison) {
     window.scrollTo(0, 0);
     $("dd-title").focus({ preventScroll: true });
   }
+  let credit = typeof map.brief?.by === "string" ? map.brief.by : "";
+  let audience = typeof map.brief?.for === "string" ? map.brief.for : "";
+  $("dd-brand").onclick = () => {
+    $("dd-custom").hidden = !$("dd-custom").hidden;
+    $("dd-by").value = credit;
+    $("dd-for").value = audience;
+    if (!$("dd-custom").hidden) $("dd-by").focus();
+  };
+  $("dd-apply").onclick = () => {
+    credit = $("dd-by").value.trim();
+    audience = $("dd-for").value.trim();
+    $("dd-custom").hidden = true;
+    open();
+  };
+  const picker = element("input");
+  picker.type = "file";
+  picker.accept = ".json,application/json";
+  picker.hidden = true;
+  panel.append(picker);
+  $("dd-compare").onclick = () => {
+    if (comparison()) {
+      clearComparison();
+      $("dd-status").textContent = "Comparison removed.";
+      open();
+    } else picker.click();
+  };
+  picker.onchange = async () => {
+    if (!picker.files.length) return;
+    await readComparison(picker.files[0]);
+    picker.value = "";
+    $("dd-status").textContent = comparison()
+      ? "Comparison loaded."
+      : $("compare-status").textContent;
+    if (!panel.hidden) open();
+  };
   $("diligence-open").disabled = false;
   $("diligence-open").onclick = open;
   $("dd-back").onclick = close;

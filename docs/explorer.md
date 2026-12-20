@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.8.0, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.8.1, 2026-12-20. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Code due diligence
 
@@ -19,6 +19,16 @@ Use one source and a new .html path. The public option downloads a temporary sha
 - **Origin** summarizes declarations from scanned commits. Markers cannot establish who wrote a line. Load another map in Compare before opening the report to see identical nonempty files. Use --reuse on both maps for candidate partial matches. Shared templates can match, and direction is unknown.
 - **Developer evidence** counts unique directed file pairs separately from resolved source-to-target references. One statement can create several references. Unresolved import records cover JS/TS. Python separately records the first top-level name for import statements with no local match, including standard library imports. Self and mock edges are excluded. Each cyclic group is a strongly connected component with at least two files. The test review lists parsed engine, tooling and interface files over 100 lines with known analysis and no direct test imports. Indirect tests can exist. Run the tests to determine actual coverage.
 - **Export** saves a script-free HTML brief including comparison paths and current decisions. Print to PDF from the browser. Review all exports before sharing. The interactive file also contains the map, including paths, hashes and identifiers. No source bodies are embedded.
+
+## Private workflows
+
+- Start at [Private lookup](https://repohunter.dev/r#private). A name in a public report URL reaches the host. The private form sends the name and a short-lived, single-repository token directly to GitHub. Read-only [Metadata](https://docs.github.com/en/rest/repos/repos#get-a-repository) is sufficient. The field clears on submit. GitHub can require organization approval. No source files are requested. Public popularity is a poor proxy for private adoption.
+- For offline source analysis install RepoHunter, then run `repohunter diligence --repo . -o review.html` from the checkout. Use a new filename. Package installation can contact the registry. A full checkout with all history gives the most useful signal. Use the existing trusted compiler setup for TypeScript and JavaScript.
+- Use **Compare map** or add `--compare previous.json` to embed another map exported by **Export evidence**. Differences are open minus comparison. A dash indicates an unavailable measure. File changes reflect path and hash, and parser differences can shift counts. For different projects compare scope before drawing conclusions.
+- Choose **Customize** to credit the team and name the audience, or pass `--prepared-by` and `--prepared-for`. These labels are user supplied. Download the brief or print after applying. Interactive reports include both maps and can expose paths, symbols and hashes.
+- For dependency evidence, pass `--audit audit.json` with existing npm audit v2 or pip-audit JSON up to 10 MB. The report stores aggregate package counts and the supplied file digest. It cannot attest to the scanner, audit date, lockfile or revision. Check these separately. Missing evidence never implies a clean scan.
+- The maintenance panel uses the latest author timestamp among the first 100 Git log entries. Largest commit share groups lowercased author addresses after recognized bots are excluded. It is hidden for shallow histories and samples under five. No identities are exported. Squashing, bots, shared addresses and incomplete history limit interpretation. Ask for a handover demonstration before relying on a continuity claim.
+- Generate a new SVG with `repohunter badge --repo . -o badge.svg`. The denominator is all mapped files, including structure-only files. The numerator counts Python and JS/TS files parsed for imports. The optional [workflow](../examples/private-badge.yml) belongs in a private repository under `.github/workflows/`. It checks out main, generates the SVG in a temporary directory, and commits only `.github/repohunter-badge.svg` using the workflow token. It needs contents write and an allowed push. If branch protection prevents this, commit the file through your normal PR. Reference it with `![RepoHunter](./.github/repohunter-badge.svg)` in the root README. The displayed SHA refers to the analyzed revision before the badge commit.
 
 ## Run RepoHunter on itself
 

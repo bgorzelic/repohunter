@@ -1681,7 +1681,7 @@ function compareGroup(title, ids, note, selectable) {
 
 function showComparison(earlier, fileName) {
   const result = compareSnapshots(graph, earlier);
-  reuse = { ...sharedCode(graph, earlier), repository: earlier.repository, snapshot: earlier.snapshot };
+  reuse = { ...sharedCode(graph, earlier), earlier, result, repository: earlier.repository, snapshot: earlier.snapshot };
   changes = changeIndex(result, earlier);
   if ($("release-diff")) $("release-diff").hidden = true;
   $("changes-option").disabled = false;
@@ -1738,8 +1738,9 @@ function showComparison(earlier, fileName) {
   return result;
 }
 
-$("compare-file").onchange = async (event) => {
-  const file = event.target.files?.[0];
+$("compare-file").onchange = event => readComparison(event.target.files?.[0]);
+
+async function readComparison(file) {
   if (!file || !graph) return;
   const fileName = file.name.slice(0, 120);
   if (file.size > COMPARE_MAX_BYTES) {
@@ -1771,7 +1772,7 @@ $("compare-file").onchange = async (event) => {
   } catch {
     clearComparison("Invalid map. Check for duplicate paths, missing paths or invalid file hashes.");
   }
-};
+}
 $("compare-clear").onclick = () => clearComparison();
 
 // A short, user-initiated orbit of the same file geometry used by the full viewer.
@@ -1925,7 +1926,6 @@ async function boot() {
     await loadReleaseDiff(!preview && (requested || lens === "authorship"));
     if (!preview) {
       const report = initReview(graph, locateSuggestion);
-      initDiligence(graph, report, locateSuggestion, () => reuse);
       $("file-task").disabled = !initial;
       $("file-task").onclick = () => report.prepare(selected);
       const baseline = $("embedded-baseline");
@@ -1937,6 +1937,7 @@ async function boot() {
           clearComparison("Cannot compare the embedded baseline. Choose a valid map JSON.");
         }
       }
+      initDiligence(graph, report, locateSuggestion, () => reuse);
       if (location.hash === "#improvements") report.open();
     }
     if (preview && ctx) {

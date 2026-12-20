@@ -45,7 +45,7 @@
     <div class="badgebox">
       <div>
         <h1>Maintain a repo? Add the badge.</h1>
-        <p class="sub">A live verdict for your README, computed from current GitHub data. You can embed it; you can't edit what it says.</p>
+        <p class="sub">For public repositories only. <a href="#private">Use a static badge for private projects.</a></p>
         <div class="row"><input id="bg_repo" aria-label="Your repo" value="ollama/ollama" spellcheck="false" autocomplete="off"><button id="bg_go" class="btn ghost" type="button">Preview</button></div>
         <div class="md"><code id="bg_md">[![RepoHunter](https://img.repohunter.dev/badge/ollama/ollama.svg)](https://repohunter.dev/r/ollama/ollama)</code><button id="bg_copy" class="copy" type="button">Copy</button></div>
         <p class="note">Shareable report: <a id="bg_report" href="/r/ollama/ollama">repohunter.dev/r/ollama/ollama</a>.
@@ -58,6 +58,15 @@
     </div>
   </section>
 
+  <section id="private" style="padding:38px 0;overflow-wrap:anywhere">
+    <h2>Private README badge</h2>
+    <p>Run in your checkout with uv and Git. The static image displays parsed and mapped file counts, parse errors and the short commit ID. It contains no paths, names or remote resources.</p>
+    <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button type="button" class="copy">Copy</button></div><pre>mkdir -p .github
+uvx --from repohunter==0.8.1 repohunter badge --repo . -o .github/repohunter-badge.svg</pre></div>
+    <p>Commit the SVG and add this line to your root README.</p>
+    <div class="codeblock"><div class="cb-bar"><span>Markdown</span><button type="button" class="copy">Copy</button></div><pre>![RepoHunter](./.github/repohunter-badge.svg)</pre></div>
+    <p><a href="https://github.com/bgorzelic/repohunter/blob/v0.8.1/examples/private-badge.yml">Optional GitHub Actions workflow</a> updates the badge on main. It needs permission to commit this file. Review your repository rules before installing.</p>
+  </section>
   <footer>
     <span>RepoHunter · MIT · built by Brian Gorzelic, AI-assisted</span>
     <span class="spacer"></span>

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <title>RepoHunter — visual diffs in 3D</title>
+    <link rel="icon" href="/logo.svg">
     <link rel="canonical" href="https://repohunter.dev/explorer/">
     <meta name="description" content="Explore RepoHunter’s public source snapshot in 3-D. Inspect static file connections, roles and source evidence.">
     <link rel="stylesheet" href="/brand.css">
@@ -29,9 +30,17 @@
     <section id="diligence" aria-labelledby="dd-title" hidden>
       <div class="dd-controls">
         <button id="dd-back">Back to map</button>
+        <button id="dd-compare">Compare map</button>
+        <button id="dd-brand">Customize</button>
         <button id="dd-save" class="review-primary">Download HTML</button>
         <button id="dd-print">Print / PDF</button>
       </div>
+      <div id="dd-custom" hidden>
+        <label>Prepared by <input id="dd-by" maxlength="100" autocomplete="off" placeholder="Your organization"></label>
+        <label>Prepared for <input id="dd-for" maxlength="100" autocomplete="off" placeholder="Client or team"></label>
+        <button id="dd-apply">Apply to brief</button>
+      </div>
+      <p id="dd-status" role="status"></p>
       <article id="dd-report"></article>
     </section>
     <main>
