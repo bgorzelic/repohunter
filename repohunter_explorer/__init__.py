@@ -22,6 +22,7 @@ from .decisions import annotate, agent_scope
 from .tsconfig import AliasResolver
 from .provenance import parse_declarations
 from .fingerprints import fingerprints
+from .license_evidence import ROOT_LICENSE_FILES, license_signal
 
 MAX_BYTES = 512_000
 MAX_FILES = 4000
@@ -60,7 +61,7 @@ def _analyzer_id():
     """Identity of the extraction code: editing the parser changes evidence without changing file bytes."""
     files = resources.files(__package__)
     return hashlib.sha256(b'\0'.join(files.joinpath(name).read_bytes()
-                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py', 'provenance.py', 'fingerprints.py'))).hexdigest()
+                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py', 'provenance.py', 'fingerprints.py', 'license_evidence.py'))).hexdigest()
 
 
 def map_digest(nodes, edges, analyzer, typescript_version):
@@ -401,6 +402,8 @@ def build_map(root, *, reuse=False):
                    {p for p in FEATURE_FILES if (root / p).is_file()})
     nodes, excluded, trees, scripts = [], [], {}, []
     script_bytes = budget_skipped = 0
+    signals = []
+    checked_sources = 0
     reuse_bytes = reuse_skipped = reuse_count = 0
     for path in paths[:MAX_FILES]:
         p = Path(path)
@@ -436,6 +439,11 @@ def build_map(root, *, reuse=False):
                 'sha256': hashlib.sha256(raw).hexdigest(), 'symbols': [],
                 'modified': path in changed or path not in tracked,
                 'analysis': 'structure-only'}
+        if path in tracked and (p.suffix in SOURCE_EXTENSIONS or path in ROOT_LICENSE_FILES):
+            checked_sources += int(p.suffix in SOURCE_EXTENSIONS)
+            signal = license_signal(path, text)
+            if signal:
+                signals.append(signal)
         if reuse and p.suffix in SOURCE_EXTENSIONS and path in tracked:
             # Limit input work and the resulting JSON independently.
             if reuse_bytes + len(raw) > SCRIPT_BUDGET_BYTES or reuse_count >= 150_000:
@@ -569,6 +577,7 @@ def build_map(root, *, reuse=False):
     graph['test_runners'] = _test_runners(root, tracked)
     graph['scope']['untracked_metadata'] = sum(n['analysis'] == 'untracked-metadata' for n in nodes)
     graph['scope']['deleted_paths'] = sum('D' in xy for xy in statuses.values())
+    graph['scope']['licensing'] = {'sources_checked': checked_sources, 'signals': signals}
     graph['scope']['authorship'] = _authorship(root, nodes)
     if reuse:
         graph['scope']['reuse'] = {'method': 'lines-v1', 'hashes': reuse_count, 'skipped': reuse_skipped}
@@ -587,7 +596,7 @@ SECURITY_POLICY = ("default-src 'self'; connect-src 'self'; script-src 'self'; s
                    "base-uri 'none'; form-action 'none'")
 
 
-VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'review.js')
+VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'review.js', 'metrics.js', 'diligence.js')
 
 
 def export_map(graph, destination):

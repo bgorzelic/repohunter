@@ -1511,7 +1511,7 @@ function compareGroup(title, ids, note, selectable) {
 
 function showComparison(earlier, fileName) {
   const result = compareSnapshots(graph, earlier);
-  reuse = sharedCode(graph, earlier);
+  reuse = { ...sharedCode(graph, earlier), repository: earlier.repository, snapshot: earlier.snapshot };
   $("reuse-option").disabled = false;
   $("reuse-option").textContent = "Shared code";
   const results = $("compare-results");
@@ -1758,6 +1758,7 @@ async function boot() {
     if (initial) selectFile(initial.id, false);
     if (!preview) {
       const report = initReview(graph, locateSuggestion);
+      initDiligence(graph, report, locateSuggestion, () => reuse);
       $("file-task").disabled = !initial;
       $("file-task").onclick = () => report.prepare(selected);
       if (location.hash === "#improvements") report.open();

@@ -48,3 +48,37 @@ def report_html(graph: dict) -> str:
             .replace('Local · read-only', 'Offline report')
             .replace('</body>', f'<script id="embedded-map" type="application/json">{data}</script>'
                                 f'{bundle}</body>'))
+
+
+def diligence_mode(argv):
+    """Write a new offline review of one explicit checkout or public GitHub repo."""
+    import argparse
+    from pathlib import Path
+    import subprocess
+    from . import build_map, github_map, github_slug, RepoCommandConfig
+
+    parser = argparse.ArgumentParser(prog='repohunter diligence', description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--repo', type=Path, help='Local Git checkout')
+    source.add_argument('--github', type=github_slug, help='Public OWNER/REPO (shallow clone)')
+    parser.add_argument('--reuse', action='store_true', help='Include partial-match fingerprints for comparison')
+    parser.add_argument('-o', '--output', required=True, type=Path, help='New private HTML file')
+    args = parser.parse_args(argv)
+    if args.output.suffix.lower() != '.html':
+        parser.error('Choose a new .html file.')
+    try:
+        if args.output.exists():
+            raise FileExistsError
+        graph = (github_map(args.github, reuse=args.reuse) if args.github
+                 else build_map(args.repo, reuse=args.reuse))
+        report = report_html(graph).replace('<body>', '<body data-diligence>', 1)
+        with args.output.open('x', encoding='utf-8') as stream:
+            stream.write(report)
+    except FileExistsError:
+        parser.error('Output already exists. Choose a new file.')
+    except RepoCommandConfig as exc:
+        parser.error(str(exc))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        parser.error('Cannot generate report. Check the repository, Git and output directory.')
+    print(f'Open {args.output} in your browser. Review paths, identifiers and hashes before sharing.')
+    return 0

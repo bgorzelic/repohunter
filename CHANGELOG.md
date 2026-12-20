@@ -5,7 +5,11 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
 ### Added
+- Open **Due diligence** from the 3-D explorer or run `repohunter diligence --repo . -o review.html`. Export an executive brief, developer evidence and current action plan as script-free HTML or print to PDF.
+- Inspect license text cues and SPDX headers, declared AI assistance, optional shared-code comparisons, dependency cycles, import hotspots and test review candidates. Follow findings into the map or prepare assignments.
 - GitLab provider (`GitLabProvider` in `repohunter_providers.py`) reads gitlab.com projects, including
   nested groups: metadata, contributor count, releases, file tree, files, README, commits, and issues with
   merge requests, all returned in GitHub's shape. It is not reachable from the CLI or MCP tools yet.

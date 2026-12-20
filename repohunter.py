@@ -1679,6 +1679,7 @@ USAGE = """RepoHunter — reuse, don't reinvent.
   repohunter scan <owner/repo> [--json]  safety scan only: prompt-injection, hidden
                                          text, piped installs, leaked secrets
   repohunter trending [topic]            search trending GitHub repos (topic, language, since)
+  repohunter diligence (--repo PATH | --github OWNER/REPO) -o review.html   offline code due diligence
   repohunter report <file|->             generate report from JSON (stdin or file) in md/json/html
   repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
   repohunter explore [--repo PATH | --github OWNER/REPO] [--no-open] [--port N] [--trust-repo-typescript]
@@ -1711,6 +1712,9 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     cmd = argv[0] if argv else "refresh"
     a = argv[1:]
+    if cmd == "diligence":
+        from repohunter_explorer.report import diligence_mode
+        return diligence_mode(a)
     if cmd == "explore":
         from repohunter_explorer import main as explore
         return explore(a)
