@@ -9,6 +9,11 @@ All notable changes to RepoHunter are documented here. Format follows
 - Code-host access now goes through one provider layer (`repohunter_providers.py`): GitHub's API base,
   auth header, media types, rate-limit detection and web URLs are defined once instead of in three HTTP
   helpers. No change in behaviour; this is groundwork for GitLab support.
+- GitLab provider (`GitLabProvider` in `repohunter_providers.py`) reads gitlab.com projects, including
+  nested groups: metadata, contributor count, releases, file tree, files, README, commits, and issues with
+  merge requests, all returned in GitHub's shape. It is not reachable from the CLI or MCP tools yet.
+  Fields GitLab does not show without a token (such as `archived`) come back as unknown, not false.
+  Set `GITLAB_TOKEN` to send a token.
 
 ### Added
 - Open a self-contained interactive 3-D map offline with `repohunter report map.json --format html -o review.html`.
