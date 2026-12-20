@@ -5,7 +5,10 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
 ### Added
+- Explore the [live visual diff](https://repohunter.dev/explorer/) between v0.7.0 and v0.8.0. Step through files and inspect changes in file size and direct test evidence.
 - Compare file changes and improvement signals on the 3D map. Bundle both snapshots offline with `report current.json --format html --compare earlier.json`.
 
 ### Fixed

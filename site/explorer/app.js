@@ -831,7 +831,7 @@ function selectFile(id, announce = true) {
     );
   if (preview) {
     $("selection").textContent = node.id;
-    $("links").textContent = incoming.length + " incoming · " + outgoing.length + " outgoing";
+    $("links").textContent = fileDelta(node) || (incoming.length + " incoming · " + outgoing.length + " outgoing");
     $("inspect").href = "/explorer/?file=" + encodeURIComponent(id);
   }
   const evidence = node.decisions;
@@ -854,6 +854,8 @@ function selectFile(id, announce = true) {
     : "Show only this file and the files directly connected to it";
   focus.onclick = () => setFocus(!focusSet);
   box.append(focus);
+  const delta = fileDelta(node);
+  if (delta) box.append(element("strong", delta, "file-delta"));
   showEvidence(box, node);
   const facts = element("dl", undefined, "facts");
   [
@@ -1552,7 +1554,61 @@ function visualDiff(earlier, result) {
   return panel;
 }
 
-function showComparisonLens(mode, first) {
+// Only the public demo template opts in. Offline and local maps never fetch a baseline.
+async function loadReleaseDiff(explicitView) {
+  const strip = $("release-diff");
+  if (!strip) return;
+  try {
+    const response = await fetch(preview ? "/explorer/api/baseline.json" : "./api/baseline.json");
+    if (!response.ok) throw new Error("Comparison unavailable");
+    const earlier = await response.json();
+    if (earlier.schema !== graph.schema || earlier.repository !== graph.repository)
+      throw new Error("Different map");
+    const diff = preview ? compareSnapshots(graph, earlier) : showComparison(earlier, "v0.7.0");
+    if (preview) changes = changeIndex(diff, earlier);
+    const paths = [...diff.changed, ...diff.added];
+    const first = paths.includes("repohunter_explorer/report.py")
+      ? "repohunter_explorer/report.py" : paths[0];
+    $("added-count").textContent = diff.added.length + " added";
+    $("changed-count").textContent = diff.changed.length + " changed";
+    $("removed-count").textContent = diff.removed.length + " removed";
+    $("next-change").disabled = !paths.length;
+    $("next-change").onclick = () => {
+      if (tourState) closeTour();
+      const next = paths[(paths.indexOf(selected) + 1) % paths.length];
+      showComparisonLens("changes", next, false);
+    };
+    strip.hidden = false;
+    if (!explicitView && first) {
+      lens = $("lens").value = "changes";
+      renderFiles();
+      selectFile(first, false);
+    }
+  } catch {
+    strip.hidden = true;
+    if (!preview) clearComparison("Release comparison unavailable. Choose an earlier map to compare.");
+  }
+}
+
+function changeIndex(diff, earlier) {
+  return {
+    added: new Set(diff.added),
+    changed: new Set(diff.changed),
+    removed: diff.removed.length,
+    lines: new Map(earlier.nodes.map((n) => [n.id, n.lines])),
+  };
+}
+
+function fileDelta(node) {
+  if (!changes) return "";
+  if (changes.added.has(node.id)) return "Added · " + node.lines + " lines";
+  if (!changes.changed.has(node.id)) return "";
+  const before = changes.lines.get(node.id);
+  return Number.isSafeInteger(before) && before >= 0
+    ? "Changed · " + before + " → " + node.lines + " lines" : "Changed bytes";
+}
+
+function showComparisonLens(mode, first, scroll = true) {
   $("large-untested").checked = largeUntested = false;
   $("lens").disabled = false;
   $("lens").value = lens = mode;
@@ -1560,8 +1616,10 @@ function showComparisonLens(mode, first) {
   $("search").value = filter = "";
   setFocus(false);
   if (first) selectFile(first);
-  canvas.focus();
-  canvas.scrollIntoView({ block: "center" });
+  if (scroll) {
+    canvas.focus();
+    canvas.scrollIntoView({ block: "center" });
+  }
 }
 
 let changes = null;
@@ -1571,6 +1629,7 @@ function clearComparison(message) {
   comparisonId++;
   if (reuse) {
     changes = null;
+    if ($("release-diff")) $("release-diff").hidden = true;
     $("diff-link").hidden = true;
     $("changes-option").disabled = true;
     reuse = null;
@@ -1619,7 +1678,8 @@ function compareGroup(title, ids, note, selectable) {
 function showComparison(earlier, fileName) {
   const result = compareSnapshots(graph, earlier);
   reuse = { ...sharedCode(graph, earlier), repository: earlier.repository, snapshot: earlier.snapshot };
-  changes = { added: new Set(result.added), changed: new Set(result.changed), removed: result.removed.length };
+  changes = changeIndex(result, earlier);
+  if ($("release-diff")) $("release-diff").hidden = true;
   $("changes-option").disabled = false;
   $("reuse-option").disabled = false;
   $("reuse-option").textContent = "Shared code";
@@ -1858,6 +1918,7 @@ async function boot() {
       graph.nodes.find((n) => n.role === "engine") ||
       graph.nodes[0];
     if (initial) selectFile(initial.id, false);
+    await loadReleaseDiff(!preview && (requested || lens === "authorship"));
     if (!preview) {
       const report = initReview(graph, locateSuggestion);
       initDiligence(graph, report, locateSuggestion, () => reuse);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RepoHunter — before your AI builds it, check what already exists</title>
+<title>RepoHunter — see what changed in 3D</title>
 <meta name="description" content="Before your AI builds it, check what already exists. RepoHunter finds maintained open source your agent can reuse instead of regenerating, and flags what to check before you install: GO / MAYBE / SKIP with the reasons. Claude Code, Cursor, Codex, any MCP client. MIT.">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#070b16">
 <link rel="canonical" href="https://repohunter.dev/">
-<meta property="og:title" content="RepoHunter — before your AI builds it, check what already exists">
+<meta property="og:title" content="RepoHunter — see what changed in 3D">
 <meta property="og:description" content="Your agent finds the maintained open-source version before it writes its own, and flags what to check before installing: GO / MAYBE / SKIP with the reasons. Claude Code, Cursor, Codex, any MCP client.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://repohunter.dev/">
@@ -19,7 +19,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="RepoHunter — before your AI builds it, check what already exists">
+<meta name="twitter:title" content="RepoHunter — see what changed in 3D">
 <meta name="twitter:description" content="Your agent checks what already exists before it writes its own, and what to check before installing it.">
 <meta name="twitter:image" content="https://repohunter.dev/og.png">
 <script type="application/ld+json">
@@ -217,10 +217,10 @@
 
   <header class="explorer-hero">
     <div>
-      <p class="lede" style="color:var(--lime);font-weight:700;margin-bottom:12px">Interactive repository explorer · v0.7.0</p>
-      <h1>See inside the <em>code.</em></h1>
-      <p class="lede">Which files depend on the code you’re about to change? Explore RepoHunter in 3-D, then download a due diligence report with license evidence, technical risks and a plan for reviewers.</p>
-      <div class="actions"><a class="btn primary" href="/explorer/">Explore the 3-D map</a><a class="btn ghost" href="/explorer/#diligence">Code due diligence</a><a class="btn ghost" href="#check">Check a repository</a></div>
+      <p class="lede" style="color:var(--lime);font-weight:700;margin-bottom:12px">Visual diffs · RepoHunter v0.8.0</p>
+      <h1>See what changed <em>in 3D.</em></h1>
+      <p class="lede">Compare two real releases of RepoHunter. Step through changed files, trace what depends on them, and see which test gaps still need a closer look.</p>
+      <div class="actions"><a class="btn primary" href="/explorer/">Explore the visual diff</a><a class="btn ghost" href="/explorer/#improvements">View improvements</a><a class="btn ghost" href="/explorer/#diligence">Code due diligence</a></div>
     </div>
     <figure>
       <div id="map-preview" hidden></div>
@@ -240,7 +240,7 @@
         </style>
         <div class="readout"><div aria-live="polite"><span id="selection"></span><span id="links"></span></div><button id="orbit" type="button">Orbit map</button><a id="inspect" href="/explorer/">Inspect file →</a></div>
       </template>
-      <a id="map-fallback" href="/explorer/"><img src="/img/explorer-preview.png" alt="RepoHunter native map with highlighted direct import connections and the selected file inspector" width="1208" height="570"></a><figcaption>Drag to orbit. Select a building to trace imports. Height shows lines of code. <a href="/explorer/?lens=authorship">See AI markers</a></figcaption></figure>
+      <a id="map-fallback" href="/explorer/"><img src="/img/explorer-preview.png" alt="RepoHunter native map with highlighted direct import connections and the selected file inspector" width="1208" height="570"></a><figcaption>Drag to orbit. Select a building to inspect a file. Height shows lines of code. <a href="/explorer/?lens=authorship">See AI markers</a></figcaption></figure>
   </header>
 
   <section class="hero" aria-label="Repository adoption check">
@@ -263,7 +263,7 @@
             <button class="copy primary" type="button" data-copy="installCmd">Copy</button>
           </div>
           <div class="openrow" hidden><a class="btn ghost sm" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
-<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.7.0 repohunter-mcp</pre>
+<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.0 repohunter-mcp</pre>
           <div class="caption"><span data-next>Your agent can now check what exists before it builds or installs.</span><span>Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> · <a href="/install">all install options</a></span></div>
         </div>
       </div>
@@ -303,7 +303,7 @@
         </div>
         <p class="hint"><span class="drag-only">Drop a GitHub link from any tab here, or paste one anywhere on the page. </span>A quick read from public GitHub data; it doesn't know your project.</p>
         <div id="local-map" hidden>
-          <p class="hint">Map this public repo in 3-D on your computer. Requires Git and uv. Downloads a temporary shallow clone. Script imports need <a href="https://github.com/bgorzelic/repohunter/blob/v0.7.0/docs/explorer.md">TypeScript setup</a>.</p>
+          <p class="hint">Map this public repo in 3-D on your computer. Requires Git and uv. Downloads a temporary shallow clone. Script imports need <a href="https://github.com/bgorzelic/repohunter/blob/v0.8.0/docs/explorer.md">TypeScript setup</a>.</p>
           <div class="codeblock"><div class="cb-bar"><span>3-D map</span><button class="copy" type="button">Copy</button></div><pre id="map-command" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
           <p class="hint">Or save a code due diligence report. Open review.html locally to inspect findings, download the brief or print to PDF.</p>
           <div class="codeblock"><div class="cb-bar"><span>Offline report</span><button class="copy" type="button">Copy</button></div><pre id="report-command" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
@@ -541,7 +541,7 @@
     var repo=m && m[2].replace(/\.git$/, '');
     var valid=repo && repo.length<=100 && repo!=='.' && repo!=='..';
     document.getElementById('local-map').hidden=!valid;
-    var command='uvx --from git+https://github.com/bgorzelic/repohunter@v0.7.0 repohunter ';
+    var command='uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.0 repohunter ';
     document.getElementById('map-command').textContent=valid ? command+'explore --github '+m[1]+'/'+repo : '';
     document.getElementById('report-command').textContent=valid ? command+'diligence --github '+m[1]+'/'+repo+' -o review.html' : '';
   }

@@ -225,3 +225,33 @@ test('visual comparison distinguishes snapshot changes from working-tree status 
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   });
+
+test('the homepage and public explorer start with a usable release diff',
+  { skip: !url || !library }, async () => {
+    const { chromium } = await import(pathToFileURL(resolve(library)).href);
+    const {browser, page, errors} = await open(chromium, {width: 390, height: 844});
+    try {
+      // Exercise the committed static site in isolation from the checkout server and analytics.
+      const origin = new URL(url).origin;
+      await page.route(origin + '/**', route => {
+        const pathname = new URL(route.request().url()).pathname;
+        if (!/^\/(explorer\/)?([a-z-]+\.(js|css)|api\/(map|baseline)\.json)?$/.test(pathname))
+          return route.abort();
+        return route.fulfill({path: resolve('site' + pathname + (pathname.endsWith('/') ? 'index.html' : ''))});
+      });
+      for (const path of ['/', '/explorer/']) {
+        await page.goto(origin + path);
+        await page.locator('#map[data-lens="changes"]').waitFor({timeout: 8000});
+        assert.ok((await page.locator('#map').boundingBox()).y < 700);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        const file = page.locator(path === '/' ? '#selection' : '#detail code').first();
+        const before = await file.innerText();
+        await page.locator('#next-change').click();
+        assert.notEqual(await file.innerText(), before);
+        assert.match(await page.locator('#changed-count').innerText(), /^[1-9]\d* changed$/);
+      }
+      await page.locator('#compare-clear').click();
+      assert.ok(await page.locator('#release-diff').isHidden());
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });

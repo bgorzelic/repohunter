@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>RepoHunter — interactive 3-D repository explorer</title>
+    <title>RepoHunter — visual diffs in 3D</title>
     <link rel="canonical" href="https://repohunter.dev/explorer/">
     <meta name="description" content="Explore RepoHunter’s public source snapshot in 3-D. Inspect static file connections, roles and source evidence.">
     <link rel="stylesheet" href="/brand.css">
@@ -37,9 +37,9 @@
     <main>
       <section class="intro" aria-labelledby="title">
         <div>
-          <h1 id="title">Explore RepoHunter in 3-D.</h1>
+          <h1 id="title">Explore the visual diff.</h1>
           <p id="subtitle">
-            Explore this pinned public source snapshot. Pick a file or start with the guide.
+            Select a file to trace its connections, or step through the changes.
           </p>
         </div>
         <div class="snapshot">
@@ -47,6 +47,15 @@
           ><code id="revision">Reading Git snapshot</code
           ><span id="snapshot-state"></span>
         </div>
+      </section>
+      <section id="release-diff" aria-label="Release comparison" hidden>
+        <strong>v0.7.0 → v0.8.0</strong>
+        <span class="release-counts">
+          <span id="added-count"></span>
+          <span id="changed-count"></span>
+          <span id="removed-count"></span>
+        </span>
+        <button type="button" id="next-change">Next change →</button>
       </section>
       <div class="status-bar">
         <p id="scope-warning" class="scope-warning" role="status">

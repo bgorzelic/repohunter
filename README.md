@@ -22,12 +22,24 @@
 > is the standalone extraction being generalized for everyone. Expect rough edges — and rapid,
 > agent-driven improvement.
 
+## Visual diffs
+
+[Explore what changed in 3D](https://repohunter.dev/explorer/) between v0.7.0 and v0.8.0.
+Choose **Next change** to step through files or **Review file and test changes** to compare findings.
+For your own repository, save an evidence JSON before and after a change, then create a single offline report.
+
+```sh
+repohunter report after.json --compare before.json --format html -o changes.html
+```
+
+The [comparison guide](docs/explorer.md#visual-differences-between-two-maps) explains how to read the colors and where the evidence stops.
+
 ## Code due diligence
 
 [Open the sample report](https://repohunter.dev/explorer/#diligence) or make one for your own Git checkout.
 
 ```sh
-uvx --from repohunter==0.7.0 repohunter diligence --repo . -o review.html
+uvx --from repohunter==0.8.0 repohunter diligence --repo . -o review.html
 ```
 
 Open the file locally. Read the executive brief, jump from an import hotspot into the 3-D map, and prepare a scoped task for a developer. Choose **Download HTML** for the script-free brief or **Print / PDF** to save a printable copy. Inspect paths, identifiers and metadata before sharing. See [what the report measures](docs/explorer.md#code-due-diligence).
@@ -113,13 +125,13 @@ _(An automated builder that runs the plan and opens the PR for you is on the roa
 **Fastest — no clone, one command:**
 
 ```bash
-uvx --from git+https://github.com/bgorzelic/repohunter@v0.7.0 repohunter scan <owner/repo>
+uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.0 repohunter scan <owner/repo>
 ```
 
 **To keep using it — install it properly:**
 
 ```bash
-uv tool install git+https://github.com/bgorzelic/repohunter@v0.7.0   # or: pipx install git+https://...
+uv tool install git+https://github.com/bgorzelic/repohunter@v0.8.0   # or: pipx install git+https://...
 repohunter profiles                                            # confirm it's on your PATH
 ```
 
@@ -156,7 +168,7 @@ Add `--profile <name>` to any command to evaluate against a different configured
 `config.json` to switch between what you're juggling.
 
 **As an MCP server or Claude Code plugin, instead of the CLI:** see
-[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.7.0 repohunter-mcp`, or `/plugin install repohunter` in
+[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.0 repohunter-mcp`, or `/plugin install repohunter` in
 Claude Code. Same engine, wired into your agent instead of your terminal.
 
 ## Explore any local repository in 3-D
@@ -175,7 +187,7 @@ repohunter explore
 ```
 
 One command: it maps the Git checkout you are in, picks a free local port, and opens your browser.
-Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.7.0 repohunter explore`.
+Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.0 repohunter explore`.
 Use `--repo PATH` for another checkout and `--no-open` to skip the browser. It serves on loopback only.
 
 For a public repository, run `repohunter explore --github https://github.com/bgorzelic/repohunter`.
