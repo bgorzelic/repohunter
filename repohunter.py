@@ -2096,6 +2096,8 @@ def main(argv=None):
     if cmd == "explore":
         from repohunter_explorer import main as explore
         return explore(a)
+    if cmd == "help" and a == ["recheck"]:
+        cmd, a = "recheck", ["--help"]
     if cmd == "recheck":
         from repohunter_explorer.recheck import main as recheck_main
         return recheck_main(a)

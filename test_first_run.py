@@ -61,6 +61,15 @@ def _new_user(code, config=None):
 SCORE_RTK = "import json, repohunter as rh; print(json.dumps(rh.score(%r)))" % (RTK,)
 
 
+class CycleHelp(unittest.TestCase):
+    def test_recheck_help_explains_the_original_pin(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(rh.main(["help", "recheck"]), 0)
+        self.assertIn("exact bytes", output.getvalue())
+        self.assertIn("--pin", output.getvalue())
+
+
 class NewUserScoring(unittest.TestCase):
     """Item 1: with no project configured, fit is not scored at all."""
 
