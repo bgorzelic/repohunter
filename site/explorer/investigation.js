@@ -1,12 +1,31 @@
 "use strict";
 
-function renderInvestigation(container, report, inspect) {
+function renderInvestigation(container, report, inspect, nodes) {
   const el = (tag, cls, text) => {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
     if (text != null) node.textContent = text;
     return node;
   };
+  const ranked = nodes
+    .filter((n) => n.decisions.importers.length)
+    .sort(
+      (a, b) =>
+        b.decisions.importers.length - a.decisions.importers.length ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    )
+    .slice(0, 8);
+  if (
+    report.evidence.length !== ranked.length ||
+    report.evidence.some(
+      (e, i) =>
+        e.id !== "E" + (i + 1) ||
+        e.file !== ranked[i].id ||
+        e.importers !== ranked[i].decisions.importers.length ||
+        e.test_importers !== ranked[i].decisions.direct_tests.length,
+    )
+  )
+    throw new Error("Stale evidence");
   const evidence = new Map(report.evidence.map((e) => [e.id, e]));
   const heading = el("h2", "", "What should we check before handover?");
   const label = el("label", "", "Reviewer ");
@@ -36,14 +55,12 @@ function renderInvestigation(container, report, inspect) {
       "Up to eight files ranked by direct importers. Static links cannot measure coverage. Check every suggestion against the map.",
     ),
   );
-  if (report.model)
+  if (report.reviewers.includes("Local model"))
     container.append(
       el(
         "p",
         "",
-        "Local model · " +
-          report.model +
-          " · Generated questions require review.",
+        "The local model selects a file and topic. RepoHunter supplies the question wording.",
       ),
     );
   for (const error of report.errors)
@@ -70,7 +87,11 @@ function renderInvestigation(container, report, inspect) {
         );
         btn.disabled = !e;
         if (e) {
-          btn.title = e.kind;
+          btn.title =
+            "Direct importers " +
+            e.importers +
+            " · Direct test importers " +
+            e.test_importers;
           btn.onclick = () => inspect(e.file);
         }
         row.append(btn);

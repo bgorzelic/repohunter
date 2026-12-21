@@ -1943,9 +1943,7 @@ async function boot() {
         const panel = $("investigation");
         try {
           if (!review.digest || review.digest !== graph.snapshot?.digest) throw new Error();
-          const paths = new Set(graph.nodes.map((n) => n.id));
-          if (review.evidence.some((e) => !paths.has(e.file))) throw new Error();
-          renderInvestigation(panel, review, locateSuggestion);
+          renderInvestigation(panel, review, locateSuggestion, graph.nodes);
           const jump = document.createElement("button");
           jump.textContent = "Review findings";
           jump.onclick = () => panel.scrollIntoView({ block: "start" });

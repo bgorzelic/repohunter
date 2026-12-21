@@ -3,7 +3,7 @@ import copy
 import http.client
 import json
 import re
-from collections import defaultdict
+from .decisions import annotate
 from concurrent.futures import ThreadPoolExecutor, wait
 
 FIELDS = (("id", str), ("file", str), ("kind", str), ("severity", str), ("line", int),
@@ -93,18 +93,18 @@ def coordinate(evidence, reviewers, max_workers=4, timeout=None):
 
 def _evidence(graph):
     """Rank by distinct direct importing files. Only map-derived counts feed reviewers."""
-    callers = defaultdict(set)
-    roles = {n["id"]: n["role"] for n in graph["nodes"]}
-    for edge in graph["edges"]:
-        if edge["source"] != edge["target"]:
-            callers[edge["target"]].add(edge["source"])
+    nodes = [dict(n) for n in graph["nodes"]]
+    annotate({"nodes": nodes, "edges": graph["edges"]})
+    # Tie-break by UTF-16 code units to match the browser even for non-BMP paths.
+    selected = [n for n in nodes if n["decisions"]["importers"]]
+    selected.sort(key=lambda n: (-len(n["decisions"]["importers"]), n["id"].encode("utf-16-be", "surrogatepass")))
     result = []
-    for file in sorted(callers, key=lambda k: (-len(callers[k]), k))[:8]:
-        sources = callers[file]
-        tests = sum(roles.get(k) == "tests" for k in sources)
-        result.append({"id": "E%d" % (1 + len(result)), "file": file, "line": 0,
-                       "kind": "Direct importers %d · Direct test importers %d" % (len(sources), tests),
-                       "severity": "review", "importers": len(sources), "test_importers": tests})
+    for node in selected[:8]:
+        counts = node["decisions"]
+        sources, tests = len(counts["importers"]), len(counts["direct_tests"])
+        result.append({"id": "E%d" % (1 + len(result)), "file": node["id"], "line": 0,
+                       "kind": "Direct importers %d · Direct test importers %d" % (sources, tests),
+                       "severity": "review", "importers": sources, "test_importers": tests})
     return result
 
 
@@ -127,17 +127,20 @@ def _local_review(model, rows):
     if not rows:
         return []
     facts = [{k: r[k] for k in ("id", "importers", "test_importers")} for r in rows]
+    questions = {
+        "integration": "Which integration test exercises the interaction between this module and its callers?",
+        "compatibility": "How would you check that existing callers still work after an interface change?",
+        "rollback": "If a caller fails after deployment, how would you roll back this change?",
+    }
     schema = {"type": "object", "properties": {
-        "evidence_ids": {"type": "array", "minItems": 1, "maxItems": 1,
-                         "items": {"type": "string", "enum": [r["id"] for r in rows]}},
-        "summary": {"type": "string"}},
-        "required": ["evidence_ids", "summary"], "additionalProperties": False}
+        "citation": {"type": "string", "enum": [r["id"] for r in rows]},
+        "topic": {"type": "string", "enum": list(questions)}},
+        "required": ["citation", "topic"], "additionalProperties": False}
     body = {"model": model, "stream": False, "format": schema,
-            "options": {"temperature": 0, "num_predict": 200},
-            "prompt": "You are reviewing software before handover. Pick one module from the supplied "
-                      "list and cite its ID. Write one specific question to its maintainer about "
-                      "testing changes to callers. End with a question mark. Do not infer test coverage. "
-                      "Each row shows static import counts for one module. " + json.dumps(facts)}
+            "options": {"temperature": 0, "num_predict": 100},
+            "prompt": "Prioritize one module and a handover topic from its static import counts. "
+                      "Favor many callers and few direct test importers. The citation must be one supplied ID. "
+                      "Choose integration, compatibility or rollback. " + json.dumps(facts)}
     conn = http.client.HTTPConnection("127.0.0.1", 11434, timeout=45)
     try:
         conn.request("POST", "/api/generate", json.dumps(body), {"Content-Type": "application/json"})
@@ -148,10 +151,9 @@ def _local_review(model, rows):
         if data.get("done") is not True:
             raise ValueError("Incomplete local model response")
         item = json.loads(data["response"])
-        question = item["summary"].strip()
-        if len(question) < 24 or not question.endswith("?") or len(item["evidence_ids"]) != 1:
-            raise ValueError("No usable question")
-        return [item]
+        if set(item) != {"citation", "topic"}:
+            raise ValueError("Invalid choice")
+        return [{"evidence_ids": [item["citation"]], "summary": questions[item["topic"]]}]
     finally:
         conn.close()
 
@@ -162,7 +164,7 @@ def investigate(graph, model=None):
     if model:
         reviewers["Local model"] = lambda items: _local_review(model, items)
     report = coordinate(rows, reviewers, timeout=50)
-    report.update(model=model, evidence=rows, digest=graph["snapshot"]["digest"], reviewers=sorted(reviewers))
+    report.update(evidence=rows, digest=graph["snapshot"]["digest"], reviewers=sorted(reviewers))
     return report
 
 

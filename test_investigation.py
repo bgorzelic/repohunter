@@ -11,9 +11,9 @@ from repohunter_explorer.investigation import coordinate, investigate, investiga
 def snapshot():
     return {
         "snapshot": {"digest": "abc"},
-        "nodes": [{"id": "private/engine.py", "role": "engine"},
-                  {"id": "private/feature.py", "role": "engine"},
-                  {"id": "private/feature_test.py", "role": "tests"}],
+        "nodes": [{"analysis": "python-ast", "id": "private/engine.py", "role": "engine"},
+                  {"analysis": "python-ast", "id": "private/feature.py", "role": "engine"},
+                  {"analysis": "python-ast", "id": "private/feature_test.py", "role": "tests"}],
         "edges": [{"source": "private/feature.py", "target": "private/engine.py"}] * 2
                  + [{"source": "private/feature_test.py", "target": "private/feature.py"}],
     }
@@ -64,14 +64,15 @@ class InvestigationTest(unittest.TestCase):
             client = connection.return_value
             response = client.getresponse.return_value
             response.status = 200
-            row = {"summary": "Which caller would fail first during a migration?", "evidence_ids": ["E1"]}
+            row = {"topic": "integration", "citation": "E1"}
             response.read.return_value = json.dumps({"done": True, "response": json.dumps(row)})
             report = investigate(snapshot(), "demo:1")
             self.assertTrue(report["complete"])
             connection.assert_called_once_with("127.0.0.1", 11434, timeout=45)
             self.assertNotIn("private/", str(client.request.call_args))
             self.assertIn("E1", str(client.request.call_args))
-            row["summary"] = "one question"
+            self.assertTrue(any("integration test" in f["summary"] for f in report["findings"]))
+            row["topic"] = "one question"
             response.read.return_value = json.dumps({"done": True, "response": json.dumps(row)})
             self.assertFalse(investigate(snapshot(), "demo:1")["complete"])
 
@@ -82,8 +83,17 @@ class InvestigationTest(unittest.TestCase):
             args = ["--repo", ".", "--model", "invalid/cloud", "-o", str(out)]
             self.assertEqual(investigation_mode(args), 1)
             original = out.read_bytes()
+            self.assertNotIn(b"invalid/cloud", original)
             self.assertIn(b'"investigation":', original)
             self.assertIn(b'renderInvestigation', original)
             with self.assertRaises(SystemExit):
                 investigation_mode(args)
             self.assertEqual(out.read_bytes(), original)
+
+    def test_mocks_and_type_only_edges_are_not_direct_test_evidence(self):
+        for detail in ({"kind": "mock"}, {"type_only": True}):
+            g = snapshot()
+            g["edges"][-1].update(detail)
+            report = investigate(g)
+            self.assertTrue(all(not row["test_importers"] for row in report["evidence"]))
+            self.assertEqual(len(report["evidence"]), 1 if "kind" in detail else 2)
