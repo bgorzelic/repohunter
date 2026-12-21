@@ -1,0 +1,17 @@
+{
+  "name": "repohunter-mcp-worker",
+  "private": true,
+  "type": "module",
+  "description": "Hosted MCP endpoint for RepoHunter's repo and package checks (Cloudflare Worker).",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run --outdir .wrangler/dry"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

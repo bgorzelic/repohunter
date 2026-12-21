@@ -26,7 +26,7 @@ import urllib.request
 UA = "RepoHunter-guard/0.1"
 PYPI = "https://pypi.org/pypi/%s/json"
 NPM = "https://registry.npmjs.org/%s"
-LIMIT = 30000000            # bytes; npm's full document for an old package runs to megabytes
+LIMIT = 64000000            # bytes; npm's full document for a long-lived package passes 30 MB
 NEW_DAYS = 30               # first published this recently is worth a second look
 LOOKALIKE_NEW_DAYS = 365    # a near-copy of a popular name that is also this young is a SKIP
 MIN_LOOKALIKE_LEN = 5       # shorter names collide by accident too often to mean anything

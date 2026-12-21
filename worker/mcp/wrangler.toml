@@ -1,0 +1,25 @@
+name = "repohunter-mcp"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+# Custom domain. Pick this once: a published ChatGPT plugin cannot change its server URL.
+[[routes]]
+pattern = "mcp.repohunter.dev"
+custom_domain = true
+
+# Failures are logged with console.error (a status code, never a repository or package name).
+# Per-request logs are off so the Worker keeps no record of who asked for what.
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false
+
+# In practice required: without it GitHub allows 60 lookups an hour for the whole Worker.
+#   wrangler secret put GITHUB_TOKEN        (a token with no scopes is enough: public data only)
+#
+# OpenAI's domain check: put the token the plugin portal shows you here, then deploy.
+# [vars]
+# OPENAI_APPS_CHALLENGE = "paste-the-token-from-the-portal"

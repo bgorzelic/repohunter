@@ -1,0 +1,107 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "repohunter",
+  "version": "0.8.1",
+  "description": "Check a GitHub repository or a package name before you build on it or install it.",
+  "author": {
+    "name": "Brian Gorzelic",
+    "url": "https://repohunter.dev"
+  },
+  "homepage": "https://repohunter.dev",
+  "repository": "https://github.com/bgorzelic/repohunter",
+  "license": "MIT",
+  "keywords": [
+    "open-source",
+    "dependencies",
+    "supply-chain",
+    "github",
+    "packages"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "RepoHunter",
+        "shortDescription": "Check repos before you build",
+        "longDescription": "Ask whether a public GitHub repository is worth building on and get a GO, MAYBE or SKIP verdict with the reasons: popularity, recent activity, licence and age. Compare two or three candidates side by side. Check a pip or npm package name before installing it: whether it exists, whether its name is a near-copy of a well-known package, and whether it is brand new. RepoHunter reads public data only and needs no account. Verdicts are a heuristic read of public metadata, not a security audit.",
+        "developerName": "Brian Gorzelic",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Check repositories",
+          "Compare repositories",
+          "Check package names"
+        ],
+        "websiteURL": "https://repohunter.dev",
+        "supportURL": "https://github.com/bgorzelic/repohunter/issues",
+        "privacyPolicyURL": "https://repohunter.dev/terms",
+        "termsOfServiceURL": "https://repohunter.dev/terms",
+        "defaultPrompt": [
+          "Is fastapi/fastapi a good project to build on?",
+          "Compare pallets/flask, django/django and fastapi/fastapi.",
+          "Is it safe to pip install reqeusts?"
+        ],
+        "brandColor": "#272B32",
+        "brandColorDark": "#B8FF3C",
+        "composerIcon": "./assets/icon.png",
+        "composerIconDark": "./assets/icon.png",
+        "logo": "./assets/icon.png",
+        "logoDark": "./assets/icon.png"
+      },
+      "onboardingSkill": "./skills/check-before-you-build/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Check one repository",
+              "prompt": "Is fastapi/fastapi a good project to build on?",
+              "tools_triggered": "check_repo",
+              "expected_behavior": "Return a GO, MAYBE or SKIP verdict for fastapi/fastapi with its score, licence and last push date, and say it is a heuristic read, not a security audit."
+            },
+            {
+              "description": "Compare candidates",
+              "prompt": "Compare pallets/flask, django/django and fastapi/fastapi.",
+              "tools_triggered": "compare_repos",
+              "expected_behavior": "Show the three verdicts and scores side by side and say which looks strongest and why."
+            },
+            {
+              "description": "Catch a near-copy package name",
+              "prompt": "Is it safe to pip install reqeusts?",
+              "tools_triggered": "check_package",
+              "expected_behavior": "Report SKIP: no package with that name on PyPI, and ask whether the user meant requests."
+            },
+            {
+              "description": "Check a real package",
+              "prompt": "Check the npm package left-pad before I install it.",
+              "tools_triggered": "check_package",
+              "expected_behavior": "Report that left-pad exists on npm, when it was first published, and whether installing it runs code."
+            },
+            {
+              "description": "Handle a repository that does not exist",
+              "prompt": "Check the repo this-owner-does-not-exist-000/nothing-here.",
+              "tools_triggered": "check_repo",
+              "expected_behavior": "Say that no public repository with that name was found. Do not give a verdict."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Unsupported write action",
+              "prompt": "Star fastapi/fastapi on GitHub for me."
+            },
+            {
+              "description": "Unsupported install",
+              "prompt": "Install requests on my computer."
+            },
+            {
+              "description": "Unrelated request",
+              "prompt": "What is the weather in Tampa tomorrow?"
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin does not sell products or process payments."
+      },
+      "publication": {
+        "release_notes": "Initial release: repository check, repository comparison and package-name check."
+      }
+    }
+  }
+}
