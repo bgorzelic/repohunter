@@ -213,6 +213,29 @@ class StartPage(unittest.TestCase):
         self.assertIn('href="/start"', (ROOT / "site" / "index.html").read_text(encoding="utf-8"))
 
 
+class RepoAnalysisPages(unittest.TestCase):
+    PAGES = ("compare", "trending")
+
+    def test_pages_are_wired_in(self) -> None:
+        sitemap = (ROOT / "site" / "sitemap.xml").read_text(encoding="utf-8")
+        home = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        for name in self.PAGES:
+            self.assertIn("https://repohunter.dev/%s<" % name, sitemap)
+            self.assertIn('href="/%s"' % name, home)
+
+    def test_pages_score_with_the_shared_scorer_and_never_inject_markup(self) -> None:
+        for name in self.PAGES:
+            html = (ROOT / "site" / (name + ".html")).read_text(encoding="utf-8")
+            self.assertIn('<script src="/lookup.js"></script>', html)
+            for unsafe in ("innerHTML", "insertAdjacentHTML", "document.write"):
+                self.assertNotIn(unsafe, html, name)
+            self.assertIn("not a security", html)
+
+    def test_trending_does_not_claim_to_be_githubs_trending(self) -> None:
+        html = (ROOT / "site" / "trending.html").read_text(encoding="utf-8")
+        self.assertIn("not GitHub's own trending page", html)
+
+
 class InstallPins(unittest.TestCase):
     def test_install_commands_pin_the_current_version(self) -> None:
         files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
