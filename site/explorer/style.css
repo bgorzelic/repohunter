@@ -1407,3 +1407,20 @@ button.diff-row:hover, button.diff-row:focus-visible { background: var(--well); 
   #dd-status,#dd-custom:not([hidden]) {display:none}
   .dd-table {break-inside:avoid}
 }
+
+.investigation-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+}
+.investigation-list article {
+  padding: 16px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.investigation-list strong { color: var(--cyan); }
+.investigation-list button { max-width: 100%; white-space: normal; text-align: left; }
+#investigation label { display: flex; gap: 8px; align-items: center; }
+#investigation .review-warning { color: #ffbb58; }

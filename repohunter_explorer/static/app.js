@@ -1938,6 +1938,23 @@ async function boot() {
         }
       }
       initDiligence(graph, report, locateSuggestion, () => reuse);
+      const review = graph.investigation;
+      if (review) {
+        const panel = $("investigation");
+        try {
+          if (!review.digest || review.digest !== graph.snapshot?.digest) throw new Error();
+          const paths = new Set(graph.nodes.map((n) => n.id));
+          if (review.evidence.some((e) => !paths.has(e.file))) throw new Error();
+          renderInvestigation(panel, review, locateSuggestion);
+          const jump = document.createElement("button");
+          jump.textContent = "Review findings";
+          jump.onclick = () => panel.scrollIntoView({ block: "start" });
+          document.querySelector(".intro").firstElementChild.append(jump);
+        } catch {
+          panel.textContent = "Could not display investigation evidence for this snapshot.";
+          panel.hidden = false;
+        }
+      }
       if (location.hash === "#improvements") report.open();
     }
     if (preview && ctx) {

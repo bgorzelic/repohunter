@@ -523,3 +523,12 @@ code with importers and no observed direct test import, then files that import l
 dependencies, then files with at least five distinct importers. Five is a display heuristic.
 Within a group, more importers sort first, followed by path. Static references do not establish
 actual coverage, user impact, bugs or runtime behavior. A blank list can reflect incomplete analysis.
+
+## Local investigation preview for v0.9.0
+
+In this development checkout run `python3 repohunter.py investigate --repo . -o investigation.html`.
+Open the file, click **Review findings**, filter by reviewer and choose a citation to inspect the file and its direct neighbors in the map.
+
+Two built-in rules examine up to eight files ranked by distinct direct importers. The architecture rule highlights the top three. The testing rule selects up to three without a direct test importer. Indirect tests and missing analysis can change that picture.
+
+Optionally pass `--model qwen2.5-coder:1.5b` with that model already installed in a trusted local Ollama instance. The generator sends only evidence IDs and counts to the loopback service. Review your local server configuration before enabling it. The generated question must cite an existing ID. A valid reference alone cannot confirm a model's interpretation. A failed reviewer produces an incomplete HTML report and exit status 1. The report contains paths and map evidence. Inspect it before sharing.

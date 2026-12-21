@@ -1877,6 +1877,8 @@ CHECK A PACKAGE NAME
 SEE THE CODE
   repohunter explore [--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT] [--no-open] [--port N] [--trust-repo-typescript]
                                          local 3-D map of file and import evidence
+  repohunter investigate --repo PATH [--model LOCAL_MODEL] -o investigation.html
+                                         offline review with optional local Ollama questions
   repohunter diligence (--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT) -o review.html
                                          offline code due diligence
   repohunter report <file|->             generate report from JSON (stdin or file) in md/json/html
@@ -1921,7 +1923,7 @@ Global:
                        (or set REPOHUNTER_PROFILE)
 """
 
-COMMANDS = ("evaluate", "scan", "plan", "decide", "explore", "diligence", "report", "badge",
+COMMANDS = ("evaluate", "scan", "plan", "decide", "explore", "diligence", "investigate", "report", "badge",
             "trending", "ingest-video", "verify-scope", "refresh", "serve", "profiles", "help", "man", "guard", "doctor")
 
 
@@ -2053,6 +2055,9 @@ def main(argv=None):
     if cmd == "badge":
         from repohunter_explorer.badge import badge_mode
         return badge_mode(a)
+    if cmd == "investigate":
+        from repohunter_explorer.investigation import investigation_mode
+        return investigation_mode(a)
     if cmd == "diligence":
         from repohunter_explorer.report import diligence_mode
         return diligence_mode(a)
