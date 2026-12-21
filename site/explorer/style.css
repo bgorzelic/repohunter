@@ -1,15 +1,18 @@
+/* Geist is served by repohunter.dev; a local run falls back to the system font. */
+@font-face{font-family:"Geist";src:url("/fonts/geist.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("/fonts/geist-mono.woff2") format("woff2");font-weight:100 900;font-display:swap}
 :root, :host {
   color-scheme: dark;
-  --bg: #070b16;
-  --well: #060a13;
-  --raised: #101a2b;
-  --line: #22304a;
-  --text: #e6edf7;
-  --soft: #c9d5ea;
-  --muted: #94a5c2;
+  --bg: #272b32;
+  --well: #1e2127;
+  --raised: #2f343c;
+  --line: #49515e;
+  --text: #f4f6fa;
+  --soft: #d8dee9;
+  --muted: #a9b3c4;
   --cyan: #38bdf8;
   --lime: #b8ff3c;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -31,15 +34,15 @@ select {
   cursor: pointer;
 }
 button {
-  background: #111d30;
+  background: #323842;
   color: var(--text);
-  border: 1px solid #2e4064;
+  border: 1px solid #5f697a;
   border-radius: 8px;
   padding: 8px 13px;
   line-height: 1.5;
 }
 button:hover {
-  background: #1c2e47;
+  background: #414855;
   border-color: #6e8bab;
 }
 button:disabled {
@@ -48,7 +51,7 @@ button:disabled {
 }
 button[aria-pressed="true"] {
   background: var(--lime);
-  color: #08101f;
+  color: #22252b;
   border-color: var(--lime);
 }
 button:focus-visible,
@@ -62,7 +65,7 @@ a:focus-visible {
 }
 ::selection {
   background: #b8ff3c;
-  color: #08101f;
+  color: #22252b;
 }
 a {
   color: var(--cyan);
@@ -70,7 +73,7 @@ a {
 }
 code {
   font:
-    13px/1.6 ui-monospace,
+    13px/1.6 "Geist Mono",ui-monospace,
     SFMono-Regular,
     Menlo,
     monospace;
@@ -201,7 +204,7 @@ h1 {
 }
 .scope-tools {
   padding: 12px 16px;
-  background: #111c2c;
+  background: #31363f;
 }
 .scope-tools button {
   width: 100%;
@@ -210,7 +213,7 @@ h1 {
 .gaps {
   margin: 0 0 20px;
   padding: 12px 16px;
-  background: #111c2c;
+  background: #31363f;
   font-size: 14px;
   line-height: 1.6;
 }
@@ -248,11 +251,11 @@ h1 {
   margin-top: 10px;
   min-height: 160px;
   padding: 12px;
-  background: #080f19;
+  background: #25282f;
   color: #e1ebf5;
   resize: vertical;
   font:
-    12px/1.5 ui-monospace,
+    12px/1.5 "Geist Mono",ui-monospace,
     monospace;
 }
 #scope-output[hidden] {
@@ -262,7 +265,7 @@ h1 {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #111c2c;
+  background: #31363f;
 }
 .toolbar label {
   font-size: 12px;
@@ -278,13 +281,13 @@ h1 {
 select {
   padding: 9px 12px;
   background: var(--well);
-  border: 1px solid #2e4064;
+  border: 1px solid #5f697a;
   color: var(--text);
   border-radius: 8px;
   height: 42px;
 }
 input::placeholder {
-  color: #94a5c2;
+  color: #a9b3c4;
 }
 .view-switch {
   display: flex;
@@ -371,7 +374,7 @@ canvas:active {
 }
 .inspector {
   border-left: 1px solid var(--line);
-  background: #0c1422;
+  background: #2a2f37;
   max-height: 570px;
   overflow: auto;
 }
@@ -509,7 +512,7 @@ canvas:active {
   white-space: nowrap;
 }
 .file-row[aria-pressed="true"] {
-  background: #132c38;
+  background: #373d47;
   color: var(--text);
   border-color: var(--cyan);
 }
@@ -609,7 +612,7 @@ canvas:active {
   align-items: center;
   gap: 16px;
   padding: 18px 22px;
-  background: #102536;
+  background: #353a44;
   border: 1px solid #41637c;
   border-radius: 10px;
   margin: 0 0 16px;
@@ -1048,9 +1051,9 @@ select {
 
 /* Improvement report and per-file assignments */
 .review-primary, #task-open[aria-expanded=true] {
-  background:var(--lime);color:#101825;border-color:var(--lime);font-weight:700;
+  background:var(--lime);color:#2d323b;border-color:var(--lime);font-weight:700;
 }
-.review-primary:hover {background:#d3ff83;color:#09101c}
+.review-primary:hover {background:#d3ff83;color:#262a32}
 #file-task {font-size:13px;color:var(--lime);padding:6px 12px}
 .review {margin:28px 0;scroll-margin-top:15px;border-top:1px solid var(--line);padding-top:22px}
 .review [hidden],.review[hidden] {display:none}
@@ -1068,7 +1071,7 @@ select {
 #review-filter, #task-goal {background:var(--well);color:var(--text);border:1px solid #425679;border-radius:8px;display:block;width:100%;max-width:none;margin:6px 0 12px;padding:10px}
 #suggestions {display:grid;max-height:560px;overflow:auto;gap:8px;align-content:start}
 #suggestions button {display:grid;text-align:left;gap:5px;min-width:0;padding:14px;line-height:1.4;background:var(--raised);border:1px solid var(--line);white-space:normal}
-#suggestions button[aria-pressed=true] {color:var(--text);background:#12252b;border-color:var(--lime);box-shadow:inset 3px 0 var(--lime)}
+#suggestions button[aria-pressed=true] {color:var(--text);background:#31363f;border-color:var(--lime);box-shadow:inset 3px 0 var(--lime)}
 #suggestions button:hover {border-color:var(--cyan)}
 #suggestions span,#suggestions code,#suggestions small {font-weight:500;font-size:12px;color:var(--muted)}
 #suggestions span {color:var(--cyan)}
@@ -1082,11 +1085,11 @@ select {
 #review-facts strong {font-size:23px;color:var(--lime);line-height:1.2}
 #review-facts small {color:var(--soft)}
 #review-evidence summary {color:var(--cyan);cursor:pointer}
-#review-lines {font:13px/1.65 ui-monospace,monospace;padding-left:20px}
+#review-lines {font:13px/1.65 "Geist Mono",ui-monospace,monospace;padding-left:20px}
 .review-buttons {margin-top:18px}
 .review-buttons button {min-height:42px}
 #assignment {margin-top:20px;border-top:1px solid var(--line);padding-top:6px}
-#task-text {width:100%;height:265px;background:var(--well);color:var(--soft);padding:15px;border:1px solid var(--line);border-radius:8px;resize:vertical;font:13px/1.6 ui-monospace,monospace;margin-top:14px}
+#task-text {width:100%;height:265px;background:var(--well);color:var(--soft);padding:15px;border:1px solid var(--line);border-radius:8px;resize:vertical;font:13px/1.6 "Geist Mono",ui-monospace,monospace;margin-top:14px}
 #review-status {color:var(--lime);font-size:14px;margin:10px 0 0}
 @media(max-width:980px){.masthead {gap:12px;flex-wrap:wrap}.masthead .product-name{display:none}}
 @media(max-width:760px){.review-grid{grid-template-columns:minmax(0,1fr)}#suggestions{max-height:235px}#suggestions button{padding:10px}.review-buttons button{padding:8px 11px;font-size:14px}#review-facts small{font-size:12px}#review-issue{scroll-margin-top:115px}}
@@ -1176,7 +1179,7 @@ select {
 .dd-kicker {
   color: var(--lime);
   font:
-    700 12px/1.4 ui-monospace,
+    700 12px/1.4 "Geist Mono",ui-monospace,
     monospace;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -1268,7 +1271,7 @@ select {
   .dd-active,
   .dd-active #dd-report * {
     background: white !important;
-    color: #121a25 !important;
+    color: #2e333c !important;
     box-shadow: none !important;
   }
   .dd-active :is(.dd-controls, button) {

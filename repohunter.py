@@ -1837,26 +1837,67 @@ def report_mode(argv):
     return 0
 
 
+START = """RepoHunter — reuse, don't reinvent.
+
+Four things you can do right now:
+
+  1. Check a repo before you use it
+       repohunter fastapi/fastapi
+     (a GitHub link works too)
+
+  2. See a codebase as a 3-D map
+       repohunter explore                       the folder you are in
+       repohunter explore --github owner/repo   any public repo
+
+  3. Safety-scan a repo before your agent reads it
+       repohunter scan owner/repo
+
+  4. Find what is trending
+       repohunter trending agents
+
+Everything else:  repohunter help      (or the manual: repohunter man)
+Short name:       hunt                 (hunt fastapi/fastapi)
+"""
+
 USAGE = """RepoHunter — reuse, don't reinvent.
 
-  repohunter refresh                     build the store from your config.json seed
-  repohunter evaluate <owner/repo>       deep-evaluate one repo (or a https://gitlab.com/... URL)
-  repohunter plan <owner/repo>           draft an integration plan
-  repohunter decide <owner/repo> approve|reject
-  repohunter ingest-video <youtube-url>  mine a video for the repos it recommends
+Run `repohunter` with nothing after it for the four-line quick start.
+A repo is written owner/name, or paste its GitHub or gitlab.com link.
+
+CHECK A REPO
+  repohunter <owner/repo>                same as evaluate
+  repohunter evaluate <owner/repo>       full check with a GO / MAYBE / SKIP verdict
   repohunter scan <owner/repo> [--json]  safety scan only: prompt-injection, hidden
                                          text, piped installs, leaked secrets
-  repohunter trending [topic]            search trending GitHub repos (topic, language, since)
-  repohunter badge --repo PATH -o badge.svg   static badge for a private README
+  repohunter plan <owner/repo>           draft an integration plan
+  repohunter decide <owner/repo> approve|reject
+
+SEE THE CODE
+  repohunter explore [--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT] [--no-open] [--port N] [--trust-repo-typescript]
+                                         local 3-D map of file and import evidence
   repohunter diligence (--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT) -o review.html
                                          offline code due diligence
   repohunter report <file|->             generate report from JSON (stdin or file) in md/json/html
-  repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
-  repohunter explore [--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT] [--no-open] [--port N] [--trust-repo-typescript]
-                                         local 3-D map of file and import evidence
+  repohunter badge --repo PATH -o badge.svg   static badge for a private README
+
+FIND REPOS
+  repohunter trending [topic]            search trending GitHub repos (topic, language, since)
+  repohunter <youtube-link>              same as ingest-video
+  repohunter ingest-video <youtube-url>  mine a video for the repos it recommends
+
+KEEP AN AGENT IN SCOPE
   repohunter verify-scope --scope FILE [--base REF] [--head REF] [--scope-at-base] [--json]
                                          check a change stayed inside a saved agent scope
+
+YOUR OWN LIST
+  repohunter refresh                     build the store from your config.json seed
+  repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
   repohunter profiles                    list the project lenses in your config
+
+HELP
+  repohunter help                        this list
+  repohunter man [--install | --roff]    the manual; --install makes `man repohunter` work
+  hunt ...                               short name for repohunter
 
 Trending options:
   --topic, -t <name>   GitHub topic (e.g., machine-learning, llm, rag, agents)
@@ -1877,11 +1918,82 @@ Global:
                        (or set REPOHUNTER_PROFILE)
 """
 
+COMMANDS = ("evaluate", "scan", "plan", "decide", "explore", "diligence", "report", "badge",
+            "trending", "ingest-video", "verify-scope", "refresh", "serve", "profiles", "help", "man")
+
+
+def _shorthand(argv):
+    """`repohunter owner/repo` and `repohunter <youtube link>` mean the obvious command."""
+    first = argv[0]
+    if first in COMMANDS or first.startswith("-"):
+        return argv
+    if _is_youtube_url(first):
+        return ["ingest-video"] + argv
+    if re.match(r"^(https?://(www\.)?github\.com/)?[\w.-]+/[\w.-]+/?$", first) or \
+            re.match(r"^(https?://)?gitlab\.com/[\w./-]+$", first):
+        return ["evaluate"] + argv
+    return argv
+
+
+def man_page():
+    """The help text as a roff man page. One source: USAGE, so the two cannot drift."""
+    esc = lambda t: t.replace("\\", "\\e").replace("-", "\\-")
+    out = ['.TH REPOHUNTER 1 "" "RepoHunter" "User Commands"', ".SH NAME",
+           "repohunter \\- check a repo before you reuse it, and see its code as a map",
+           ".SH SYNOPSIS", ".B repohunter", "[\\fIcommand\\fR] [\\fIarguments\\fR]", ".br",
+           ".B hunt", "[\\fIcommand\\fR] [\\fIarguments\\fR]", ".SH QUICK START", ".nf"]
+    out += [esc(l) for l in START.splitlines()[2:-2]]
+    out += [".fi"]
+    in_block = False
+    for line in USAGE.splitlines()[4:]:
+        heading = line.rstrip(":")
+        if line and not line.startswith(" ") and (line.isupper() or line.endswith(":")):
+            if in_block:
+                out.append(".fi")
+            out += [".SH " + esc(heading.upper()), ".nf"]
+            in_block = True
+        elif in_block:
+            out.append(esc(line) if line else "")
+    out += [".fi", ".SH SEE ALSO", "https://repohunter.dev"]
+    return "\n".join(out) + "\n"
+
+
+def man_mode(a):
+    """`repohunter man` opens the manual; --install puts it where `man repohunter` finds it."""
+    page = man_page()
+    if "--roff" in a:
+        sys.stdout.write(page)
+        return 0
+    if "--install" in a:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+        dest = os.path.join(base, "man", "man1")
+        os.makedirs(dest, exist_ok=True)
+        path = os.path.join(dest, "repohunter.1")
+        with open(path, "w") as f:
+            f.write(page)
+        print("Installed %s\nNow `man repohunter` works. If it does not, add this to your shell profile:\n"
+              "  export MANPATH=\"%s:$MANPATH\"" % (path, os.path.dirname(dest)))
+        return 0
+    import shutil
+    if shutil.which("man") and sys.stdout.isatty():
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "repohunter.1")
+            with open(path, "w") as f:
+                f.write(page)
+            if subprocess.call(["man", path]) == 0:
+                return 0
+    print(USAGE)
+    return 0
+
 
 def main(argv=None):
     """CLI entry point. Also the console_scripts target so `repohunter <cmd>` works."""
     argv = list(sys.argv[1:] if argv is None else argv)
-    cmd = argv[0] if argv else "refresh"
+    if not argv:
+        print(START)
+        return 0
+    argv = _shorthand(argv)
+    cmd = argv[0]
     a = argv[1:]
     if cmd == "badge":
         from repohunter_explorer.badge import badge_mode
@@ -1895,6 +2007,8 @@ def main(argv=None):
     if cmd == "verify-scope":
         from repohunter_explorer.verify_scope import main as verify_scope
         return verify_scope(a)
+    if cmd == "man":
+        return man_mode(a)
     if cmd in ("help", "-h", "--help"):
         print(USAGE)
         return 0
@@ -1911,7 +2025,8 @@ def main(argv=None):
 
     needs = {"evaluate": 1, "plan": 1, "ingest-video": 1, "decide": 2, "scan": 1, "trending": 0, "report": 0}
     if cmd in needs and len(a) < needs[cmd]:
-        sys.stderr.write("error: '%s' needs %d argument(s).\n\n%s" % (cmd, needs[cmd], USAGE))
+        line = next((l.strip() for l in USAGE.splitlines() if l.strip().startswith("repohunter " + cmd)), "")
+        sys.stderr.write("error: '%s' needs %d argument(s).\n  %s\n" % (cmd, needs[cmd], line))
         return 2
     if cmd in ("evaluate", "plan", "decide", "scan") and _GITLAB_URL.match(a[0]) \
             and not GITLAB.parse_path(a[0]):
@@ -1924,7 +2039,10 @@ def main(argv=None):
           "trending": lambda: trending_mode(a), "report": lambda: report_mode(a),
           "serve": serve, "refresh": refresh, "profiles": profiles_mode}.get(cmd)
     if fn is None:
-        sys.stderr.write("error: unknown command '%s'.\n\n%s" % (cmd, USAGE))
+        import difflib
+        near = difflib.get_close_matches(cmd, COMMANDS, n=1)
+        hint = "Did you mean `repohunter %s`?" % near[0] if near else "See them all: repohunter help"
+        sys.stderr.write("error: unknown command '%s'. %s\n" % (cmd, hint))
         return 2
     return fn() or 0
 

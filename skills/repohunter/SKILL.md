@@ -30,7 +30,7 @@ RepoHunter ships as an **MCP server** (`repohunter-mcp`). If it's connected, cal
 - `portfolio_scan(user)` → a GitHub user/org's public work as **facts + patterns** (languages, focus,
   activity, top repos). This is a description of the *work*, never a judgment of the *person*.
 
-If the MCP server isn't connected, the same logic runs from the CLI: `repohunter eval <owner/name>`
+If the MCP server isn't connected, the same logic runs from the CLI: `repohunter evaluate <owner/name>`
 (see the project README), or tell the user how to add the server (below).
 
 ## Reading the verdict (don't treat it as gospel)

@@ -273,7 +273,7 @@ function lensStyle(node) {
   if (lens === "changes" && changes) {
     if (changes.added.has(node.id)) return { color: "#42e8c6", alpha: 1, label: "Added path" };
     if (changes.changed.has(node.id)) return { color: "#ffbb58", alpha: 1, label: "Changed bytes" };
-    return { color: "#94a5c2", alpha: 0.24, label: "Unchanged or skipped" };
+    return { color: "#a9b3c4", alpha: 0.24, label: "Unchanged or skipped" };
   }
   if (lens === "reuse") {
     const match = reuse?.matches.get(node.id);
@@ -461,7 +461,7 @@ function draw() {
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(q.x, q.y);
-      ctx.strokeStyle = "#101a29";
+      ctx.strokeStyle = "#2f343d";
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -476,7 +476,7 @@ function draw() {
       [w / 2, d / 2],
       [-w / 2, d / 2],
     ].map(([dx, dz]) => project(x + dx, 1, z + dz));
-    polygon(plate, "#0a1320", "#25364b");
+    polygon(plate, "#282d35", "#474e5c");
     neighborhoods.forEach((n) => {
       const corners = [
         [0, 0],
@@ -484,13 +484,13 @@ function draw() {
         [n.w, n.d],
         [0, n.d],
       ].map(([dx, dz]) => project(n.x + dx, 2, n.z + dz));
-      polygon(corners, "#101e2c", "#263a4d");
+      polygon(corners, "#30353f", "#48505e");
       const p = project(n.x + n.w / 2, 3, n.z + 16);
       let path =
         n.path === "."
           ? "Repository root"
           : n.path.split("/").slice(-2).join("/");
-      ctx.font = "11px ui-monospace, monospace";
+      ctx.font = "11px 'Geist Mono', ui-monospace, monospace";
       const available = Math.max(
         80,
         Math.min(
@@ -544,7 +544,7 @@ function draw() {
         ? "#f1bd57"
         : focus
           ? "#72dbff"
-          : "#294557";
+          : "#4e5665";
     ctx.lineWidth = focus ? 1.5 : 0.6;
     ctx.globalAlpha = focus ? 0.8 : lens === "roles" ? 0.12 : 0.05;
     ctx.stroke();
@@ -593,8 +593,8 @@ function draw() {
         face,
         lens === "roles"
           ? i % 2
-            ? "#162b3c"
-            : "#29465b"
+            ? "#3a404b"
+            : "#505867"
           : shade(color, i % 2 ? 0.38 : 0.58),
         active ? "#b8ff3c" : "#345167",
       );
@@ -655,7 +655,7 @@ function draw() {
     .forEach((label) => {
       ctx.font =
         (label.priority === 0 ? "600 12px" : "11px") +
-        " ui-monospace, monospace";
+        " 'Geist Mono', ui-monospace, monospace";
       const labelWidth = Math.min(
         width - 36,
         ctx.measureText(label.text).width + 14,
@@ -680,9 +680,9 @@ function draw() {
           )
         )
           continue;
-        ctx.fillStyle = "#060a13";
+        ctx.fillStyle = "#1e2127";
         ctx.fillRect(x, y, labelWidth, 20);
-        ctx.fillStyle = label.priority === 0 ? "#d5ff8d" : "#c9d5ea";
+        ctx.fillStyle = label.priority === 0 ? "#d5ff8d" : "#d8dee9";
         ctx.textAlign = "center";
         ctx.fillText(label.text, x + labelWidth / 2, y + 14, labelWidth - 10);
         placedLabels.push(box);
@@ -1510,7 +1510,7 @@ function visualDiff(earlier, result) {
     ["Added", result.added.length, "#42e8c6"],
     ["Changed", result.changed.length, "#ffbb58"],
     ["Removed", result.removed.length, "#f29abd"],
-    ["Identical", result.unchanged, "#94a5c2"],
+    ["Identical", result.unchanged, "#a9b3c4"],
   ]) {
     const stat = element("span", label);
     const number = element("strong", count);

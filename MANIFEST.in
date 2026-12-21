@@ -4,6 +4,9 @@ include LICENSE README.md CHANGELOG.md MANIFESTO.md
 include MCP-INSTALL.md A2A-INSTALL.md SECURITY.md
 include config.example.json
 recursive-include skills *.md
+recursive-include commands *.md *.toml
+include gemini-extension.json
+include docs/repohunter.1
 recursive-include .claude-plugin *.json
 prune site
 prune data

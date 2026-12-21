@@ -1,0 +1,100 @@
+.TH REPOHUNTER 1 "" "RepoHunter" "User Commands"
+.SH NAME
+repohunter \- check a repo before you reuse it, and see its code as a map
+.SH SYNOPSIS
+.B repohunter
+[\fIcommand\fR] [\fIarguments\fR]
+.br
+.B hunt
+[\fIcommand\fR] [\fIarguments\fR]
+.SH QUICK START
+.nf
+Four things you can do right now:
+
+  1. Check a repo before you use it
+       repohunter fastapi/fastapi
+     (a GitHub link works too)
+
+  2. See a codebase as a 3\-D map
+       repohunter explore                       the folder you are in
+       repohunter explore \-\-github owner/repo   any public repo
+
+  3. Safety\-scan a repo before your agent reads it
+       repohunter scan owner/repo
+
+  4. Find what is trending
+       repohunter trending agents
+
+.fi
+.SH CHECK A REPO
+.nf
+  repohunter <owner/repo>                same as evaluate
+  repohunter evaluate <owner/repo>       full check with a GO / MAYBE / SKIP verdict
+  repohunter scan <owner/repo> [\-\-json]  safety scan only: prompt\-injection, hidden
+                                         text, piped installs, leaked secrets
+  repohunter plan <owner/repo>           draft an integration plan
+  repohunter decide <owner/repo> approve|reject
+
+.fi
+.SH SEE THE CODE
+.nf
+  repohunter explore [\-\-repo PATH | \-\-github OWNER/REPO | \-\-gitlab GROUP/PROJECT] [\-\-no\-open] [\-\-port N] [\-\-trust\-repo\-typescript]
+                                         local 3\-D map of file and import evidence
+  repohunter diligence (\-\-repo PATH | \-\-github OWNER/REPO | \-\-gitlab GROUP/PROJECT) \-o review.html
+                                         offline code due diligence
+  repohunter report <file|\->             generate report from JSON (stdin or file) in md/json/html
+  repohunter badge \-\-repo PATH \-o badge.svg   static badge for a private README
+
+.fi
+.SH FIND REPOS
+.nf
+  repohunter trending [topic]            search trending GitHub repos (topic, language, since)
+  repohunter <youtube\-link>              same as ingest\-video
+  repohunter ingest\-video <youtube\-url>  mine a video for the repos it recommends
+
+.fi
+.SH KEEP AN AGENT IN SCOPE
+.nf
+  repohunter verify\-scope \-\-scope FILE [\-\-base REF] [\-\-head REF] [\-\-scope\-at\-base] [\-\-json]
+                                         check a change stayed inside a saved agent scope
+
+.fi
+.SH YOUR OWN LIST
+.nf
+  repohunter refresh                     build the store from your config.json seed
+  repohunter serve                       serve the UI + API on http://127.0.0.1:<port>
+  repohunter profiles                    list the project lenses in your config
+
+.fi
+.SH HELP
+.nf
+  repohunter help                        this list
+  repohunter man [\-\-install | \-\-roff]    the manual; \-\-install makes `man repohunter` work
+  hunt ...                               short name for repohunter
+
+.fi
+.SH TRENDING OPTIONS
+.nf
+  \-\-topic, \-t <name>   GitHub topic (e.g., machine\-learning, llm, rag, agents)
+  \-\-language <lang>    Programming language (e.g., python, rust, typescript)
+  \-\-since <period>     daily, weekly, monthly, yearly (default: monthly)
+  \-\-limit <n>          Number of results (default: 20)
+  \-\-format <fmt>       markdown, json, html (default: markdown)
+  \-\-output <file>      Write to file instead of stdout
+
+.fi
+.SH REPORT OPTIONS
+.nf
+  \-\-format <fmt>       markdown, json, html (default: markdown)
+  \-\-output <file>      Write to file instead of stdout
+  \-\-title <title>      Report title
+  \-\-compare <file>     Embed earlier map JSON in an HTML map report
+
+.fi
+.SH GLOBAL
+.nf
+  \-\-profile <name>     evaluate against a named profile from config.json
+                       (or set REPOHUNTER_PROFILE)
+.fi
+.SH SEE ALSO
+https://repohunter.dev
