@@ -51,7 +51,7 @@
   </nav>
   <div class="head">
     <h1>Install RepoHunter</h1>
-    <p class="sub">Pick your agent. Every command is pinned to the v0.9.2 release, so nothing on the main branch reaches you unreviewed. Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>; Python standard library only; your GitHub token never leaves your machine.</p>
+    <p class="sub">Pick your agent. Every command is pinned to the v0.10.0 release, so nothing on the main branch reaches you unreviewed. Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>; Python standard library only; your GitHub token never leaves your machine.</p>
     <div class="picker" data-picker>
       <div class="bar"><label for="client">Install in</label>
         <span class="pick"><select id="client">
@@ -60,7 +60,7 @@
         </select></span><span class="spacer"></span>
         <button class="copy primary" type="button" data-copy="installCmd">Copy</button></div>
       <div class="openrow" hidden><a class="btn ghost sm" data-track="open:cursor" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
-<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.9.2 repohunter-mcp</pre>
+<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.10.0 repohunter-mcp</pre>
       <div class="caption" data-next>Your agent can now check what exists before it builds or installs.</div>
     </div>
   </div>
@@ -74,34 +74,34 @@
   "mcpServers": {
     "repohunter": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/bgorzelic/repohunter@v0.9.2", "repohunter-mcp"]
+      "args": ["--from", "git+https://github.com/bgorzelic/repohunter@v0.10.0", "repohunter-mcp"]
     }
   }
 }</pre></div></div>
     <div class="way" id="checkout"><div><h3>Check one local repository</h3>
       <p>See which files import the one you plan to change. Save the allowed paths, then check for edits outside them.</p>
-      <a class="more" href="https://github.com/bgorzelic/repohunter/blob/v0.9.2/MCP-INSTALL.md#optional-single-checkout-mode">Checkout mode and limits</a></div>
+      <a class="more" href="https://github.com/bgorzelic/repohunter/blob/v0.10.0/MCP-INSTALL.md#optional-single-checkout-mode">Checkout mode and limits</a></div>
       <div><p>In a separate MCP server entry, set <code>REPOHUNTER_REPO</code> to the full path of one Git checkout. Leave <code>REPOHUNTER_SNAPSHOT</code> unset.</p>
       <p style="margin-top:10px">Call <code>get_blast_radius</code>, then <code>agent_scope</code> before editing. Use the saved <code>scope_id</code> with <code>verify_scope</code> afterwards. These checks report changes and cannot block edits.</p></div></div>
     <p>No terminal? <a href="/connect">Connect GitHub or scan a local folder in your browser</a>.</p>
     <div class="way" id="private"><div><h3>Scan a local checkout</h3>
       <p>Run from the Git root. Check eligible tracked files, including local edits. Untracked files stay out. After installation the scan works offline.</p></div>
-      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.9.2 repohunter scan --repo . --full</pre></div></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.10.0 repohunter scan --repo . --full</pre></div></div>
     <div class="way" id="github-app"><div><h3>Scan a private GitHub repo</h3>
       <p><a href="https://github.com/apps/repohunter-scanner/installations/new" rel="noreferrer">Install RepoHunter Scanner</a> and choose <strong>Only select repositories</strong>. Replace OWNER/REPO. Enter the code from your own terminal at <a href="https://github.com/login/device" rel="noreferrer">GitHub device sign-in</a>.</p>
-      <p>Read-only Contents and Metadata. Eligible files go directly to your computer. The scanner saves no token or file cache. Terminal history can include names and findings. <a href="https://github.com/bgorzelic/repohunter/blob/v0.9.2/docs/private-scans.md">Scope and access removal</a></p></div>
-      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.9.2 repohunter scan --github-app OWNER/REPO --full</pre></div></div>
+      <p>Read-only Contents and Metadata. Eligible files go directly to your computer. The scanner saves no token or file cache. Terminal history can include names and findings. <a href="https://github.com/bgorzelic/repohunter/blob/v0.10.0/docs/private-scans.md">Scope and access removal</a></p></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.10.0 repohunter scan --github-app OWNER/REPO --full</pre></div></div>
     <div class="way"><div><h3>Code due diligence</h3>
-      <p>Run inside a Git checkout. Open the new review.html locally. Check file paths and metadata before sharing.</p>
-      <a class="more" href="/explorer/#diligence">Compare two releases</a> · <a href="/r#private">Private lookup</a> · <a href="/badge#private">Static badge</a></div>
-      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.9.2 repohunter diligence --repo . -o review.html</pre></div></div>
+      <p>Open review.html locally. Select Buyer brief to preview and approve a limited summary. Keep the full report private.</p>
+      <a class="more" href="/explorer/#diligence">Try the buyer brief</a> · <a href="/r#private">Private lookup</a> · <a href="/badge#private">Static badge</a></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.10.0 repohunter diligence --repo . -o review.html</pre></div></div>
     <div class="way"><div><h3>CLI</h3><p>Check a GitHub or GitLab project at one commit. Add <code>--full</code> for every eligible file and <code>--json</code> for the grouped findings and omitted paths.</p>
       <a class="more" href="https://github.com/bgorzelic/repohunter#readme">README</a></div>
-      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from git+https://github.com/bgorzelic/repohunter@v0.9.2 repohunter scan rtk-ai/rtk</pre></div></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from git+https://github.com/bgorzelic/repohunter@v0.10.0 repohunter scan rtk-ai/rtk</pre></div></div>
     <div class="way"><div><h3>Investigate a checkout</h3><p>Run inside an authorized Git repository. Open the saved report offline or add <code>--live</code> for a local 3D review. <a href="/explorer/#investigation">See a recorded review</a>.</p></div>
-      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.9.2 repohunter investigate --repo . -o investigation.html</pre></div></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.10.0 repohunter investigate --repo . -o investigation.html</pre></div></div>
     <div class="way"><div><h3>Keep the command</h3><p>Installs <code>repohunter</code> and <code>repohunter-mcp</code> on your PATH.</p></div>
-      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uv tool install git+https://github.com/bgorzelic/repohunter@v0.9.2&#10;repohunter evaluate rtk-ai/rtk</pre></div></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uv tool install git+https://github.com/bgorzelic/repohunter@v0.10.0&#10;repohunter evaluate rtk-ai/rtk</pre></div></div>
     <p class="note">Check every install path yourself: <code>python3 scripts/verify_install.py</code> in a clone runs each one in a throwaway sandbox.</p>
   </section>
 <footer class="rh-foot">

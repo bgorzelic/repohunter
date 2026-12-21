@@ -1,6 +1,6 @@
 /* RepoHunter shared behaviour: copy buttons and the install picker. */
 (function(){
-  var GIT='git+https://github.com/bgorzelic/repohunter@v0.9.2';
+  var GIT='git+https://github.com/bgorzelic/repohunter@v0.10.0';
 
   // Install picker: one-liner per AI client, one-click links where the client supports them.
   Array.prototype.forEach.call(document.querySelectorAll('[data-picker]'),function(box){
