@@ -123,7 +123,9 @@ function recommendImprovements(graph) {
           chain +
           ". Static imports cannot establish execution or coverage.";
         rec.fix =
-          "Inspect this test and its assertions before adding another. Check for mocks and run it against the behavior in question.";
+          "If the test is outside your scope, stop and request permission. If authorized, inspect its assertions and mocks before adding another test.";
+        rec.check =
+          "Run the test only if permitted. Record the revision and behavior it checked, or mark execution unverified.";
       }
     } else if (d && d.imports_changed === true) {
       const changed = dependencies.filter((p) => {

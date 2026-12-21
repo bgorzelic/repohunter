@@ -190,6 +190,8 @@ test("one deterministic two-hop lead preserves the direct evidence and scope", (
   const before = JSON.stringify(g);
   const [item] = suggest(g);
   assert.match(item.evidence, /spec → caller → core/);
+  assert.match(item.fix, /outside your scope, stop and request permission/);
+  assert.match(item.check, /only if permitted/);
   assert.match(item.evidence, /No qualifying direct test import/);
   assert.match(item.evidence, /cannot establish execution or coverage/);
   assert.equal(item.kind, "untested-importers");
