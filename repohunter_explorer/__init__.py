@@ -722,30 +722,49 @@ def github_slug(value):
         if repo and repo not in ('.', '..') and len(repo) <= 100:
             return owner + '/' + repo
     if re.match(r'(?:https?://)?(?:www\.)?gitlab\.com/', value, re.I):
-        raise argparse.ArgumentTypeError('--github maps GitHub repositories only. Clone the GitLab project and '
-                                         'pass its folder with --repo instead.')
+        raise argparse.ArgumentTypeError('--github maps GitHub repositories only. Use --gitlab for a '
+                                         'gitlab.com project.')
     raise argparse.ArgumentTypeError('Use OWNER/REPO or https://github.com/OWNER/REPO')
 
 
+def gitlab_path(value):
+    """'gitlab.com/GROUP/PROJECT' (subgroups allowed) from a gitlab.com URL or that bare form."""
+    from repohunter_providers import GITLAB
+    text = value if re.match(r'(?:https?://)?(?:www\.)?gitlab\.com/', value, re.I) else 'gitlab.com/' + value
+    path = GITLAB.parse_path(text)
+    if not path:
+        raise argparse.ArgumentTypeError('Use GROUP/PROJECT or https://gitlab.com/GROUP/PROJECT')
+    return 'gitlab.com/' + path
+
+
 def github_map(slug, *, reuse=False):
-    """Read a public default branch without hooks, credentials, submodules or target compilers."""
+    """Read a public GitHub default branch without hooks, credentials, submodules or target compilers."""
+    return _remote_map('https://github.com/' + slug + '.git', slug, 'GitHub repository', reuse=reuse)
+
+
+def gitlab_map(label, *, reuse=False):
+    """Same as github_map, for a public gitlab.com project ('gitlab.com/<path>')."""
+    return _remote_map('https://' + label + '.git', label, 'GitLab project', reuse=reuse)
+
+
+def _remote_map(clone_url, label, kind, *, reuse=False):
     with tempfile.TemporaryDirectory(prefix='repohunter-') as tmp:
         root = Path(tmp).resolve() / 'source'
         env = dict(_anonymous_env(), HOME=tmp, GIT_LFS_SKIP_SMUDGE='1')
         try:
             subprocess.run(['git', *_GIT_NO_EXEC, '-c', 'http.followRedirects=false', 'clone',
                             '--depth=1', '--no-tags', '--no-recurse-submodules', '--template=',
-                            '--', 'https://github.com/' + slug + '.git', str(root)],
+                            '--', clone_url, str(root)],
                            cwd=tmp, env=env, check=True, timeout=120, stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except (OSError, subprocess.SubprocessError) as exc:
-            raise RepoCommandConfig('Cannot clone public GitHub repository. Check the URL, network and Git installation.') from exc
+            raise RepoCommandConfig('Cannot clone public %s. Check the URL, network and Git installation.' % kind) from exc
         _isolated_roots.add(root)
         try:
             graph = build_map(root, reuse=reuse)
         finally:
             _isolated_roots.discard(root)
-        graph['repository'] = slug
+        graph['repository'] = label
         graph['limits'].append('Public default branch, shallow clone. Earlier commit history is unavailable.')
         return graph
 
@@ -754,6 +773,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='Explore a local Git repository in 3-D. Read-only.')
     source = parser.add_mutually_exclusive_group()
     source.add_argument('--github', type=github_slug, help='Map a public GitHub URL or OWNER/REPO via a temporary shallow clone')
+    source.add_argument('--gitlab', type=gitlab_path, help='Map a public gitlab.com URL or GROUP/PROJECT via a temporary shallow clone')
     source.add_argument('--repo', type=Path, default=Path.cwd(), help='Repository to map (default: current directory)')
     parser.add_argument('--port', type=int, default=None,
                         help='Port to serve on (default: %d, or any free port if that one is busy)' % DEFAULT_PORT)
@@ -766,12 +786,13 @@ def main(argv=None):
     parser.add_argument('--json', action='store_true', help='Print the evidence manifest instead of serving')
     parser.add_argument('--export', type=Path, help='Write a new static demo directory; never publish')
     args = parser.parse_args(argv)
-    if args.github and args.trust_repo_typescript:
+    remote = args.github or args.gitlab
+    if remote and args.trust_repo_typescript:
         parser.error('--trust-repo-typescript is only available for local checkouts')
     # An explicit opt-in wins even if some tsc is on PATH (it may be broken); the hint only fires
     # when nothing trusted is configured.
     wants_local = args.trust_repo_typescript or not _trusted_compiler()
-    if not args.github and not os.environ.get('REPOHUNTER_TYPESCRIPT') and wants_local and shutil.which('node'):
+    if not remote and not os.environ.get('REPOHUNTER_TYPESCRIPT') and wants_local and shutil.which('node'):
         local = find_repo_typescript(args.repo) if args.repo.is_dir() else None
         if local and args.trust_repo_typescript:
             os.environ['REPOHUNTER_TYPESCRIPT'] = str(local)
@@ -782,7 +803,8 @@ def main(argv=None):
                   'Re-run with --trust-repo-typescript to use it.' % local, file=sys.stderr)
     try:
         options = {'reuse': True} if args.reuse else {}
-        graph = github_map(args.github, **options) if args.github else build_map(args.repo, **options)
+        graph = (github_map(args.github, **options) if args.github else
+                 gitlab_map(args.gitlab, **options) if args.gitlab else build_map(args.repo, **options))
         scope = graph.get('scope', {})
         if scope.get('typescript_status'):
             print(scope['typescript_status'], file=sys.stderr)

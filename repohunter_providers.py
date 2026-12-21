@@ -114,6 +114,22 @@ class GitLabProvider:
     def strip_web_prefix(self, text):
         return re.sub(r".*gitlab\.com/", "", text)
 
+    _URL = re.compile(r"^(?:https?://)?(?:www\.)?gitlab\.com/(.+)$", re.I)
+    _SEG = re.compile(r"^[\w.\-]+$")
+
+    def parse_path(self, text):
+        """Project path ('group/subgroup/name') from a gitlab.com URL, else None. Page suffixes after '/-/',
+        a query or fragment, and a trailing .git are dropped; at least two path segments are required."""
+        m = self._URL.match(text.strip()) if isinstance(text, str) else None
+        if not m:
+            return None
+        path = re.split(r"[?#]", m.group(1).split("/-/")[0])[0].strip("/")
+        path = re.sub(r"\.git$", "", path)
+        segs = path.split("/")
+        if len(segs) < 2 or any(not self._SEG.match(p) or p in (".", "..") for p in segs):
+            return None
+        return path
+
     def ref(self, path):
         return RepoRef(self.host, path)
 
@@ -206,14 +222,24 @@ class GitLabProvider:
             page = int(nxt)
         return {"tree": items, "truncated": True}
 
-    def file_text(self, path, file_path, ref=None, limit=None):
-        """Raw text of one file at ref (default branch if None); '' when it cannot be read."""
+    def file_text(self, path, file_path, ref=None, limit=None, strict=False):
+        """Raw text of one file at ref (default branch if None); '' when it cannot be read, or the error
+        itself with strict=True (a scan must tell an unreadable file from an empty one)."""
         ref_q = "?ref=" + urllib.parse.quote(ref, safe="") if ref else ""
         try:
             return self.get("/projects/%s/repository/files/%s/raw%s" % (
                 self.project_id(path), urllib.parse.quote(file_path, safe=""), ref_q), raw=True, limit=limit)
         except Exception:
+            if strict:
+                raise
             return ""
+
+    def top_level(self, path):
+        """Entries at the repository root (first 100), GitHub contents-shaped: name, path, type."""
+        rows = self.get("/projects/%s/repository/tree?per_page=100" % self.project_id(path))
+        return [{"name": r.get("name", ""), "path": r.get("path", ""),
+                 "type": "file" if r.get("type") == "blob" else "dir"}
+                for r in rows if isinstance(r, dict)]
 
     def readme_text(self, path, limit=6000):
         meta = self._try("/projects/%s" % self.project_id(path)) or {}

@@ -68,16 +68,17 @@ def report_html(graph: dict, *, baseline: Optional[dict] = None) -> str:
 
 
 def diligence_mode(argv):
-    """Write a new offline review of one explicit checkout or public GitHub repo."""
+    """Write a new offline review of one explicit checkout, public GitHub repo or public gitlab.com project."""
     import argparse
     from pathlib import Path
     import subprocess
-    from . import build_map, github_map, github_slug, RepoCommandConfig
+    from . import build_map, github_map, github_slug, gitlab_map, gitlab_path, RepoCommandConfig
 
     parser = argparse.ArgumentParser(prog='repohunter diligence', description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--repo', type=Path, help='Local Git checkout')
     source.add_argument('--github', type=github_slug, help='Public OWNER/REPO (shallow clone)')
+    source.add_argument('--gitlab', type=gitlab_path, help='Public gitlab.com GROUP/PROJECT (shallow clone)')
     parser.add_argument('--reuse', action='store_true', help='Include partial-match fingerprints for comparison')
     parser.add_argument('-o', '--output', required=True, type=Path, help='New private HTML file')
     parser.add_argument('--compare', type=Path, help='Embed a second map JSON as a comparison')
@@ -91,6 +92,7 @@ def diligence_mode(argv):
         if args.output.exists():
             raise FileExistsError
         graph = (github_map(args.github, reuse=args.reuse) if args.github
+                 else gitlab_map(args.gitlab, reuse=args.reuse) if args.gitlab
                  else build_map(args.repo, reuse=args.reuse))
         graph['brief'] = {'by': (args.prepared_by or '')[:100], 'for': (args.prepared_for or '')[:100]}
         if args.audit:

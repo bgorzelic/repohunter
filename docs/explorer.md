@@ -50,8 +50,9 @@ The installed `repohunter explore` command works when the updated package has be
 repohunter explore --github https://github.com/bgorzelic/repohunter
 ```
 
-You can also enter `--github owner/repo`. The homepage generates this command from the repository
-box. Run it on your computer. Git downloads the default branch anonymously into a temporary
+You can also enter `--github owner/repo`. For a public gitlab.com project, use
+`--gitlab group/project` or the project URL; subgroups work. The homepage generates the GitHub command from the
+repository box. Run it on your computer. Git downloads the default branch anonymously into a temporary
 directory and removes the checkout after mapping. Large repositories may still use significant
 disk space. The clone times out after two minutes. Submodules, earlier history and repository-local
 compilers are unavailable in this mode. Use a full local checkout for history and private projects.

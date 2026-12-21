@@ -608,22 +608,9 @@ def _repo_slug(text):
     return re.sub(r"\.git$", "", m.group(1)) if m else None
 
 
-_GITLAB_URL = re.compile(r"^(?:https?://)?(?:www\.)?gitlab\.com/(.+)$", re.I)
-_PATH_SEG = re.compile(r"^[\w.\-]+$")
-
-
 def _gitlab_path(text):
-    """Project path ('group/subgroup/name') from a gitlab.com URL, else None. Page suffixes after '/-/',
-    a query or fragment, and a trailing .git are dropped; at least two path segments are required."""
-    m = _GITLAB_URL.match(text.strip()) if isinstance(text, str) else None
-    if not m:
-        return None
-    path = re.split(r"[?#]", m.group(1).split("/-/")[0])[0].strip("/")
-    path = re.sub(r"\.git$", "", path)
-    segs = path.split("/")
-    if len(segs) < 2 or any(not _PATH_SEG.match(p) or p in (".", "..") for p in segs):
-        return None
-    return path
+    """Project path ('group/subgroup/name') from a gitlab.com URL, else None (see GitLabProvider.parse_path)."""
+    return GITLAB.parse_path(text)
 
 
 def _gitlab_repo(path):
