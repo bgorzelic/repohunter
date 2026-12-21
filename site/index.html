@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RepoHunter — before your AI builds it, check what already exists</title>
+<title>RepoHunter — see what changed in 3D</title>
 <meta name="description" content="Before your AI builds it, check what already exists. RepoHunter finds maintained open source your agent can reuse instead of regenerating, and flags what to check before you install: GO / MAYBE / SKIP with the reasons. Claude Code, Cursor, Codex, any MCP client. MIT.">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#070b16">
+<meta name="theme-color" content="#272b32">
 <link rel="canonical" href="https://repohunter.dev/">
-<meta property="og:title" content="RepoHunter — before your AI builds it, check what already exists">
+<meta property="og:title" content="RepoHunter — see what changed in 3D">
 <meta property="og:description" content="Your agent finds the maintained open-source version before it writes its own, and flags what to check before installing: GO / MAYBE / SKIP with the reasons. Claude Code, Cursor, Codex, any MCP client.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://repohunter.dev/">
@@ -19,7 +19,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="RepoHunter — before your AI builds it, check what already exists">
+<meta name="twitter:title" content="RepoHunter — see what changed in 3D">
 <meta name="twitter:description" content="Your agent checks what already exists before it writes its own, and what to check before installing it.">
 <meta name="twitter:image" content="https://repohunter.dev/og.png">
 <script type="application/ld+json">
@@ -66,6 +66,41 @@
   .btn.ghost.sm{border-color:var(--lime);color:var(--text)}
   .install .caption{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 16px 14px;font-size:13px;color:var(--muted)}
   .install .caption a{color:var(--soft);text-decoration:underline;text-decoration-color:var(--line2)}
+
+  .facts{display:flex;flex-wrap:wrap;gap:6px 0;list-style:none;margin:18px 0 0;padding:0;font-size:13.5px;color:var(--muted)}
+  .facts li{padding:0 14px;border-left:1px solid var(--line2)}
+  .facts li:first-child{padding-left:0;border-left:0}
+
+  /* the checks and the three answers */
+  .checks{border-top:1px solid var(--line)}
+  .kicker{margin:0 0 12px;font-size:14px;color:var(--muted)}
+  .mapq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 56px;margin-top:8px}
+  .mapq>div{padding:20px 0;border-bottom:1px solid var(--line)}
+  .mapq h3{margin:0 0 4px;font-size:16px}
+  .mapq p{margin:0;color:var(--soft);font-size:15px}
+  .mapq .lim{margin-top:6px;color:var(--muted);font-size:13.5px}
+  .mapq code,.maprun code{font:13.5px var(--mono);color:var(--cyan);overflow-wrap:anywhere}
+  .maprun{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 56px;margin-top:28px}
+  .maprun div{background:var(--well);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .maprun span{display:block;color:var(--muted);font-size:13px;margin-bottom:4px}
+  @media(max-width:760px){.mapq,.maprun{grid-template-columns:minmax(0,1fr)}}
+  .chk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px 56px;align-items:baseline;padding:22px 0;border-bottom:1px solid var(--line)}
+  .chk code{font-size:14px;color:var(--cyan);overflow-wrap:anywhere}
+  .chk code span{color:var(--muted)}
+  .chk h3{margin:0 0 4px;font-size:16px}
+  .chk p{margin:0;color:var(--soft);font-size:15px}
+  .answers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px;margin-top:44px}
+  .answers h3{margin:0 0 14px;font-size:16px;grid-column:1/-1}
+  .ans{border-top:1px solid var(--line);padding:16px 0 0}
+  .ans .at{font:13px var(--mono);color:var(--muted);margin-left:8px}
+  .ans p{margin:10px 0 0;color:var(--soft);font-size:15px}
+  .ans p b{color:var(--text)}
+
+  /* closing call */
+  .close{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px 56px;align-items:center}
+  .close h2{margin:0}
+  .close p{margin:0 0 20px;color:var(--soft);font-size:17px;max-width:52ch}
+  .close .acts{display:flex;flex-wrap:wrap;gap:10px}
 
   /* the check panel */
   .panel{background:var(--well);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column}
@@ -182,14 +217,17 @@
     .hero{grid-template-columns:minmax(0,1fr);gap:32px;padding:40px 0 56px}
     .hero .copy-col{display:contents}
     .hero h1{order:1}.hero .lede{order:2}.panel{order:3}.hero .install-wrap{order:4}
-        .use{grid-template-columns:minmax(0,1fr);gap:8px}
+    .use,.chk,.close{grid-template-columns:minmax(0,1fr);gap:8px}
+    .close{gap:18px}
+    .answers{grid-template-columns:minmax(0,1fr)}
+    .ans{margin-bottom:18px}
     .proof{grid-template-columns:minmax(0,1fr);padding:24px}
     .trace{grid-template-columns:minmax(0,1fr)}
     .tr-notes{order:1;display:grid;gap:12px;margin-bottom:16px}
     .tr-note{position:static}
     .stackfig{order:2}.tr-src{order:3}
   }
-  @media(max-width:560px){.stats{grid-template-columns:minmax(0,1fr)}.tr-note:nth-child(3){min-height:112px}}
+  @media(max-width:560px){.facts{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}.facts li{padding:0;border:0}.stats{grid-template-columns:minmax(0,1fr)}.tr-note:nth-child(3){min-height:112px}}
   @media(hover:none){.drag-only{display:none}}
   @media(prefers-reduced-motion:reduce){
     .turn,.res .row-in,.tr-note,.tr-overlay *,.duo .bar,.pips i::after{transition:none}
@@ -202,25 +240,28 @@
 <script>document.documentElement.classList.add('js')</script>
 <div class="sr-only" id="rh-live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>
 <div class="wrap">
-  <nav aria-label="Main">
-    <a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>
-    <span class="spacer"></span>
-    <div class="links">
+  <nav class="rh-nav" aria-label="Main">
+    <a class="brand" href="/"><img src="/logo-mark.svg" alt="" width="34" height="34">RepoHunter</a>
+    <div class="rh-links">
       <a href="/explorer/">3-D Explorer</a>
-      <a href="/install">Install</a>
-      <a href="/field-notes/01-token-optimization">Field notes</a>
-      <a class="hide-sm" href="/teams">Teams</a>
       <a href="/learn">Learn</a>
-      <a class="hide-sm" href="https://github.com/bgorzelic/repohunter">GitHub</a>
+      <a href="/field-notes/01-token-optimization">Field notes</a>
+      <a class="rh-opt" href="/scoring">Scoring</a>
+      <a class="rh-opt" href="/teams">Teams</a>
+    </div>
+    <div class="rh-acts">
+      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" data-track="nav:github" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+      <a class="rh-cta" href="/install" data-track="nav:install">Install</a>
     </div>
   </nav>
 
   <header class="explorer-hero">
     <div>
-      <p class="lede" style="color:var(--lime);font-weight:700;margin-bottom:12px">Interactive repository explorer · v0.6.0</p>
-      <h1>See inside the <em>code.</em></h1>
-      <p class="lede">Which files depend on the code you’re about to change? Try the map on a snapshot of RepoHunter, then explore your own project locally.</p>
-      <div class="actions"><a class="btn primary" href="/explorer/">Explore the 3-D map</a><a class="btn ghost" href="/explorer/#improvements">View improvements</a><a class="btn ghost" href="#check">Check a repository</a></div>
+      <p class="kicker">Visual diffs · RepoHunter v0.8.1</p>
+      <h1>See what changed <em>in 3D.</em></h1>
+      <p class="lede">Compare two real releases of RepoHunter. Step through changed files, trace what depends on them, and see which test gaps still need a closer look.</p>
+      <div class="actions"><a class="btn primary" data-track="open:explorer" href="/explorer/">Explore the visual diff</a><a class="btn ghost" href="/explorer/#diligence">Compare reports</a><a class="btn ghost" href="/r#private">Private repository</a></div>
+      <p class="note">Not a developer? <a href="/start" data-track="nav:start">Start here</a>: paste a link, get a plain answer.</p>
     </div>
     <figure>
       <div id="map-preview" hidden></div>
@@ -240,7 +281,7 @@
         </style>
         <div class="readout"><div aria-live="polite"><span id="selection"></span><span id="links"></span></div><button id="orbit" type="button">Orbit map</button><a id="inspect" href="/explorer/">Inspect file →</a></div>
       </template>
-      <a id="map-fallback" href="/explorer/"><img src="/img/explorer-preview.png" alt="RepoHunter native map with highlighted direct import connections and the selected file inspector" width="1208" height="570"></a><figcaption>Drag to orbit. Select a building to trace imports. Height shows lines of code. <a href="/explorer/?lens=authorship">See AI markers</a></figcaption></figure>
+      <a id="map-fallback" href="/explorer/"><img src="/img/explorer-preview.png" alt="RepoHunter native map with highlighted direct import connections and the selected file inspector" width="1208" height="570"></a><figcaption>Drag to orbit. Select a building to inspect a file. Height shows lines of code. <a href="/explorer/?lens=authorship">See AI markers</a></figcaption></figure>
   </header>
 
   <section class="hero" aria-label="Repository adoption check">
@@ -262,10 +303,11 @@
             <span class="spacer"></span>
             <button class="copy primary" type="button" data-copy="installCmd">Copy</button>
           </div>
-          <div class="openrow" hidden><a class="btn ghost sm" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
-<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.6.0 repohunter-mcp</pre>
+          <div class="openrow" hidden><a class="btn ghost sm" data-track="open:cursor" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
+<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.1 repohunter-mcp</pre>
           <div class="caption"><span data-next>Your agent can now check what exists before it builds or installs.</span><span>Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> · <a href="/install">all install options</a></span></div>
         </div>
+        <ul class="facts"><li>MIT licensed</li><li>Runs on your machine</li><li>Read-only</li><li>No account</li></ul>
       </div>
     </div>
 
@@ -302,13 +344,60 @@
           <button type="button" draggable="true" data-r="atlanhq/camelot">camelot (archived)</button>
         </div>
         <p class="hint"><span class="drag-only">Drop a GitHub link from any tab here, or paste one anywhere on the page. </span>A quick read from public GitHub data; it doesn't know your project.</p>
+        <p class="hint">Private repository? <a href="/r#private">Check metadata privately or generate an offline report</a>.</p>
         <div id="local-map" hidden>
-          <p class="hint">Map this public repo in 3-D on your computer. Requires Git and uv. Downloads a temporary shallow clone. Script imports need <a href="https://github.com/bgorzelic/repohunter/blob/v0.6.0/docs/explorer.md">TypeScript setup</a>.</p>
-          <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre id="map-command" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
+          <p class="hint">Map this public repo in 3-D on your computer. Requires Git and uv. Downloads a temporary shallow clone. Script imports need <a href="https://github.com/bgorzelic/repohunter/blob/v0.8.1/docs/explorer.md">TypeScript setup</a>.</p>
+          <div class="codeblock"><div class="cb-bar"><span>3-D map</span><button class="copy" type="button">Copy</button></div><pre id="map-command" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
+          <p class="hint">Or save a code due diligence report. Open review.html locally to inspect findings, download the brief or print to PDF.</p>
+          <div class="codeblock"><div class="cb-bar"><span>Offline report</span><button class="copy" type="button">Copy</button></div><pre id="report-command" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
         </div>
       </form>
       <div class="provenance">The rtk output above is real, captured 2026-10-04. The conversation is illustrative.</div>
     </div>
+  </section>
+
+  <section id="map-answers">
+    <h2><em>Eight questions</em> the map answers</h2>
+    <p class="sub">Each building is a file and each line is an import found in the source. The map reads Python, TypeScript and JavaScript, and runs none of the code it reads.</p>
+    <div class="mapq">
+      <div><h3>What depends on this file?</h3><p>Blast radius marks the files that import your selection and the files it imports.</p><p class="lim">One hop of static imports, not runtime callers.</p></div>
+      <div><h3>What did I just change?</h3><p>The working-tree view lights up changed files and everything that imports them.</p><p class="lim">Read from Git status at startup; restart to refresh.</p></div>
+      <div><h3>Where are tests missing?</h3><p>Untested hotspots lists code other files import that no test imports. Tests that only mock a file are listed apart.</p><p class="lim">An import check, not a coverage report.</p></div>
+      <div><h3>Which code came from AI commits?</h3><p>AI markers colour each file by how many of its lines trace to commits that name an AI tool.</p><p class="lim">Reads Git blame and commit trailers; unmarked AI code is missed.</p></div>
+      <div><h3>What should I fix first?</h3><p>Improvements ranks one suggestion per file, with the evidence, a next step and an acceptance check. Mark each to plan or defer, then download the plan.</p><p class="lim">Ranked from imports and parse results, not from bugs found.</p></div>
+      <div><h3>How do I hand a file to an agent?</h3><p>Prepare AI task writes a build, review or explain assignment scoped to one file and its direct neighbours.</p><p class="lim">It writes Markdown for you to paste; it calls no model.</p></div>
+      <div><h3>Did the agent stay in its lane?</h3><p>Copy Agent Scope saves the paths a change may touch. <code>repohunter verify-scope</code> then fails the change, locally or in CI, if it went outside them.</p><p class="lim">Checks which paths changed, not what the change does.</p></div>
+      <div><h3>What changed between two versions?</h3><p>Compare two snapshots, releases or repositories. The map steps through added and changed files and marks code the two share.</p><p class="lim">Files match by path and hash, so a rename shows as a removal and an addition.</p></div>
+    </div>
+    <div class="maprun">
+      <div><span>Map the project you are in</span><code>repohunter explore</code></div>
+      <div><span>Map a public GitHub repository</span><code>repohunter explore --github owner/name</code></div>
+    </div>
+    <p class="sub" style="margin-top:20px">It serves on your own machine only, with no account, model or telemetry. Your agent can ask the same questions over MCP from a saved snapshot, and <code>repohunter report</code> packs a map into one HTML file to share. <a href="https://github.com/bgorzelic/repohunter/blob/main/docs/explorer.md">Explorer guide</a></p>
+  </section>
+
+
+  <section id="checks">
+    <h2>Three checks, <em>one install</em></h2>
+    <p class="sub">Your agent calls them over MCP when it is about to build or install something. You can run the same checks from a terminal.</p>
+    <div class="checks">
+      <div class="chk"><code>find_repos<span>(</span>"markdown renderer"<span>)</span></code>
+        <div><h3>Does it already exist?</h3><p>A live GitHub search, ranked for what you asked for.</p></div></div>
+      <div class="chk"><code>evaluate_repo<span>(</span>"owner/name"<span>)</span></code>
+        <div><h3>Should I adopt it?</h3><p>Maintenance, license and how easily it runs, with a verdict and the reasons behind it.</p></div></div>
+      <div class="chk"><code>repohunter scan owner/name</code>
+        <div><h3>Is anything risky in it?</h3><p>Prompt injection, hidden text, installs piped into a shell and leaked secrets. This one runs in the CLI.</p></div></div>
+    </div>
+    <div class="answers">
+      <h3>Every check ends in one of three answers</h3>
+      <div class="ans"><span class="v v-GO">GO</span><span class="at">68 and up</span>
+        <p><b>Reuse it.</b> Install the library, pinned to a version.</p></div>
+      <div class="ans"><span class="v v-MAYBE">MAYBE</span><span class="at">45 to 67</span>
+        <p><b>Check first.</b> Read the license or the scan finding. A repo with no identified license stops here, whatever it scores.</p></div>
+      <div class="ans"><span class="v v-SKIP">SKIP</span><span class="at">under 45, or archived</span>
+        <p><b>Build it or pick another.</b> Archived, unlicensed or weak signals.</p></div>
+    </div>
+    <p class="note">Heuristic checks over public GitHub data, not a security audit. <a href="/scoring">How the score is calculated</a></p>
   </section>
 
   <section id="how">
@@ -345,7 +434,7 @@
       <div class="use"><div><h3>Before you ship something you sell</h3><p>Some popular repos aren't licensed for that.</p></div>
         <p class="ex"><code>context-mode</code>: GitHub can't identify its license; the file is Elastic-2.0, source-available.</p></div>
       <div class="use"><div><h3>Researching a topic</h3><p>Papers and free books, as a cited reading list.</p></div>
-        <p class="ex">arXiv and OpenAlex papers, plus public-domain books from Open Library and Project Gutenberg. Ships in the next release.</p></div>
+        <p class="ex">arXiv and OpenAlex papers, plus public-domain books from Open Library and Project Gutenberg.</p></div>
     </div>
   </section>
 
@@ -389,18 +478,28 @@
     </details>
   </section>
 
-  <footer>
-    <span>RepoHunter · MIT · built by Brian Gorzelic, AI-assisted</span>
-    <span class="spacer"></span>
-    <a href="/install">Install</a>
-    <a href="/field-notes/01-token-optimization">Field notes</a>
-    <a href="/teams">Teams</a>
-    <a href="/badge">Badge</a>
-    <a href="/learn">Learn</a>
-    <a href="/about">About</a>
-    <a href="/terms">Terms</a>
-    <a href="https://github.com/bgorzelic/repohunter">GitHub</a>
-  </footer>
+  <section id="start">
+    <div class="close">
+      <h2>Put the check <em>in front of</em> your next install.</h2>
+      <div>
+        <p>One command adds RepoHunter to Claude Code, Cursor, VS Code, Codex or any MCP client. Nothing to sign up for.</p>
+        <div class="acts"><a class="btn primary" href="/install">Install RepoHunter</a><a class="btn ghost" href="https://github.com/bgorzelic/repohunter">View the source</a></div>
+      </div>
+    </div>
+  </section>
+
+<footer class="rh-foot">
+  <div class="rh-foot-in">
+    <div class="rh-foot-grid">
+      <div class="rh-foot-brand"><a class="rh-foot-name" href="/"><img src="/logo-mark.svg" alt="" width="28" height="28">RepoHunter</a><p class="rh-foot-about">Checks what already exists before your AI builds or installs it. Runs on your machine.</p></div>
+      <div><h2>Product</h2><ul><li><a href="/start">Start here</a></li><li><a href="/install">Install</a></li><li><a href="/scoring">How scoring works</a></li><li><a href="/badge">README badge</a></li><li><a href="/free">Free alternatives</a></li><li><a href="/teams">Team audit</a></li></ul></div>
+      <div><h2>Learn</h2><ul><li><a href="/learn">The reuse-first path</a></li><li><a href="/field-notes/01-token-optimization">Field notes 01</a></li><li><a href="/is-this-repo-good">Is this repo any good?</a></li><li><a href="/what-is-mcp">What is MCP?</a></li><li><a href="/supply-chain-basics">Supply-chain basics</a></li></ul></div>
+      <div><h2>Project</h2><ul><li><a href="https://github.com/bgorzelic/repohunter">GitHub</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/SECURITY.md">Security</a></li><li><a href="/about">About</a></li><li><a href="/brand">Brand</a></li><li><a href="/terms">Terms</a></li></ul></div>
+    </div>
+    <p class="rh-foot-legal"><span>MIT licensed. Built by Brian Gorzelic, AI-assisted.</span><span>A heuristic read of public data, not a security audit.</span></p>
+  </div>
+  <script defer src="/track.js"></script>
+</footer>
 </div>
 <script src="/rh.js"></script>
 <script type="module" src="/preview.js"></script>
@@ -512,6 +611,7 @@
   }
   function show(d){
     var s=score(d), slug=d.full_name;
+    window.rhTrack&&rhTrack('check',s.verdict);
     var rows=[
       ['verdict','<span class="v v-'+s.verdict+'">'+s.verdict+'</span> '+s.overall+'/100 <span style="color:var(--muted)">quick read</span>'],
       ['status',d.archived?'<span class="bad">archived · last push '+esc((d.pushed_at||'').slice(0,10))+'</span>':'<span class="'+(s.fd<365?'ok':'warn')+'">last push '+esc((d.pushed_at||'').slice(0,10)||'—')+'</span>'],
@@ -530,7 +630,7 @@
     var els=result.querySelectorAll('.row-in');
     Array.prototype.forEach.call(els,function(el,i){ if(reduced) el.classList.add('on'); else setTimeout(function(){ el.classList.add('on'); },90*i); });
     var pr=promptFor(d,s), b=document.getElementById('cp');
-    b.onclick=function(){ if(!navigator.clipboard) return; navigator.clipboard.writeText(pr).then(function(){ b.textContent='Copied, paste into any agent'; setTimeout(function(){ b.textContent='Copy prompt for your agent'; },2200); }); };
+    b.onclick=function(){ if(!navigator.clipboard) return; navigator.clipboard.writeText(pr).then(function(){ window.rhTrack&&rhTrack('copy','agent-prompt'); b.textContent='Copied, paste into any agent'; setTimeout(function(){ b.textContent='Copy prompt for your agent'; },2200); }); };
   }
 
   // ── fetching, with a session cache so re-checks don't spend the 60/hour limit ──
@@ -539,14 +639,15 @@
     var repo=m && m[2].replace(/\.git$/, '');
     var valid=repo && repo.length<=100 && repo!=='.' && repo!=='..';
     document.getElementById('local-map').hidden=!valid;
-    document.getElementById('map-command').textContent=valid ?
-      'uvx --from git+https://github.com/bgorzelic/repohunter@v0.6.0 repohunter explore --github '+m[1]+'/'+repo : '';
+    var command='uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.1 repohunter ';
+    document.getElementById('map-command').textContent=valid ? command+'explore --github '+m[1]+'/'+repo : '';
+    document.getElementById('report-command').textContent=valid ? command+'diligence --github '+m[1]+'/'+repo+' -o review.html' : '';
   }
   input.addEventListener('input',function(){localMap(input.value);});
   function check(raw){
     userActive=true; timers.forEach(clearTimeout);
     var slug=slugOf(raw);
-    if(!slug){ fail(raw||'—','That isn\'t a GitHub repo. Paste owner/name or a github.com link.'); return; }
+    if(!slug){ window.rhTrack&&rhTrack('check','invalid'); fail(raw||'—','That isn\'t a GitHub repo. Paste owner/name or a github.com link.'); return; }
     input.value=slug;
     localMap(slug);
     var key='rh:'+slug.toLowerCase(), hit=null;
@@ -567,8 +668,9 @@
       .then(function(d){ try{ sessionStorage.setItem(key,JSON.stringify({t:Date.now(),d:d})); }catch(e){} show(d); })
       .catch(function(e){
         var s=''+e.message;
+        window.rhTrack&&rhTrack('check','error');
         fail(slug, s.indexOf('rate')===0?'GitHub rate limit reached for this browser'+(s.split(':')[1]?', try again in '+s.split(':')[1]+' min.':'. Try again soon.')
-          : s==='404'?'Repo not found. Check owner/name; private repos need the CLI.':'Couldn\'t reach GitHub. Try again.');
+          : s==='404'?'Repo not found. Check owner/name or use the private repository option below.':'Couldn\'t reach GitHub. Try again.');
       });
   }
 

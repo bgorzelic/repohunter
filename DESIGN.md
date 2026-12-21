@@ -3,20 +3,20 @@ name: RepoHunter
 description: Check a repo before your AI agent installs it. Reuse, don't reinvent.
 colors:
   lime: "#b8ff3c"
-  on-lime: "#08101f"
+  on-lime: "#22252b"
   cyan: "#38bdf8"
   green: "#34d399"
   amber: "#fbbf24"
   red: "#fb7185"
-  navy-ground: "#070b16"
-  terminal-well: "#060a13"
-  navy-raised: "#0b1220"
-  navy-card: "#111a2b"
-  hairline: "#22304a"
-  hairline-strong: "#2e4064"
-  text: "#e6edf7"
-  text-soft: "#c9d5ea"
-  text-muted: "#94a5c2"
+  navy-ground: "#272b32"
+  terminal-well: "#1e2127"
+  navy-raised: "#2f343c"
+  navy-card: "#383e48"
+  hairline: "#49515e"
+  hairline-strong: "#5f697a"
+  text: "#f4f6fa"
+  text-soft: "#d8dee9"
+  text-muted: "#a9b3c4"
 typography:
   display:
     fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"Segoe UI\", Roboto, sans-serif"
@@ -168,7 +168,7 @@ This system was recorded from the shipped homepage (site/index.html, 2026-10-04)
 
 **Key Characteristics:**
 - Navy ground with tonal layering. No shadows.
-- Lime is rationed to verdicts, primary actions and interaction state.
+- Lime is rationed to verdicts, primary actions, interaction state, and the key phrase of a headline (`h1 em`, `h2 em`). A solid lime fill belongs to the primary action alone; the header Install button is a lime outline. Type is Geist and Geist Mono, self-hosted from `site/fonts/`, with the system stack as fallback.
 - Agent-session panels with monospace tool calls are the signature component.
 - Hairline ledger rows instead of card grids for explanatory content.
 - Mono for machine text, system sans for human text.
@@ -276,7 +276,9 @@ Gently rounded, never pill-shaped. Radii step with container size: 6px verdict c
 - **Focus:** A 2px lime outline at 2px offset, and the border goes transparent so the ring stands alone.
 
 ### Navigation
-- **Style:** A slim row: dragonfly logo (30px) plus wordmark in Text 800 at 17px, then links right-aligned in Soft Text at 14.5px that turn Text on hover. Hairline below. No lime in the nav. On mobile the gaps shrink to 16px and the Install link is hidden.
+- **Style:** One header on every page, written by `scripts/site_chrome.py` and styled in `site/brand.css`: the dragonfly mark (34px, `site/logo-mark.svg`) plus wordmark in Text 800 at 18px, then page links in Soft Text at 14.5px that turn Text on hover, then two outlined controls on the right, GitHub and Install. Hairline below. No lime at rest in the nav; the outlined controls take a lime border on hover. As the header narrows it drops Scoring and Teams first, then the remaining links, and keeps the logo, GitHub and Install.
+- **Logo files:** `logo.svg` is the master (dragonfly on its tile) and `site/logo.svg` is a byte-for-byte copy, used for the favicon, avatars and anywhere the tile is wanted. `site/logo-mark.svg` is the same dragonfly without the tile, cropped close with a lighter glow, for the header and footer where the tiled logo is too small to read. Don't redraw the wings, eyes or body in either file.
+- **Footer:** One footer on every page from the same script: logo and one-line description, three link columns (Product, Learn, Project), an optional page note, and the license and limit line.
 
 ### Agent Session Panel (signature)
 The defining component. It is a recessed Terminal Well panel (16px radius, Hairline border) with a muted top bar showing the session title ("invoice-service · agent session") and a Replay control. Inside, turns are labeled by speaker: user turns in Text at 15px, agent turns in Soft Text at 14px. Tool calls are framed in Raised Navy with a 10px radius. The signature line is mono in cyan, with parentheses in muted. Below it is a key/value grid with muted keys, values in Soft Text, status facts in verdict hues, and the verdict chip inline. Turns reveal one by one with the 6px rise, fade and de-blur. A muted provenance footer separated by a hairline says what is real and what is illustrative. The output shown must be real, captured tool output.
@@ -290,7 +292,7 @@ A muted line (13.5px, Muted Text) placed directly under a claim. Examples: "Guid
 
 ### Do:
 - **Do** keep lime to a GO verdict, one primary action per section, and interaction feedback (focus ring, hover border, copied state, caret, selection).
-- **Do** put Ink on Lime (#08101f) on every lime fill.
+- **Do** put Ink on Lime (#22252b) on every lime fill.
 - **Do** set displayed machine output and input (verdict chips, tool calls, key/value output, code blocks, repo inputs, inline code) in the mono stack; verdict names inside prose stay sans.
 - **Do** separate surfaces with tone steps and 1px hairlines; keep the session panel darker than the page.
 - **Do** lay out explanatory content as hairline-divided ledger rows; reserve boxes for output and code.
@@ -307,5 +309,5 @@ A muted line (13.5px, Muted Text) placed directly under a claim. Examples: "Guid
 - **Don't** wrap explanatory content in a grid of feature cards.
 - **Don't** pick or self-host a display face until the owner closes that open decision.
 
-### Drift on older surfaces (observation only, not rules)
-Recorded 2026-10-04 from site/r.html and site/learn.html, which were not rebuilt with the homepage. They use a radial-gradient page ground and a `--grad` lime-to-cyan gradient on primary buttons and score bars (learn.html also uses it as gradient text on the h1). learn.html has an uppercase lime "kick" eyebrow with an emoji. Muted Text is #8fa0bd there, not #94a5c2. learn.html's card is #0c1528. The body stack omits "SF Pro Text", and r.html uses a short `ui-monospace, monospace` stack. Each of these conflicts with the rules above. Reconcile them when those pages are rebuilt.
+### Older surfaces
+The guides share one stylesheet, site/guide.css, built on the same tokens as the homepage. The report page (site/r.html), learn, free, lineage, about, terms and the Dickie page keep their own inline styles but were reconciled with this system on 2026-12-19: flat page ground, flat lime primary button, no gradient text, no uppercase eyebrows, no emoji, no shadows, Muted Text #a9b3c4. The report page's score-composition bar keeps its four-hue ramp, because it encodes data. site/field-notes/ has its own editorial layout and was left as it is.

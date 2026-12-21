@@ -1,6 +1,6 @@
-/* RepoHunter shared behaviour: copy buttons, the install picker, and the nav "check a repo" box. */
+/* RepoHunter shared behaviour: copy buttons and the install picker. */
 (function(){
-  var GIT='git+https://github.com/bgorzelic/repohunter@v0.6.0';
+  var GIT='git+https://github.com/bgorzelic/repohunter@v0.8.1';
 
   // Install picker: one-liner per AI client, one-click links where the client supports them.
   Array.prototype.forEach.call(document.querySelectorAll('[data-picker]'),function(box){
@@ -39,6 +39,7 @@
       var label=btn.textContent;
       navigator.clipboard.writeText(getText()).then(function(){
         btn.textContent='Copied'; btn.classList.add('done');
+        if(window.rhTrack) window.rhTrack('copy',btn.closest('[data-picker]')?'install':'code');
         var live=document.getElementById('rh-live'); if(live) live.textContent='Copied to clipboard';
         setTimeout(function(){ btn.textContent=label; btn.classList.remove('done'); },1500);
       });
@@ -52,10 +53,4 @@
     if(b&&pre&&!b.hasAttribute('data-copy')) wire(b,function(){ return pre.textContent; });
   });
 
-  // Nav box on sub-pages: route to the home page's check panel.
-  var nf=document.getElementById('navcheck');
-  if(nf) nf.addEventListener('submit',function(e){
-    e.preventDefault(); var v=(nf.querySelector('input').value||'').trim();
-    if(v) location.href='/?q='+encodeURIComponent(v)+'#check';
-  });
 })();

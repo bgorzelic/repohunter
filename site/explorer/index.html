@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>RepoHunter — interactive 3-D repository explorer</title>
+    <title>RepoHunter — visual diffs in 3D</title>
+    <link rel="icon" href="/logo.svg">
     <link rel="canonical" href="https://repohunter.dev/explorer/">
     <meta name="description" content="Explore RepoHunter’s public source snapshot in 3-D. Inspect static file connections, roles and source evidence.">
     <link rel="stylesheet" href="/brand.css">
@@ -12,6 +13,8 @@
     <script src="./recommend.js" defer></script>
     <script src="./assignment.js" defer></script>
     <script src="./review.js" defer></script>
+    <script src="./metrics.js" defer></script>
+    <script src="./diligence.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -20,15 +23,32 @@
       <a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>
       <span class="product-name">Repository anatomy</span>
       <span class="local">Public demo · read-only</span>
-      <button id="review-open" class="review-primary" disabled>Improvements</button>
+      <button id="diligence-open" class="review-primary" disabled>Due diligence</button>
+      <button id="review-open" disabled>Improvements</button>
       <button id="download" disabled>Export evidence</button>
     </header>
+    <section id="diligence" aria-labelledby="dd-title" hidden>
+      <div class="dd-controls">
+        <button id="dd-back">Back to map</button>
+        <button id="dd-compare">Compare map</button>
+        <button id="dd-brand">Customize</button>
+        <button id="dd-save" class="review-primary">Download HTML</button>
+        <button id="dd-print">Print / PDF</button>
+      </div>
+      <div id="dd-custom" hidden>
+        <label>Prepared by <input id="dd-by" maxlength="100" autocomplete="off" placeholder="Your organization"></label>
+        <label>Prepared for <input id="dd-for" maxlength="100" autocomplete="off" placeholder="Client or team"></label>
+        <button id="dd-apply">Apply to brief</button>
+      </div>
+      <p id="dd-status" role="status"></p>
+      <article id="dd-report"></article>
+    </section>
     <main>
       <section class="intro" aria-labelledby="title">
         <div>
-          <h1 id="title">Explore RepoHunter in 3-D.</h1>
+          <h1 id="title">Explore the visual diff.</h1>
           <p id="subtitle">
-            Explore this pinned public source snapshot. Pick a file or start with the guide.
+            Select a file to trace its connections, or step through the changes.
           </p>
         </div>
         <div class="snapshot">
@@ -36,6 +56,15 @@
           ><code id="revision">Reading Git snapshot</code
           ><span id="snapshot-state"></span>
         </div>
+      </section>
+      <section id="release-diff" aria-label="Release comparison" hidden>
+        <strong>v0.7.0 → v0.8.0</strong>
+        <span class="release-counts">
+          <span id="added-count"></span>
+          <span id="changed-count"></span>
+          <span id="removed-count"></span>
+        </span>
+        <button type="button" id="next-change">Next change →</button>
       </section>
       <div class="status-bar">
         <p id="scope-warning" class="scope-warning" role="status">
@@ -91,6 +120,7 @@
                 <option value="diff">Changed files</option>
                 <option value="hotspots">Where to review testing</option>
                 <option value="authorship">AI markers in Git history</option>
+                <option id="changes-option" value="changes" disabled>Changes between maps</option>
                 <option id="reuse-option" value="reuse" disabled>Shared code · load a comparison</option>
               </select>
               <small id="lens-help" class="control-help">Change what the colors highlight. Read the explanation below.</small>
@@ -123,6 +153,7 @@
       <p id="lens-status" class="lens-status" role="status">
         Colors show groups of files, not a code-quality rating.
       </p>
+      <a id="diff-link" href="#compare-results" hidden>Review file and test changes ↓</a>
       <div class="workspace">
         <section class="viewport" aria-label="Interactive repository map">
           <div class="map-caption">

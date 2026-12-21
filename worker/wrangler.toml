@@ -12,3 +12,9 @@ custom_domain = true
 # Optional: raise the GitHub rate limit with a token that stays server-side in the Worker:
 #   wrangler secret put GITHUB_TOKEN
 # Public-repo badges work with no token at all (public data + 30-min edge cache).
+
+# Launch counts written by POST /e (see site/track.js). The dataset is created on first write.
+# Read them with scripts/launch_stats.py.
+[[analytics_engine_datasets]]
+binding = "EVENTS"
+dataset = "repohunter_events"

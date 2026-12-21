@@ -2,6 +2,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from urllib.parse import urlparse
@@ -45,6 +46,9 @@ class PagesWorkUnderTheirOwnPolicy(unittest.TestCase):
 
     def test_every_page_has_one_beacon_with_the_site_token(self) -> None:
         for page in sorted(SITE_DIR.rglob("*.html")):
+            if page.name == "r.html":
+                self.assertNotIn("cloudflareinsights", page.read_text())
+                continue
             if page.name == "404.html":
                 continue
             with self.subTest(page=page.name):
@@ -59,6 +63,11 @@ class ScoreExplanation(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.report = (SITE_DIR / "r.html").read_text(encoding="utf-8")
         cls.worker = (ROOT / "worker" / "badge-worker.js").read_text(encoding="utf-8")
+
+    def test_browser_metadata_scorer_matches_worker(self):
+        lookup = (SITE_DIR / "lookup.js").read_text()
+        for start, end in (("function days(", "const vColor"), ("function apiJSON(", "function notFound(")):
+            self.assertIn(self.worker[self.worker.index(start):self.worker.index(end)].strip(), lookup)
 
     def test_weights_match_the_scorer(self) -> None:
         scorer = re.search(r"pop \* ([\d.]+) \+ fresh \* ([\d.]+) \+ health \* ([\d.]+) \+ mat \* ([\d.]+)", self.worker)
@@ -81,7 +90,7 @@ class PublicExplorer(unittest.TestCase):
     def test_public_demo_uses_native_assets(self) -> None:
         demo = SITE_DIR / "explorer"
         native = ROOT / "repohunter_explorer" / "static"
-        for name in ("app.js", "style.css", "review.js", "recommend.js", "assignment.js"):
+        for name in ("app.js", "style.css", "review.js", "recommend.js", "assignment.js", "metrics.js", "diligence.js"):
             self.assertEqual((demo / name).read_bytes(), (native / name).read_bytes())
         graph = json.loads((demo / "api" / "map.json").read_text())
         self.assertEqual(graph["schema"], "repohunter.map.v1")
@@ -93,12 +102,115 @@ class PublicExplorer(unittest.TestCase):
 
 class OneLogo(unittest.TestCase):
     def test_every_page_uses_the_same_logo_link(self) -> None:
-        link = '<a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>'
+        link = '<a class="brand" href="/"><img src="/logo-mark.svg" alt="" width="34" height="34">RepoHunter</a>'
         for page in SITE_DIR.rglob("*.html"):
+            if page.relative_to(SITE_DIR).parts[0] == "explorer":
+                continue  # the exported explorer app carries its own header
             with self.subTest(page=page.name):
                 html = page.read_text(encoding="utf-8")
                 self.assertEqual(html.count(link), 1)
                 self.assertIn('<link rel="stylesheet" href="/brand.css">', html)
+
+    def test_site_logo_is_the_master_logo(self) -> None:
+        self.assertEqual((SITE_DIR / "logo.svg").read_bytes(), (ROOT / "logo.svg").read_bytes())
+
+    def test_header_mark_keeps_the_master_geometry(self) -> None:
+        shapes = re.compile(r'<(?:ellipse|circle) [^>]*?(?= fill=|/>)')
+        master = set(shapes.findall((ROOT / "logo.svg").read_text(encoding="utf-8")))
+        mark = set(shapes.findall((SITE_DIR / "logo-mark.svg").read_text(encoding="utf-8")))
+        # Wings, head and eyes are the master's. Only the thorax is drawn a touch heavier for small sizes.
+        self.assertGreaterEqual(len(master & mark), 7)
+
+    def test_raster_icons_are_whole_images(self) -> None:
+        sizes = {"favicon-16.png": 16, "favicon-32.png": 32, "apple-touch-icon.png": 180, "icon-512.png": 512}
+        for name, size in sizes.items():
+            with self.subTest(icon=name):
+                data = (SITE_DIR / name).read_bytes()
+                self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+                self.assertEqual((int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")), (size, size))
+
+
+class SharedChrome(unittest.TestCase):
+    def test_every_page_carries_the_current_header_and_footer(self) -> None:
+        check = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "site_chrome.py"), "--check"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(check.returncode, 0, check.stderr)
+
+
+class InnerPages(unittest.TestCase):
+    GUIDES = ("ai-agent-safely ai-gave-you-code dependency-hell deploy-free dont-reinvent first-contribution "
+              "is-this-repo-good read-a-readme read-errors self-hosting-101 stop-leaking-secrets "
+              "supply-chain-basics terminal-guide vibe-coding-safely what-is-mcp git-guide reuse-it-right").split()
+    RESTYLED = ("learn", "free", "lineage", "r", "about", "terms", "dickie-integration")
+
+    def test_guides_share_one_stylesheet(self) -> None:
+        for name in self.GUIDES:
+            with self.subTest(page=name):
+                html = (ROOT / "site" / f"{name}.html").read_text(encoding="utf-8")
+                self.assertIn('<link rel="stylesheet" href="/guide.css">', html)
+                self.assertNotIn("<style>", html)
+
+    def test_inner_pages_keep_to_the_design_system(self) -> None:
+        emoji = re.compile("[\U0001F000-\U0001FAFF\u2600-\u26FF\u2B50]")
+        for name in self.GUIDES + list(self.RESTYLED):
+            with self.subTest(page=name):
+                html = (ROOT / "site" / f"{name}.html").read_text(encoding="utf-8")
+                self.assertIsNone(emoji.search(html))
+                for banned in ("background:var(--grad)", "radial-gradient", "text-transform:uppercase", "box-shadow", "border-radius:999px"):
+                    self.assertNotIn(banned, html)
+
+
+class LaunchCounts(unittest.TestCase):
+    def test_every_page_loads_the_counter_and_it_identifies_nobody(self):
+        for page in sorted(SITE_DIR.rglob("*.html")):
+            if "explorer" in page.relative_to(SITE_DIR).parts:
+                continue
+            with self.subTest(page=str(page.relative_to(SITE_DIR))):
+                self.assertEqual(1, page.read_text(encoding="utf-8").count('<script defer src="/track.js"></script>'))
+        js = (SITE_DIR / "track.js").read_text(encoding="utf-8")
+        for banned in ("document.cookie", "localStorage", "randomUUID", "getRandomValues", "userAgent", "referrer"):
+            self.assertNotIn(banned, js)
+        self.assertIn("doNotTrack", js)
+        self.assertIn("globalPrivacyControl", js)
+        self.assertIn("https://img.repohunter.dev", (SITE_DIR / "_headers").read_text(encoding="utf-8"))
+        self.assertIn("Anonymous action counts", (SITE_DIR / "terms.html").read_text(encoding="utf-8"))
+
+    def test_every_counted_word_is_on_the_worker_allowlist(self):
+        worker = (ROOT / "worker" / "badge-worker.js").read_text(encoding="utf-8")
+        block = worker[worker.index("const EVENTS = {"):worker.index("const EVENT_ORIGINS")]
+        allowed = {name: set(re.findall(r'"([^"]*)"', words))
+                   for name, words in re.findall(r"(\w+): \[([^\]]*)\]", block)}
+        used = set()
+        for path in list(SITE_DIR.rglob("*.html")) + [SITE_DIR / "rh.js"]:
+            if "explorer" in path.relative_to(SITE_DIR).parts:
+                continue
+            text = path.read_text(encoding="utf-8")
+            used |= set(re.findall(r'data-track="(\w+):([\w-]+)"', text))
+            used |= set(re.findall(r"""rhTrack\(['"](\w+)['"],\s*['"]([\w-]+)['"]\)""", text))
+        self.assertGreater(len(used), 10)
+        for event, detail in sorted(used):
+            with self.subTest(event=event, detail=detail):
+                self.assertIn(detail, allowed.get(event, ()))
+
+    @unittest.skipUnless(shutil.which("node"), "Node required for the endpoint check")
+    def test_endpoint_stores_only_fixed_words(self):
+        result = subprocess.run(["node", "--test", "tests/test_events.mjs"], cwd=ROOT,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+
+class StartPage(unittest.TestCase):
+    def test_plain_language_page_is_wired_in(self) -> None:
+        html = (ROOT / "site" / "start.html").read_text(encoding="utf-8")
+        for verdict in ("Fine to build on", "Check this first", "Avoid, or look for another"):
+            self.assertIn(verdict, html)
+        self.assertIn("not a security check", html)
+        for href in ("/free", "/learn", "/explorer/", "/install", "/is-this-repo-good"):
+            self.assertIn('href="%s"' % href, html)
+        self.assertIn("https://repohunter.dev/start<", (ROOT / "site" / "sitemap.xml").read_text(encoding="utf-8"))
+        self.assertIn('href="/start"', (ROOT / "site" / "index.html").read_text(encoding="utf-8"))
 
 
 class InstallPins(unittest.TestCase):

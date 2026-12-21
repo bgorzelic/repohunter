@@ -112,5 +112,5 @@ jobs:
           node --test --test-reporter=tap tests/test_ux_browser.mjs tests/test_guide_browser.mjs | tee "$RUNNER_TEMP/browser.log"
           # These suites skip themselves when the URL or driver is missing; a skip must not read as a pass.
           grep -qx '# skipped 0' "$RUNNER_TEMP/browser.log"
-          grep -qx '# tests 5' "$RUNNER_TEMP/browser.log"
+          grep -qx '# tests 7' "$RUNNER_TEMP/browser.log"
 

@@ -352,5 +352,5 @@ function initReview(map, locate) {
   if (active) show(active, false);
   else get("review-detail").hidden = true;
   get("improvements").hidden = false;
-  return { open, prepare };
+  return { open, prepare, issues, choices };
 }

@@ -153,6 +153,36 @@ function notFound(kind, slug) {
   return jsonResp({ error: "repo not found, private, or invalid", repo: slug || null }, 404);
 }
 
+// Launch counts from the site (site/track.js). Only fixed words are accepted, so a repository name,
+// an address or free text can never be stored. No IP, no user agent, no visitor ID is written.
+const EVENTS = {
+  view: [""],
+  check: ["GO", "MAYBE", "SKIP", "error", "invalid"],
+  copy: ["install", "prompt", "badge", "agent-prompt", "code"],
+  door: ["check", "free", "learn", "map"],
+  nav: ["install", "github", "start"],
+  open: ["cursor", "explorer", "report", "github"],
+  try: [""],
+};
+const EVENT_ORIGINS = ["https://repohunter.dev", "https://www.repohunter.dev"];
+const PAGE_RE = /^\/[a-z0-9\-\/]{0,63}$/;
+const VIA_RE = /^[a-z0-9_-]{0,32}$/;
+
+async function recordEvent(request, env) {
+  const done = (status) => new Response(null, { status, headers: { "cache-control": "no-store",
+    "access-control-allow-origin": request.headers.get("origin") || "*" } });
+  if (!EVENT_ORIGINS.includes(request.headers.get("origin") || "")) return done(403);
+  let body = null;
+  try { body = JSON.parse((await request.text()).slice(0, 512)); } catch (e) { return done(400); }
+  if (!body || typeof body !== "object") return done(400);
+  const event = String(body.e || ""), detail = String(body.d || ""), via = String(body.v || "");
+  const page = String(body.p || "").replace(/^\/r\/.*/, "/r");
+  if (!Object.prototype.hasOwnProperty.call(EVENTS, event) || !EVENTS[event].includes(detail)
+      || !PAGE_RE.test(page) || !VIA_RE.test(via)) return done(400);
+  if (env && env.EVENTS) env.EVENTS.writeDataPoint({ blobs: [event, page, via, detail], doubles: [1], indexes: [event] });
+  return done(204);
+}
+
 async function route(request, env) {
   const url = new URL(request.url);
   if (url.pathname === "/health") return new Response("ok", { headers: { "cache-control": "no-store" } });
@@ -181,6 +211,7 @@ async function route(request, env) {
 
 export default {
   async fetch(request, env, ctx) {
+    if (request.method === "POST" && new URL(request.url).pathname === "/e") return recordEvent(request, env);
     if (request.method !== "GET" && request.method !== "HEAD")
       return new Response("method not allowed", { status: 405, headers: { "allow": "GET, HEAD", ...SEC } });
     // Edge cache = dedup: identical URLs are served from cache, so repeated asks don't re-hit GitHub.

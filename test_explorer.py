@@ -44,6 +44,40 @@ class Explorer(unittest.TestCase):
     def graph(self):
         return self.explorer.build_map(self.root)
 
+    def test_license_scope_and_offline_diligence(self):
+        from repohunter_explorer.report import diligence_mode
+        self.write('engine.py', '# SPDX-License-Identifier: MIT\n')
+        self.write('LICENSE.md', 'Custom terms')
+        self.write('secret.py', '# SPDX-License-Identifier: ISC\n')
+        self.git('add', 'engine.py', 'LICENSE.md', 'secret.py')
+        self.write('local.py', '# SPDX-License-Identifier: ISC\n')
+        evidence = self.graph()['scope']['licensing']
+        self.assertEqual(evidence['sources_checked'], 5)
+        self.assertEqual([(s['path'], s['label']) for s in evidence['signals']],
+                         [('LICENSE.md', 'Unidentified'), ('engine.py', 'MIT')])
+        output = self.root / 'review.html'
+        args = ['--repo', str(self.root), '-o', str(output)]
+        self.assertEqual(diligence_mode(args), 0)
+        data = output.read_text()
+        self.assertIn('<body data-diligence>', data)
+        self.assertIn('function diligenceMetrics(', data)
+        self.assertNotIn('<script src=', data)
+        with self.assertRaises(SystemExit) as err:
+            diligence_mode(args)
+        self.assertEqual(err.exception.code, 2)
+        self.assertEqual(data, output.read_text())
+
+    def test_diligence_delegates_only_valid_public_slugs(self):
+        from repohunter_explorer.report import diligence_mode
+        output = self.root / 'public.html'
+        with unittest.mock.patch.object(self.explorer, 'github_map', return_value=self.graph()) as fetch:
+            with self.assertRaises(SystemExit):
+                diligence_mode(['--github', 'bad/../repo', '-o', str(output)])
+            fetch.assert_not_called()
+            diligence_mode(['--github', 'a/b', '--reuse', '-o', str(output)])
+            fetch.assert_called_once_with('a/b', reuse=True)
+        self.assertIn('<body data-diligence>', output.read_text())
+
     def test_observed_imports_have_exact_source_lines(self):
         graph = self.graph()
         edges = {(e['source'], e['target'], e['line']) for e in graph['edges']}
@@ -251,6 +285,7 @@ class Explorer(unittest.TestCase):
         for path, content_type in (('/', 'text/html'), ('/app.js', 'text/javascript'),
                                    ('/style.css', 'text/css'), ('/?file=engine.py', 'text/html'),
                                    ('/recommend.js','text/javascript'), ('/assignment.js','text/javascript'),
+                                   ('/metrics.js','text/javascript'), ('/diligence.js','text/javascript'),
                                    ('/review.js','text/javascript')):
             with urllib.request.urlopen('http://127.0.0.1:%d%s' % (server.server_port, path)) as response:
                 self.assertTrue(response.headers['Content-Type'].startswith(content_type))

@@ -1,0 +1,84 @@
+/* RepoHunter guide pages: one stylesheet for every guide under /learn.
+   Same tokens as rh.css. The header and footer live in brand.css. */
+:root{
+  --bg:#272b32; --bg2:#2f343c; --well:#1e2127; --card:#383e48; --line:#49515e; --line2:#5f697a;
+  --lime:#b8ff3c; --cyan:#38bdf8; --green:#34d399; --amber:#fbbf24; --red:#fb7185;
+  --text:#f4f6fa; --soft:#d8dee9; --muted:#a9b3c4;
+  --sans:"Geist",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scrollbar-color:var(--line2) var(--bg)}
+html,body{overflow-x:hidden;max-width:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 var(--sans);-webkit-font-smoothing:antialiased}
+::selection{background:rgba(184,255,60,.28);color:var(--text)}
+a{color:var(--cyan);text-decoration:none;text-underline-offset:3px}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:6px}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:7px;border-radius:10px;padding:10px 16px;font:700 14px/1.2 var(--sans);border:1px solid var(--line2);background:transparent;color:var(--text);cursor:pointer;transition:border-color .15s,filter .15s}
+.btn:hover{border-color:var(--lime);text-decoration:none}
+.btn.primary{background:var(--lime);border-color:var(--lime);color:#22252b}
+.btn.primary:hover{filter:brightness(1.06)}
+
+/* title block */
+header.hero{padding:48px 0 0}
+.kick{font-size:14px;color:var(--muted)}
+h1{font-size:clamp(32px,5vw,46px);font-weight:800;margin:10px 0 16px;letter-spacing:-.03em;line-height:1.08;text-wrap:balance}
+h1 .g{color:inherit}
+.lede{color:var(--soft);font-size:18px;line-height:1.55;margin:0;max-width:62ch}
+.lede b{color:var(--text)}
+.meta{color:var(--muted);font-size:14px;margin-top:20px;border-bottom:1px solid var(--line);padding-bottom:22px}
+
+/* body copy */
+h2{font-size:26px;font-weight:800;letter-spacing:-.025em;line-height:1.2;margin:48px 0 10px;scroll-margin-top:20px;text-wrap:balance}
+h2 .em{color:inherit}
+h3{font-size:18px;margin:26px 0 6px}
+p,li{color:var(--soft)}
+p b,li b{color:var(--text)}
+code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:13.5px var(--mono);color:var(--text)}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:15px 17px;overflow-x:auto;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:var(--text);font-size:13.5px;line-height:1.7}
+pre .c{color:var(--muted)} pre .k{color:var(--cyan)}
+
+/* asides: a plain-language summary, a note, a warning */
+.eli5,.callout{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:20px 0;color:var(--soft)}
+.eli5 b,.callout b{color:var(--text)}
+.callout.warn{border-color:rgba(251,191,36,.45)} .callout.warn b:first-child{color:var(--amber)}
+.callout.bad{border-color:rgba(251,113,133,.45)} .callout.bad b:first-child{color:var(--red)}
+
+/* tables */
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:14.5px;display:block;overflow-x:auto}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--soft)}
+th{color:var(--muted);font-size:13px;font-weight:600}
+td b{color:var(--text)}
+
+/* numbered steps: these are sequences, so the number stays */
+.step{display:flex;gap:14px;margin:18px 0}
+.step .n{flex:none;width:30px;height:30px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--text);font:700 14px var(--mono);display:grid;place-items:center}
+.step .b{flex:1}.step .b h3{margin:2px 0 4px}
+
+/* checklist */
+.chk{list-style:none;padding:0}
+.chk li{padding:7px 0 7px 26px;position:relative}
+.chk li:before{content:"";position:absolute;left:4px;top:16px;width:9px;height:5px;border-left:2px solid var(--green);border-bottom:2px solid var(--green);transform:rotate(-45deg)}
+
+/* contents */
+.toc{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:26px 0}
+.toc b{font-size:13px;color:var(--muted);font-weight:600}
+.toc ol{margin:10px 0 0;padding-left:20px;columns:2;column-gap:26px}
+.toc a{color:var(--text)}
+
+/* a prompt to copy into an agent */
+.promptbox{background:var(--well);border:1px solid var(--line);border-radius:12px;padding:16px;position:relative}
+.promptbox pre{background:none;border:0;padding:0;margin:0;white-space:pre-wrap;font:13px/1.6 var(--mono);color:var(--soft)}
+
+/* closing call */
+.cta{border-top:1px solid var(--line);padding:32px 0 0;margin:48px 0 0}
+.cta .big{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.cta p{margin:8px 0 16px}
+
+@media(max-width:560px){.wrap{padding:0 18px}.toc ol{columns:1}header.hero{padding-top:32px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
