@@ -237,16 +237,9 @@ class SafetyScan(unittest.TestCase):
         self.assertEqual(meta3["dossier"]["verdict"], "SKIP")
 
     def _scan_reading_nothing(self, gh_error):
-        orig = rh._fetch_text_files, rh._fetch_agent_config_files, rh.gh
-        rh._fetch_text_files = lambda slug: []
-        rh._fetch_agent_config_files = lambda slug, **kw: []
-        def gh(path, want_headers=False):
-            raise gh_error
-        rh.gh = gh
-        try:
+        from unittest.mock import patch
+        with patch.object(rh, "gh", side_effect=gh_error):
             return rh.safety_scan("who/ever")
-        finally:
-            rh._fetch_text_files, rh._fetch_agent_config_files, rh.gh = orig
 
     def test_zero_files_is_unknown_not_clean(self):
         """A rate-limited fetch reads zero files. Calling that 'clean' is a false clean —
@@ -280,13 +273,22 @@ class SafetyScan(unittest.TestCase):
     # repo) used to come back "clean". Anything that was not fully read must say so.
     def _scan_with(self, gh, urlopen=None, readme=("README.md", "just docs")):
         from unittest.mock import patch
-        cm = [patch.object(rh, "_fetch_text_files", lambda slug: [readme]), patch.object(rh, "gh", gh)]
-        if urlopen is not None:
-            cm.append(patch.object(rh.urllib.request, "urlopen", urlopen))
-        for c in cm:
-            c.start()
-            self.addCleanup(c.stop)
-        return rh.safety_scan("who/ever")
+        def api(endpoint):
+            if endpoint.endswith("/commits/HEAD"):
+                return {"sha": "a" * 40}
+            if "/contents/" in endpoint:
+                return [{"name": readme[0], "type": "file"}]
+            data = gh(endpoint)
+            data["tree"].append({"path": readme[0], "type": "blob"})
+            return data
+
+        def read(path, gitlab, commit, name):
+            if name == readme[0]:
+                return readme[1]
+            return urlopen(name)
+
+        with patch.object(rh, "gh", api), patch.object(rh, "_scan_read", read):
+            return rh.safety_scan("who/ever")
 
     @staticmethod
     def _http_error(code):
@@ -325,9 +327,9 @@ class SafetyScan(unittest.TestCase):
         gaps = []
         with patch.object(rh, "gh", lambda path, want_headers=False: tree), \
                 patch.object(rh.urllib.request, "urlopen", return_value=resp):
-            files = rh._fetch_agent_config_files("who/ever", gaps=gaps)
+            files = list(rh._scan_files("who/ever", False, "a"*40, False, gaps, []))
         self.assertEqual(len(files[0][1]), 200000)
-        self.assertTrue(any("cut" in g and "200 KB" in g for g in gaps), gaps)
+        self.assertTrue(any("cut" in g and "200000 characters" in g for g in gaps), gaps)
 
     def test_oversize_agent_file_is_a_gap_not_a_silent_skip(self):
         tree = {"tree": [{"type": "blob", "path": "AGENTS.md", "size": 900000}]}
@@ -337,13 +339,11 @@ class SafetyScan(unittest.TestCase):
 
     def test_agent_files_beyond_the_cap_are_a_gap(self):
         tree = {"tree": [{"type": "blob", "path": ".claude/commands/c%d.md" % i, "size": 10 + i}
-                         for i in range(3)]}
-        gaps = []
-        from unittest.mock import patch
-        with patch.object(rh, "gh", lambda path, want_headers=False: tree), \
-                patch.object(rh.urllib.request, "urlopen", side_effect=OSError("skip downloads")):
-            rh._fetch_agent_config_files("who/ever", cap=1, gaps=gaps)
-        self.assertTrue(any("only" in g and "of 3" in g for g in gaps), gaps)
+                         for i in range(43)]}
+        s = self._scan_with(lambda path: tree, urlopen=lambda name: "text")
+        self.assertTrue(any("only" in g and "of 43" in g for g in s["gaps"]), s["gaps"])
+        self.assertEqual({o["path"] for o in s["omitted"]},
+                         {".claude/commands/c%d.md" % i for i in range(3)})
 
     def test_a_complete_scan_with_no_agent_files_is_still_clean(self):
         tree = {"tree": [{"type": "blob", "path": "src/app.py", "size": 50}]}
@@ -452,8 +452,7 @@ class LlmFailureVisibility(unittest.TestCase):
     """A bad key, a dead model ID, a network failure, and a rate limit used to all look
     identical to the caller: "". These test the diagnostic-formatting layer directly (pure
     logic, no network/subprocess) — not _llm_once's actual backend calls, which stay
-    untested for the same reason _fetch_agent_config_files does: mocking urlopen/subprocess
-    would introduce a pattern this file doesn't otherwise use."""
+    outside the scope of this unit test."""
 
     def test_first_line_returns_first_nonempty_line(self):
         self.assertEqual(rh._first_line("boom\nmore detail\n", "fallback"), "boom")

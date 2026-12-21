@@ -143,7 +143,7 @@ class GitLabProvider:
     def get(self, endpoint, want_headers=False, raw=False, limit=None, timeout=20):
         with urllib.request.urlopen(self.request(endpoint), timeout=timeout) as r:
             body = r.read(limit) if limit else r.read()
-            data = body.decode("utf-8", "ignore") if raw else json.loads(body.decode("utf-8", "ignore"))
+            data = body.decode("utf-8", "strict") if raw else json.loads(body.decode("utf-8", "ignore"))
             return (data, dict(r.headers)) if want_headers else data
 
     def rate_limit_reset(self, http_error):
@@ -208,12 +208,13 @@ class GitLabProvider:
         rows = self.releases(path, n=1)
         return rows[0] if rows else None  # None: no release, or not readable
 
-    def tree(self, path, max_pages=20):
+    def tree(self, path, max_pages=20, ref=None):
         """Recursive file list as GitHub's git/trees shape. Stops after max_pages and says so."""
         pid, items, page = self.project_id(path), [], 1
+        ref_q = "&ref=" + urllib.parse.quote(ref, safe="") if ref else ""
         for _ in range(max_pages):  # bounded by pages fetched, whatever X-Next-Page says
             rows, headers = self.get("/projects/%s/repository/tree?recursive=true&per_page=%d&page=%d"
-                                     % (pid, self.TREE_PAGE, page), want_headers=True)
+                                     % (pid, self.TREE_PAGE, page) + ref_q, want_headers=True)
             items += [{"path": r["path"], "type": "blob" if r.get("type") == "blob" else "tree"}
                       for r in rows if isinstance(r, dict) and r.get("path")]
             nxt = {k.lower(): v for k, v in headers.items()}.get("x-next-page", "")
@@ -234,9 +235,10 @@ class GitLabProvider:
                 raise
             return ""
 
-    def top_level(self, path):
+    def top_level(self, path, ref=None):
         """Entries at the repository root (first 100), GitHub contents-shaped: name, path, type."""
-        rows = self.get("/projects/%s/repository/tree?per_page=100" % self.project_id(path))
+        ref_q = "&ref=" + urllib.parse.quote(ref, safe="") if ref else ""
+        rows = self.get("/projects/%s/repository/tree?per_page=100" % self.project_id(path) + ref_q)
         return [{"name": r.get("name", ""), "path": r.get("path", ""),
                  "type": "file" if r.get("type") == "blob" else "dir"}
                 for r in rows if isinstance(r, dict)]
