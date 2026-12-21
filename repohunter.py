@@ -1877,8 +1877,8 @@ CHECK A PACKAGE NAME
 SEE THE CODE
   repohunter explore [--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT] [--no-open] [--port N] [--trust-repo-typescript]
                                          local 3-D map of file and import evidence
-  repohunter investigate --repo PATH [--model LOCAL_MODEL] -o investigation.html
-                                         offline review with optional local Ollama questions
+  repohunter investigate --repo PATH [--live] [--model MODEL] -o investigation.html
+                                         cited review, optional --provider NAME --allow-remote
   repohunter diligence (--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT) -o review.html
                                          offline code due diligence
   repohunter report <file|->             generate report from JSON (stdin or file) in md/json/html

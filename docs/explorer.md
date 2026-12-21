@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.8.2, 2026-12-21. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.9.0, 2026-12-21. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Code due diligence
 
@@ -524,11 +524,22 @@ dependencies, then files with at least five distinct importers. Five is a displa
 Within a group, more importers sort first, followed by path. Static references do not establish
 actual coverage, user impact, bugs or runtime behavior. A blank list can reflect incomplete analysis.
 
-## Local investigation preview for v0.9.0
+## Investigate a handover
 
-In this development checkout run `python3 repohunter.py investigate --repo . -o investigation.html`.
-Open the file, click **Review findings**, filter by reviewer and choose a citation to inspect the file and its direct neighbors in the map.
+Run `repohunter investigate --repo . -o investigation.html` from an authorized Git checkout. Choose a new output name. Open **Review findings**, filter by reviewer, then select a file to inspect its direct neighborhood in 3D. The offline report includes paths, identifiers and metadata. Inspect it before sharing.
 
-Two built-in rules examine up to eight files ranked by distinct direct importers. The architecture rule highlights the top three. The testing rule selects up to three without a direct test importer. Indirect tests and missing analysis can change that picture.
+Add `--live` to serve this snapshot on 127.0.0.1 until Ctrl-C. Other local processes may read the map while the viewer runs. Use `--no-open` to open the printed address yourself. The browser shows the latest actual reviewer states. Short reviews can finish before the first refresh. The saved HTML and public example show recorded results only.
 
-Optionally pass `--model qwen2.5-coder:1.5b` with that model already installed in a trusted local Ollama instance. The generator sends only evidence IDs and counts to the loopback service. Review your local server configuration before enabling it. The model selects one evidence ID and a topic. RepoHunter supplies the wording from three fixed questions, then checks the citation against the map. No model output can change a score. A failed reviewer produces an incomplete HTML report and exit status 1. The report contains paths and map evidence. Inspect it before sharing.
+- Architecture ranks up to eight files by distinct direct importing files and highlights the first three. Test evidence selects up to three with no direct test imports. Neither measures runtime use or test coverage.
+- Security applies scan rules to tracked top-level scan candidates and agent instructions within the map's text scope and an 8 MB aggregate budget. Excluded files stay excluded. It groups literal installer examples and omits excerpts. No script runs. Use `scan --full` separately for broader remote checks.
+- Provenance surfaces declared license signals, commit markers and matching nonempty source file hashes within this checkout. Markers can be missing or misleading. Matching bytes cannot establish copying, authorship or rights.
+- Challenge rechecks citations, counts and allowed statements for ranked findings. It reports excluded paths and unresolved imports. Verify the underlying snapshot and conclusions independently.
+- Reviewer failures produce a partial report and exit code 1. A completed review offers questions for people to investigate, never a safety or investment verdict.
+
+### Optional question selection
+
+Without a model all reviewers use local rules. Add `--model <installed-model>` for local Ollama on 127.0.0.1:11434. Use a trusted local installation and local weights. No model download is initiated by RepoHunter.
+
+To authorize a remote request, include **all three** options `--provider NAME --model MODEL_ID --allow-remote`. Choose a compatible model from your account and set its key in your environment. The choices are `claude` (ANTHROPIC_API_KEY), `gemini` (GEMINI_API_KEY) and `openai` (OPENAI_API_KEY). Provider charges and retention policies may apply. Each invocation selects one provider with no fallback.
+
+The model receives a fixed instruction, generated IDs and two import counts per ranked file. RepoHunter sends no source, filenames, repository identifiers or scanner excerpts. It accepts only a known ID and a predefined topic. The displayed question comes from a fixed list. Verify the chosen priority before acting.

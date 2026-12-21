@@ -1939,7 +1939,9 @@ async function boot() {
       }
       initDiligence(graph, report, locateSuggestion, () => reuse);
       const review = graph.investigation;
-      if (review) {
+      if (graph.live_review && !embedded && location.hostname === "127.0.0.1") {
+        watchInvestigation($("investigation"), graph, locateSuggestion);
+      } else if (review) {
         const panel = $("investigation");
         try {
           if (!review.digest || review.digest !== graph.snapshot?.digest) throw new Error();
@@ -1948,6 +1950,7 @@ async function boot() {
           jump.textContent = "Review findings";
           jump.onclick = () => panel.scrollIntoView({ block: "start" });
           document.querySelector(".intro").firstElementChild.append(jump);
+          if (location.hash === "#investigation") requestAnimationFrame(jump.onclick);
         } catch {
           panel.textContent = "Could not display investigation evidence for this snapshot.";
           panel.hidden = false;

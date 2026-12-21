@@ -97,3 +97,68 @@ class InvestigationTest(unittest.TestCase):
             report = investigate(g)
             self.assertTrue(all(not row["test_importers"] for row in report["evidence"]))
             self.assertEqual(len(report["evidence"]), 1 if "kind" in detail else 2)
+
+    def test_cloud_requires_consent_even_with_a_key(self):
+        with patch("http.client.HTTPSConnection") as request, self.assertRaises(SystemExit):
+            investigation_mode(["--repo", ".", "-o", "refuse.html", "--provider", "claude", "--model", "example"])
+        request.assert_not_called()
+
+    def test_remote_contracts_reject_unknown_ids_and_never_send_paths(self):
+        for provider, host, envelope in [
+            ("claude", "api.anthropic.com", lambda t: {"stop_reason": "end_turn", "content": [{"text": t}]}),
+            ("gemini", "generativelanguage.googleapis.com", lambda t: {
+                "candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": t}]}}]}),
+            ("openai", "api.openai.com", lambda t: {"choices": [{"finish_reason": "stop", "message": {"content": t}}]}),
+        ]:
+            with self.subTest(provider=provider), patch.dict("os.environ", {
+                "ANTHROPIC_API_KEY": "fixture", "GEMINI_API_KEY": "fixture", "OPENAI_API_KEY": "fixture"
+            }), patch("http.client.HTTPSConnection") as conn:
+                response = conn.return_value.getresponse.return_value
+                response.status = 200
+                for key in ("E1", "E9"):
+                    response.read.return_value = json.dumps(envelope(json.dumps({"citation": key, "topic": "rollback"})))
+                    r = investigate(snapshot(), "demo", provider=provider, allow_remote=True)
+                    self.assertEqual(r["complete"], key == "E1")
+                    self.assertEqual(conn.call_args.args[0], host)
+                    body = conn.return_value.request.call_args.args[2]
+                    self.assertNotIn("private/", body)
+                    self.assertNotIn("fixture", str(r))
+                    self.assertIn("test_importers", body)
+
+    def test_group_install_examples_and_separate_shell(self):
+        from repohunter_explorer.investigation import scan_inputs
+        text = "curl https://example.org/install | sh"
+        scan = scan_inputs([("README.md", text), ("INSTALL.md", text), ("start.sh", text)])
+        self.assertEqual(len(scan["groups"]), 2)
+        self.assertEqual(scan["groups"][0]["files"], ["README.md", "INSTALL.md"])
+        self.assertNotIn("example.org", str(scan))
+
+    def test_challenge_disallows_foreign_or_inconsistent_claims(self):
+        for bad in ("No tests exist", "Direct importers 212", "Covered by tests"):
+            with patch("repohunter_explorer.investigation._architecture",
+                       return_value=[{"summary": bad, "evidence_ids": ["E1"]}]):
+                result = investigate(snapshot())
+            self.assertFalse(result["complete"])
+            self.assertNotIn(bad, str(result))
+            self.assertEqual(result["errors"][0]["reviewer"], "Challenge")
+
+    def test_missing_history_and_empty_sources_do_not_create_matches(self):
+        g = snapshot()
+        for n in g["nodes"]:
+            n.update(authorship=None, declarations=None, sha256="fixture", bytes=0)
+        r = investigate(g)
+        self.assertTrue(r["complete"])
+        self.assertEqual(r["provenance"]["matches"], [])
+        self.assertEqual(r["provenance"]["markers"], [])
+        self.assertEqual({e["reviewer"] for e in r["events"] if e["state"] == "complete"},
+                         set(r["reviewers"]))
+
+    def test_recorded_review_matches_public_snapshot(self):
+        g = json.loads((Path(__file__).parent / "site/explorer/api/map.json").read_bytes())
+        review = g["investigation"]
+        expected = investigate(g)
+        for key in ("digest", "evidence", "findings", "provenance", "challenge"):
+            self.assertEqual(review[key], expected[key])
+        files = {n["id"] for n in g["nodes"]}
+        for group in review["security"]["groups"]:
+            self.assertTrue(set(group["files"]) <= files)

@@ -404,7 +404,7 @@ def _alias_resolver(root, tracked):
     return AliasResolver(names, read)
 
 
-def build_map(root, *, reuse=False):
+def build_map(root, *, reuse=False, review_inputs=None):
     """Map current working files, recording hashes rather than exporting file contents."""
     root = Path(root).resolve()
     refuse_repo_filters(root)
@@ -453,6 +453,8 @@ def build_map(root, *, reuse=False):
                 'sha256': hashlib.sha256(raw).hexdigest(), 'symbols': [],
                 'modified': path in changed or path not in tracked,
                 'analysis': 'structure-only'}
+        if review_inputs is not None and path in tracked:
+            review_inputs(path, text)
         if path in tracked and (p.suffix in SOURCE_EXTENSIONS or path in ROOT_LICENSE_FILES):
             checked_sources += int(p.suffix in SOURCE_EXTENSIONS)
             signal = license_signal(path, text)
@@ -629,7 +631,7 @@ def export_map(graph, destination):
         '/api/map\n  Content-Type: application/json; charset=utf-8\n', encoding='utf-8')
 
 
-def make_server(graph, port=0):
+def make_server(graph, port=0, *, activity=None):
     """Loopback only, fixed assets only, no file reader or mutation API."""
     payload = json.dumps(graph, ensure_ascii=True).encode()
     assets = {'/': ('index.html', 'text/html'),
@@ -658,6 +660,8 @@ def make_server(graph, port=0):
                        'localhost:%d' % self.server.server_port}
             if self.headers.get('Host', '').lower() not in allowed:
                 return self.reply(403)
+            if activity and self.path == '/api/activity.json':
+                return self.reply(200, activity(), 'application/json')
             if self.path in ('/api/map', '/api/map.json'):
                 return self.reply(200, payload, 'application/json')
             # A selection is interpreted by the browser against the map only.
