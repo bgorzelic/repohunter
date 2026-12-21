@@ -186,6 +186,145 @@ class CheckoutMCPGaps(unittest.TestCase):
         self.assertIn('result', self.call('verify_scope', scope_id=last[0]))
         self.assertIn('result', self.call('verify_scope', scope_id=last[-1]))
 
+    def test_exactly_32_scopes_are_all_kept_and_the_33rd_evicts_only_the_oldest(self):
+        self.start()
+        ids = [self.call('agent_scope', file_path='engine.py')['scope_id'] for _ in range(32)]
+        self.assertEqual(32, len(set(ids)))
+        for handle in ids:
+            self.assertIn('result', self.call('verify_scope', scope_id=handle))
+        newest = self.call('agent_scope', file_path='engine.py')['scope_id']
+        self.assertEqual('unknown_scope', self.call('verify_scope', scope_id=ids[0])['error'])
+        for handle in ids[1:] + [newest]:
+            self.assertIn('result', self.call('verify_scope', scope_id=handle))
+
+    def test_a_refused_request_does_not_consume_a_scope_slot(self):
+        self.start()
+        first = self.call('agent_scope', file_path='engine.py')['scope_id']
+        for _ in range(40):  # none of these issue a scope, so none may evict anything
+            self.assertEqual('not_in_snapshot', self.call('agent_scope', file_path='only_in_other.py')['error'])
+            self.assertEqual('stale_snapshot', self.call('agent_scope', file_path='engine.py', expected_head='a' * 40)['error'])
+            self.assertEqual('invalid_arguments', self.call('agent_scope', file_path='engine.py', cwd='/')['error'])
+        self.assertIn('result', self.call('verify_scope', scope_id=first))
+
+    # -- the scope outlives edits, commits and a moved HEAD ----------------------------------------------------------
+    def test_committing_an_out_of_scope_edit_does_not_launder_it(self):
+        self.start()
+        scope = self.call('agent_scope', file_path='engine.py')['scope_id']
+        self.assertEqual('pass', self.call('verify_scope', scope_id=scope)['result'])
+        (self.root / 'client.py').write_text('import engine\n# committed\n')
+        self.git('add', 'client.py')
+        self.git('-c', 'user.name=T', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false',
+                 'commit', '-qm', 'out of scope')
+        report = self.call('verify_scope', scope_id=scope)
+        self.assertEqual('fail', report['result'])
+        self.assertEqual(['client.py'], [v['path'] for v in report['violations']])
+        self.assertEqual(scope, report['scope_id'])
+
+    def test_a_scope_issued_before_head_moved_is_still_held_after_it(self):
+        self.start()
+        scope = self.call('agent_scope', file_path='engine.py')['scope_id']
+        self.git('-c', 'user.name=T', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false',
+                 'commit', '--allow-empty', '-qm', 'move head')
+        self.assertEqual('pass', self.call('verify_scope', scope_id=scope)['result'])
+        newer = self.call('agent_scope', file_path='engine.py')
+        self.assertNotEqual(scope, newer['scope_id'])
+        self.assertIn('result', self.call('verify_scope', scope_id=scope))
+
+    # -- identity re-check -------------------------------------------------------------------------------------------
+    def test_replacing_dot_git_in_place_is_detected_by_every_tool(self):
+        self.start()
+        scope = self.call('agent_scope', file_path='engine.py')['scope_id']
+        (self.root / '.git').rename(self.root / '.git-old')  # same root directory, brand-new repository metadata
+        self.git('init', '-q')
+        self.git('add', '.')
+        self.git('-c', 'user.name=T', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false',
+                 'commit', '-qm', 'fresh')
+        for tool, args in (('get_blast_radius', {'file_path': 'engine.py'}), ('agent_scope', {'file_path': 'engine.py'}),
+                           ('verify_scope', {'scope_id': scope})):
+            with self.subTest(tool=tool):
+                self.assertEqual('checkout_changed', self.call(tool, **args)['error'])
+
+    def test_removing_the_checkout_while_running_fails_closed_for_every_tool(self):
+        self.start()
+        scope = self.call('agent_scope', file_path='engine.py')['scope_id']
+        self.root.rename(self.base / 'gone')
+        for tool, args in (('get_blast_radius', {'file_path': 'engine.py'}), ('agent_scope', {'file_path': 'engine.py'}),
+                           ('verify_scope', {'scope_id': scope})):
+            with self.subTest(tool=tool):
+                out = self.call(tool, **args)  # call() also proves the response carries no local path
+                self.assertIn('error', out)
+                self.assertNotIn('result', out)
+
+    # -- more unsafe configuration, at runtime, on every tool --------------------------------------------------------
+    def test_every_tool_refuses_filter_diff_and_gpg_programs_added_while_running(self):
+        self.start()
+        scope = self.call('agent_scope', file_path='engine.py')['scope_id']
+        calls = (('get_blast_radius', {'file_path': 'engine.py'}), ('agent_scope', {'file_path': 'engine.py'}),
+                 ('verify_scope', {'scope_id': scope}))
+        for key in ('filter.x.clean', 'filter.x.smudge', 'filter.x.process', 'diff.x.textconv', 'gpg.program'):
+            with self.subTest(key=key):
+                self.git('config', key, 'cat')
+                for name, args in calls:
+                    self.assertEqual('unsafe_git_config', self.call(name, **args)['error'], name)
+                self.git('config', '--unset', key)
+                self.assertNotIn('error', self.call('verify_scope', scope_id=scope))
+
+    def test_unsafe_config_pulled_in_through_an_included_file_is_refused(self):
+        extra = self.base / 'extra.gitconfig'
+        extra.write_text('[core]\n\tsshCommand = ssh\n')
+        self.git('config', 'include.path', str(extra))
+        self.assertNotEqual(0, self.startup().returncode)
+        self.git('config', '--unset', 'include.path')
+        self.start()
+        scope = self.call('agent_scope', file_path='engine.py')['scope_id']
+        self.git('config', 'include.path', str(extra))
+        for tool, args in (('get_blast_radius', {'file_path': 'engine.py'}), ('agent_scope', {'file_path': 'engine.py'}),
+                           ('verify_scope', {'scope_id': scope})):
+            with self.subTest(tool=tool):
+                self.assertEqual('unsafe_git_config', self.call(tool, **args)['error'])
+
+    # -- startup layouts ---------------------------------------------------------------------------------------------
+    def test_startup_rejects_a_dot_git_symlink_and_a_forged_linked_worktree_pointer(self):
+        linked = self.base / 'symlinked'
+        linked.mkdir()
+        (linked / '.git').symlink_to(self.other / '.git')
+        self.assertNotEqual(0, self.startup(REPOHUNTER_REPO=str(linked)).returncode)
+        forged = self.base / 'forged'
+        forged.mkdir()
+        (forged / '.git').write_text(f'gitdir: {self.other / ".git"}\n')  # a real repo, but not a worktree of itself
+        self.assertNotEqual(0, self.startup(REPOHUNTER_REPO=str(forged)).returncode)
+
+    def test_choosing_a_repo_and_a_snapshot_together_is_refused_even_for_a_real_file(self):
+        snapshot = self.base / 'map.json'
+        snapshot.write_text('{}')
+        run = self.startup(REPOHUNTER_SNAPSHOT=str(snapshot))
+        self.assertNotEqual(0, run.returncode)
+        self.assertEqual('', run.stdout)
+
+    # -- the wire protocol -------------------------------------------------------------------------------------------
+    def test_malformed_tool_calls_get_a_specific_path_free_error_and_the_server_keeps_serving(self):
+        self.start()
+        cases = ((dict(name='get_blast_radius', arguments='engine.py'), 'invalid_arguments'),
+                 (dict(name='get_blast_radius', arguments=['engine.py']), 'invalid_arguments'),
+                 (dict(name='agent_scope', arguments=None), 'invalid_arguments'),
+                 (dict(name='verify_scope', arguments=7), 'invalid_arguments'),
+                 (dict(name='get_blast_radius', arguments={'file_path': ['engine.py']}), 'invalid_arguments'),
+                 (dict(name='agent_scope', arguments={'file_path': 5}), 'invalid_arguments'),
+                 (dict(name='no_such_tool', arguments={'file_path': 'engine.py'}), 'unknown_tool'),
+                 (dict(name=5, arguments={}), 'unknown_tool'),
+                 (['engine.py'], 'invalid_arguments'))  # params that are not an object
+        for params, code in cases:
+            with self.subTest(params=params):
+                self.server.stdin.write(json.dumps(dict(jsonrpc='2.0', id=1, method='tools/call', params=params)) + '\n')
+                self.server.stdin.flush()
+                line = self.server.stdout.readline()
+                self.assertTrue(line, 'the server exited')
+                self.no_private_text(line)
+                result = json.loads(line)['result']
+                self.assertTrue(result['isError'])
+                self.assertEqual(code, json.loads(result['content'][0]['text'])['error'])
+        self.assertIn('scope_id', self.call('agent_scope', file_path='engine.py'))
+
 
 if __name__ == '__main__':
     unittest.main()
