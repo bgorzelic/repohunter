@@ -213,7 +213,8 @@ One command: it maps the Git checkout you are in, picks a free local port, and o
 Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.1 repohunter explore`.
 Use `--repo PATH` for another checkout and `--no-open` to skip the browser. It serves on loopback only.
 
-For a public repository, run `repohunter explore --github https://github.com/bgorzelic/repohunter`.
+For a public repository, run `repohunter explore --github https://github.com/bgorzelic/repohunter`
+(or `--gitlab https://gitlab.com/group/project` for gitlab.com).
 Git downloads a temporary shallow clone of the default branch. **Export evidence** saves the map as
 JSON. Open a later snapshot and choose the earlier JSON under **Compare snapshots or repositories**
 to see added, changed and removed paths. The file stays in your browser.
@@ -288,7 +289,7 @@ cannot widen its own gate. It checks which paths changed, not what the change do
 
 ## Roadmap
 
-- Multi-source providers beyond GitHub (GitLab, package registries)
+- More hosts: the CLI, `evaluate_repo` and the explorer read gitlab.com today; self-managed GitLab and other hosts are next
 - **Submit your own repo to get it graded** (two-sided)
 - Release cadence and trend lines (bus factor, responsiveness and "used by" have shipped)
 - **Smart one-click adopt** that auto-detects the agent + OS it's installing into (and falls back to

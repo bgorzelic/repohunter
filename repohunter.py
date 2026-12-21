@@ -36,7 +36,7 @@ import urllib.request
 import urllib.error
 import urllib.parse
 
-from repohunter_providers import GITHUB
+from repohunter_providers import GITHUB, GitLabProvider
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NOW = int(time.time())
@@ -150,6 +150,14 @@ PROFILE = CFG["project"]["profile"]
 # Turn this off in config.json if nothing here is ever resold: "commercial": {"resale": false}
 RESALE = bool((CFG.get("commercial") or {}).get("resale", True))
 GHTOK = os.environ.get(CFG.get("github_token_env") or "GITHUB_TOKEN", "")
+GITLAB = GitLabProvider(ua=UA)  # token from GITLAB_TOKEN
+
+
+def _target(rid):
+    """(provider, path) for a store id, a slug or a URL. GitLab projects are stored as 'gitlab.com/<path>'
+    so they can never collide with a GitHub owner/name."""
+    path = GITLAB.parse_path(rid)
+    return (GITLAB, path) if path else (GITHUB, rid)
 
 
 # ── Machine specs (cross-platform: macOS + Linux) ─────────────────────────────
@@ -300,6 +308,9 @@ def _count_via_link(path):
 
 
 def fetch_repo(slug):
+    provider, path = _target(slug)
+    if provider is GITLAB:
+        return _fetch_gitlab(path)
     try:
         d = gh("/repos/" + slug)
     except Exception:
@@ -323,6 +334,32 @@ def fetch_repo(slug):
         meta["release_date"] = (rel.get("published_at") or "")[:10]
     except Exception:
         meta["latest_release"] = ""; meta["release_date"] = ""
+    return meta
+
+
+def _fetch_gitlab(path):
+    """GitLab project in fetch_repo's shape. Fields GitLab hides from this caller stay unknown (None)."""
+    try:
+        d = GITLAB.repo(path)
+    except Exception:
+        return None
+    lic = d.get("license")
+    meta = {
+        "id": GITLAB.host + "/" + d.get("full_name", path), "name": d.get("name", path.rsplit("/", 1)[-1]),
+        "owner": (d.get("owner") or {}).get("login", path.rsplit("/", 1)[0]),
+        "url": d.get("html_url") or GITLAB.html_url(path), "host": GITLAB.host,
+        "desc": (d.get("description") or "").strip(), "language": d.get("language") or "",
+        # A license GitLab names but RepoHunter cannot map to SPDX is unidentified, never a guess.
+        "license": (lic.get("spdx_id") or "NOASSERTION") if lic else "—",
+        "stars": d.get("stargazers_count", 0), "forks": d.get("forks_count", 0),
+        "issues": d.get("open_issues_count"), "topics": d.get("topics", []) or [],
+        "pushed": d.get("pushed_at", ""), "created": d.get("created_at", ""),
+        "archived": d.get("archived"),
+    }
+    meta["contributors"] = GITLAB.contributor_count(path) or 0
+    rel = GITLAB.latest_release(path) or {}
+    meta["latest_release"] = rel.get("tag_name", "")
+    meta["release_date"] = (rel.get("published_at") or "")[:10]
     return meta
 
 
@@ -759,14 +796,7 @@ def _fetch_agent_config_files(slug, cap=40, max_bytes=300000, gaps=None):
         if node.get("type") != "blob":
             continue
         path = node.get("path", "")
-        low = path.lower()
-        base = low.rsplit("/", 1)[-1]
-        in_dir = low.startswith(AGENT_CONFIG_PREFIXES) or any(
-            ("/" + pre) in ("/" + low) for pre in AGENT_CONFIG_PREFIXES
-        )
-        if not (in_dir or base in AGENT_CONFIG_NAMES):
-            continue
-        if not low.endswith(AGENT_CONFIG_EXTS):
+        if not _is_agent_config(path):
             continue
         if (node.get("size") or 0) > max_bytes:
             too_big += 1
@@ -799,6 +829,87 @@ def _fetch_agent_config_files(slug, cap=40, max_bytes=300000, gaps=None):
     return files
 
 
+def _is_agent_config(path):
+    low = path.lower()
+    base = low.rsplit("/", 1)[-1]
+    in_dir = low.startswith(AGENT_CONFIG_PREFIXES) or any(
+        ("/" + pre) in ("/" + low) for pre in AGENT_CONFIG_PREFIXES
+    )
+    return bool((in_dir or base in AGENT_CONFIG_NAMES) and low.endswith(AGENT_CONFIG_EXTS))
+
+
+def _interesting_top_file(name):
+    low = name.lower()
+    return low.endswith((".md", ".sh", ".bash", ".txt")) or low in (
+        "makefile", "dockerfile", "server.json", ".mcp.json", "manifest.json", "setup.py")
+
+
+def _gitlab_agent_config_files(path, cap=40, max_bytes=300000, gaps=None):
+    """GitLab counterpart of _fetch_agent_config_files. The tree carries no sizes, so each file is read up
+    to max_bytes + 1 and anything longer counts as too large, exactly like an oversized GitHub blob."""
+    gaps = gaps if gaps is not None else []
+    files = []
+    try:
+        data = GITLAB.tree(path)
+    except Exception as e:
+        gaps.append("agent instruction file listing failed (%s)"
+                    % ("HTTP %s" % e.code if getattr(e, "code", None) else type(e).__name__))
+        return files
+    if data.get("truncated"):
+        gaps.append("GitLab file tree listing stopped at its page limit, so some agent instruction files "
+                    "were not seen")
+    picks = sorted(n["path"] for n in data.get("tree") or []
+                   if n.get("type") == "blob" and _is_agent_config(n.get("path", "")))
+    if len(picks) > cap:
+        gaps.append("only %d of %d agent instruction files were read" % (cap, len(picks)))
+    failed = too_big = 0
+    for file_path in picks[:cap]:
+        try:
+            text = GITLAB.file_text(path, file_path, limit=max_bytes + 1, strict=True)
+        except Exception:
+            failed += 1
+            continue
+        if len(text.encode("utf-8")) > max_bytes:
+            too_big += 1
+            continue
+        files.append((file_path, text[:200000]))
+    if too_big:
+        gaps.append("%d agent instruction file%s too large to read (over %d KB)"
+                    % (too_big, " was" if too_big == 1 else "s were", max_bytes // 1000))
+    if failed:
+        gaps.append("%d of %d agent instruction files could not be downloaded"
+                    % (failed, len(picks[:cap])))
+    return files
+
+
+def _gitlab_text_files(path, cap=8, max_bytes=300000):
+    """README + top-level docs/scripts/manifests from a GitLab project. Best-effort, like the GitHub pass."""
+    files = []
+    try:
+        readme = GITLAB._readme_path(GITLAB.get("/projects/%s" % GITLAB.project_id(path)))
+        if readme:
+            files.append((readme, GITLAB.file_text(path, readme, limit=200000, strict=True)))
+    except Exception:
+        pass
+    try:
+        names = {n.lower() for n, _ in files}
+        for it in GITLAB.top_level(path):
+            n = it.get("name", "")
+            if len(files) >= cap:
+                break
+            if it.get("type") != "file" or not _interesting_top_file(n) or n.lower() in names:
+                continue
+            try:
+                text = GITLAB.file_text(path, it.get("path") or n, limit=max_bytes + 1, strict=True)
+            except Exception:
+                continue
+            if len(text.encode("utf-8")) <= max_bytes:
+                files.append((n, text[:200000]))
+    except Exception:
+        pass
+    return files
+
+
 def _fetch_text_files(slug, cap=8):
     """README + top-level docs/scripts/manifests, size-capped. Best-effort."""
     import base64
@@ -815,8 +926,7 @@ def _fetch_text_files(slug, cap=8):
             n = it.get("name", "")
             if len(files) >= cap:
                 break
-            interesting = n.lower().endswith((".md", ".sh", ".bash", ".txt")) or n.lower() in (
-                "makefile", "dockerfile", "server.json", ".mcp.json", "manifest.json", "setup.py")
+            interesting = _interesting_top_file(n)
             if it.get("type") != "file" or not interesting or n.lower() in names \
                     or (it.get("size") or 0) > 300000 or not it.get("download_url"):
                 continue
@@ -833,6 +943,20 @@ def _fetch_text_files(slug, cap=8):
 
 def _why_unread(slug):
     """Name the actual reason a scan read nothing, instead of guessing."""
+    provider, path = _target(slug)
+    if provider is GITLAB:
+        try:
+            GITLAB.get("/projects/%s" % GITLAB.project_id(path))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return ("Project not found: check the gitlab.com URL. Private projects need a GITLAB_TOKEN "
+                        "that can read them. This is NOT a clean result.")
+            if e.code in (403, 429):
+                return "GitLab rate limit reached. This is NOT a clean result. Set GITLAB_TOKEN and re-run."
+        except Exception:
+            pass
+        return ("Scan could not read any files from this project. This is NOT a clean result. "
+                "Set GITLAB_TOKEN and re-run.")
     try:
         gh("/repos/%s" % slug)
     except urllib.error.HTTPError as e:
@@ -849,10 +973,14 @@ def _why_unread(slug):
 
 
 def safety_scan(slug):
-    files = _fetch_text_files(slug)
+    provider, path = _target(slug)
+    gitlab = provider is GITLAB
+    files = _gitlab_text_files(path) if gitlab else _fetch_text_files(slug)
     seen = {n for n, _ in files}
     gaps = []
-    for name, text in _fetch_agent_config_files(slug, gaps=gaps):
+    agent_files = _gitlab_agent_config_files(path, gaps=gaps) if gitlab else \
+        _fetch_agent_config_files(slug, gaps=gaps)
+    for name, text in agent_files:
         if name not in seen:
             files.append((name, text))
     findings = []
@@ -946,6 +1074,17 @@ def apply_license(meta):
             d["verdict"] = "MAYBE"
         d["recommendation"] = ("⚠ LICENSE (%s): %s " % (lic["license"], lic["reason"])
                                ) + str(d.get("recommendation", ""))
+
+
+def apply_archived_unknown(meta):
+    """GitLab hides `archived` from callers without a token. Unknown is not 'active': cap a GO at MAYBE."""
+    d = meta.get("dossier")
+    if not d or meta.get("archived") is not None:
+        return
+    if d.get("verdict") == "GO":
+        d["verdict"] = "MAYBE"
+    d["recommendation"] = ("⚠ ARCHIVED STATUS UNKNOWN: the host did not say whether this project is "
+                           "archived. Set GITLAB_TOKEN and re-run. ") + str(d.get("recommendation", ""))
 
 
 def apply_safety(meta):
@@ -1159,6 +1298,7 @@ def build_one(entry, specs, deep=False):
         meta["dossier"] = make_dossier(meta, specs)
         apply_safety(meta)
         apply_license(meta)
+        apply_archived_unknown(meta)
         meta["status"] = "evaluated"
     return meta
 
@@ -1188,9 +1328,16 @@ def refresh():
     print("→ wrote %s (%d repos)" % (OUT, len(repos)))
 
 
+_GITLAB_URL = re.compile(r"^(?:https?://)?(?:www\.)?gitlab\.com/", re.I)
+
+
 def _repo_slug(text):
-    """owner/name from 'owner/name' or a github.com URL. Only a .git that ends a path segment (the clone-URL
-    suffix) is dropped: names like bgorzelic.github.io must reach GitHub unchanged."""
+    """owner/name from 'owner/name' or a github.com URL; 'gitlab.com/<path>' for a gitlab.com URL. Only a .git
+    that ends a path segment (the clone-URL suffix) is dropped: names like bgorzelic.github.io must reach
+    GitHub unchanged."""
+    gl = GITLAB.parse_path(text)
+    if gl:
+        return GITLAB.host + "/" + gl
     s = GITHUB.strip_web_prefix(text or "").strip("/")
     return re.sub(r"\.git(?=/|$)", "", s)
 
@@ -1208,8 +1355,11 @@ def evaluate(slug):
     d, lic, sc = r.get("dossier") or {}, r.get("commercial") or {}, r.get("scores") or {}
     safety, fit = r.get("safety") or {}, r.get("resource_fit") or {}
     print("%s  %s  %s/100" % (r["id"], d.get("verdict", "?"), sc.get("overall", "?")))
-    print("  maintenance  %s" % ("ARCHIVED" if r.get("archived") else
-                                 "last push %s" % (r.get("pushed") or "?")[:10]))
+    archived = r.get("archived")
+    print("  maintenance  %s" % ("ARCHIVED" if archived else
+                                 "last push %s%s" % ((r.get("pushed") or "?")[:10],
+                                                     "; archived status unknown (set GITLAB_TOKEN)"
+                                                     if archived is None else "")))
     print("  license      %s (%s)" % (lic.get("license", "?"), lic.get("verdict", "?")))
     print("  safety       %s, %s file(s) scanned" % (str(safety.get("level", "?")).upper(),
                                                    safety.get("files_scanned", 0)))
@@ -1230,10 +1380,12 @@ def _signal_lines(slug, language, pushed):
     Informational here: the CLI verdict comes from the dossier and is not changed."""
     import repohunter_mcp as mcp
     from concurrent.futures import ThreadPoolExecutor
+    provider, path = _target(slug)
+    maint_fn = mcp._gitlab_maintainers if provider is GITLAB else mcp.maintainer_signals
     with ThreadPoolExecutor(max_workers=3) as pool:
-        fa = pool.submit(mcp.adoption_signals, slug, language)
-        fc = pool.submit(mcp.scorecard_signal, slug)
-        fm = pool.submit(mcp.maintainer_signals, slug, pushed)
+        fa = pool.submit(mcp.adoption_signals, path, language, provider.host)
+        fc = pool.submit(mcp.scorecard_signal, path, provider.host)
+        fm = pool.submit(maint_fn, path, pushed)
         adopt, card, maint = (mcp._signal_result(f, n) for f, n in
                               ((fa, "adoption"), (fc, "scorecard"), (fm, "maintainers")))
     out = []
@@ -1710,7 +1862,7 @@ Short name:       hunt                 (hunt fastapi/fastapi)
 USAGE = """RepoHunter — reuse, don't reinvent.
 
 Run `repohunter` with nothing after it for the four-line quick start.
-A repo is written owner/name, or paste its GitHub link.
+A repo is written owner/name, or paste its GitHub or gitlab.com link.
 
 CHECK A REPO
   repohunter <owner/repo>                same as evaluate
@@ -1721,9 +1873,10 @@ CHECK A REPO
   repohunter decide <owner/repo> approve|reject
 
 SEE THE CODE
-  repohunter explore [--repo PATH | --github OWNER/REPO] [--no-open] [--port N] [--trust-repo-typescript]
+  repohunter explore [--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT] [--no-open] [--port N] [--trust-repo-typescript]
                                          local 3-D map of file and import evidence
-  repohunter diligence (--repo PATH | --github OWNER/REPO) -o review.html   offline code due diligence
+  repohunter diligence (--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT) -o review.html
+                                         offline code due diligence
   repohunter report <file|->             generate report from JSON (stdin or file) in md/json/html
   repohunter badge --repo PATH -o badge.svg   static badge for a private README
 
@@ -1776,7 +1929,8 @@ def _shorthand(argv):
         return argv
     if _is_youtube_url(first):
         return ["ingest-video"] + argv
-    if re.match(r"^(https?://(www\.)?github\.com/)?[\w.-]+/[\w.-]+/?$", first):
+    if re.match(r"^(https?://(www\.)?github\.com/)?[\w.-]+/[\w.-]+/?$", first) or \
+            re.match(r"^(https?://)?gitlab\.com/[\w./-]+$", first):
         return ["evaluate"] + argv
     return argv
 
@@ -1873,6 +2027,11 @@ def main(argv=None):
     if cmd in needs and len(a) < needs[cmd]:
         line = next((l.strip() for l in USAGE.splitlines() if l.strip().startswith("repohunter " + cmd)), "")
         sys.stderr.write("error: '%s' needs %d argument(s).\n  %s\n" % (cmd, needs[cmd], line))
+        return 2
+    if cmd in ("evaluate", "plan", "decide", "scan") and _GITLAB_URL.match(a[0]) \
+            and not GITLAB.parse_path(a[0]):
+        sys.stderr.write("error: not a gitlab.com project URL. Use https://gitlab.com/GROUP/PROJECT "
+                         "(subgroups allowed).\n")
         return 2
     fn = {"evaluate": lambda: evaluate(a[0]), "plan": lambda: plan_mode(a[0]),
           "decide": lambda: decide_mode(a[0], a[1]), "ingest-video": lambda: ingest_video(a[0]),

@@ -71,6 +71,16 @@ class GitHubProvider:
         return None
 
 
+# GitLab reports licenses by licensee key; GitHub reports the SPDX id licensee maps them to. Only keys
+# whose SPDX id is unambiguous are mapped; anything else stays unidentified rather than guessed.
+GITLAB_LICENSE_SPDX = {
+    "mit": "MIT", "apache-2.0": "Apache-2.0", "gpl-2.0": "GPL-2.0", "gpl-3.0": "GPL-3.0",
+    "lgpl-2.1": "LGPL-2.1", "lgpl-3.0": "LGPL-3.0", "agpl-3.0": "AGPL-3.0", "mpl-2.0": "MPL-2.0",
+    "bsd-2-clause": "BSD-2-Clause", "bsd-3-clause": "BSD-3-Clause", "isc": "ISC", "unlicense": "Unlicense",
+    "epl-2.0": "EPL-2.0", "0bsd": "0BSD", "bsl-1.0": "BSL-1.0", "cc0-1.0": "CC0-1.0", "zlib": "Zlib",
+}
+
+
 class GitLabProvider:
     """gitlab.com (REST API v4). Methods return GitHub-shaped payloads so the scoring and maintenance code
     can read them unchanged. Fields GitLab does not expose to the caller come back as None, never as a
@@ -103,6 +113,22 @@ class GitLabProvider:
 
     def strip_web_prefix(self, text):
         return re.sub(r".*gitlab\.com/", "", text)
+
+    _URL = re.compile(r"^(?:https?://)?(?:www\.)?gitlab\.com/(.+)$", re.I)
+    _SEG = re.compile(r"^[\w.\-]+$")
+
+    def parse_path(self, text):
+        """Project path ('group/subgroup/name') from a gitlab.com URL, else None. Page suffixes after '/-/',
+        a query or fragment, and a trailing .git are dropped; at least two path segments are required."""
+        m = self._URL.match(text.strip()) if isinstance(text, str) else None
+        if not m:
+            return None
+        path = re.split(r"[?#]", m.group(1).split("/-/")[0])[0].strip("/")
+        path = re.sub(r"\.git$", "", path)
+        segs = path.split("/")
+        if len(segs) < 2 or any(not self._SEG.match(p) or p in (".", "..") for p in segs):
+            return None
+        return path
 
     def ref(self, path):
         return RepoRef(self.host, path)
@@ -152,8 +178,8 @@ class GitLabProvider:
             "html_url": d.get("web_url") or self.html_url(path),
             "description": d.get("description") or "",
             "language": top_lang,
-            # GitLab's license key is lower-case (mit, apache-2.0); SPDX ids are not guaranteed.
-            "license": {"spdx_id": None, "key": lic.get("key"), "name": lic.get("name")} if lic else None,
+            "license": {"spdx_id": GITLAB_LICENSE_SPDX.get((lic.get("key") or "").lower()),
+                        "key": lic.get("key"), "name": lic.get("name")} if lic else None,
             "stargazers_count": d.get("star_count", 0),
             "forks_count": d.get("forks_count", 0),
             "open_issues_count": open_items,
@@ -169,7 +195,10 @@ class GitLabProvider:
         return self._try_count("/projects/%s/repository/contributors" % self.project_id(path))
 
     def releases(self, path, n=30):
-        rows = self._try("/projects/%s/releases?per_page=%d" % (self.project_id(path), n)) or []
+        """Newest releases first; None when they could not be read (never an empty list for a failure)."""
+        rows = self._try("/projects/%s/releases?per_page=%d" % (self.project_id(path), n))
+        if not isinstance(rows, list):
+            return None
         return [{"tag_name": r.get("tag_name", ""), "name": r.get("name", ""),
                  "body": r.get("description") or "",
                  "published_at": r.get("released_at") or r.get("created_at") or ""}
@@ -177,7 +206,7 @@ class GitLabProvider:
 
     def latest_release(self, path):
         rows = self.releases(path, n=1)
-        return rows[0] if rows else None
+        return rows[0] if rows else None  # None: no release, or not readable
 
     def tree(self, path, max_pages=20):
         """Recursive file list as GitHub's git/trees shape. Stops after max_pages and says so."""
@@ -193,23 +222,43 @@ class GitLabProvider:
             page = int(nxt)
         return {"tree": items, "truncated": True}
 
-    def file_text(self, path, file_path, ref=None, limit=None):
-        """Raw text of one file at ref (default branch if None); '' when it cannot be read."""
+    def file_text(self, path, file_path, ref=None, limit=None, strict=False):
+        """Raw text of one file at ref (default branch if None); '' when it cannot be read, or the error
+        itself with strict=True (a scan must tell an unreadable file from an empty one)."""
         ref_q = "?ref=" + urllib.parse.quote(ref, safe="") if ref else ""
         try:
             return self.get("/projects/%s/repository/files/%s/raw%s" % (
                 self.project_id(path), urllib.parse.quote(file_path, safe=""), ref_q), raw=True, limit=limit)
         except Exception:
+            if strict:
+                raise
             return ""
+
+    def top_level(self, path):
+        """Entries at the repository root (first 100), GitHub contents-shaped: name, path, type."""
+        rows = self.get("/projects/%s/repository/tree?per_page=100" % self.project_id(path))
+        return [{"name": r.get("name", ""), "path": r.get("path", ""),
+                 "type": "file" if r.get("type") == "blob" else "dir"}
+                for r in rows if isinstance(r, dict)]
 
     def readme_text(self, path, limit=6000):
         meta = self._try("/projects/%s" % self.project_id(path)) or {}
         readme = self._readme_path(meta)
         return self.file_text(path, readme, limit=limit) if readme else ""
 
+    def endpoints(self, path, since, n_commits=100, n_issues=50):
+        """API endpoints the maintainer signals read, for evidence records."""
+        pid = self.project_id(path)
+        q = "?state=all&order_by=created_at&sort=desc&per_page=%d" % n_issues
+        since_q = urllib.parse.quote(since, safe="")
+        return ["/projects/%s/repository/commits?per_page=%d&since=%s" % (pid, n_commits, since_q),
+                "/projects/%s/issues%s" % (pid, q), "/projects/%s/merge_requests%s" % (pid, q)]
+
     def commits(self, path, since, n=100):
         rows = self._try("/projects/%s/repository/commits?per_page=%d&since=%s" % (
-            self.project_id(path), n, urllib.parse.quote(since, safe=""))) or []
+            self.project_id(path), n, urllib.parse.quote(since, safe="")))
+        if not isinstance(rows, list):
+            return None  # not readable: callers report 'not checked', never 'no commits'
         # GitLab commits carry no account login; the author name is what the bus factor counts.
         return [{"sha": c.get("id"), "author": None,
                  "commit": {"author": {"name": c.get("author_name"), "email": c.get("author_email"),
@@ -218,12 +267,17 @@ class GitLabProvider:
                 for c in rows if isinstance(c, dict)]
 
     def issues(self, path, n=50):
-        """Recent issues and merge requests, newest first, as GitHub's mixed issues list."""
+        """Recent issues and merge requests, newest first, as GitHub's mixed issues list. None if either
+        list could not be read: half the sample would skew responsiveness."""
         pid = self.project_id(path)
         q = "?state=all&order_by=created_at&sort=desc&per_page=%d" % n
         rows = []
-        for kind, endpoint in (("issue", "/projects/%s/issues" % pid), ("mr", "/projects/%s/merge_requests" % pid)):
-            for i in self._try(endpoint + q) or []:
+        for kind, endpoint in (("issue", "/projects/%s/issues" % pid),
+                               ("mr", "/projects/%s/merge_requests" % pid)):
+            fetched = self._try(endpoint + q)
+            if not isinstance(fetched, list):
+                return None
+            for i in fetched:
                 if not isinstance(i, dict):
                     continue
                 state = "open" if i.get("state") == "opened" else "closed"

@@ -81,6 +81,7 @@ class EaseOfUse(unittest.TestCase):
         self.assertEqual(rh._shorthand(["fastapi/fastapi"]), ["evaluate", "fastapi/fastapi"])
         self.assertEqual(rh._shorthand(["https://github.com/fastapi/fastapi"])[0], "evaluate")
         self.assertEqual(rh._shorthand(["https://youtu.be/abc123XYZ_-"])[0], "ingest-video")
+        self.assertEqual(rh._shorthand(["https://gitlab.com/group/sub/project"])[0], "evaluate")
         self.assertEqual(rh._shorthand(["scan", "a/b"]), ["scan", "a/b"])
         self.assertEqual(rh._shorthand(["nonsense"]), ["nonsense"])
 
