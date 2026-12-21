@@ -1,13 +1,13 @@
 {
   "name": "repohunter",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Check a repo before you reuse it: safety scan, GO/MAYBE/SKIP verdict, and a 3-D map of the code.",
   "mcpServers": {
     "repohunter": {
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/bgorzelic/repohunter@v0.8.1",
+        "git+https://github.com/bgorzelic/repohunter@v0.8.2",
         "repohunter-mcp"
       ]
     }

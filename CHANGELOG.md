@@ -5,6 +5,16 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-21
+
+### Fixed
+- Pin safety scans to a single commit. Report skipped paths, read failures and partial results for both documentation and agent instructions.
+- Group repeated installation examples while retaining individual findings and the original raw score. Use `scan owner/repo --full --json` to remove the quick file-count limits.
+- Redact excerpts in files with detected credentials. Terminal output shows locations and rule names.
+
+### CLI and Explorer
+- Includes the refreshed Explorer, CLI manual, slash commands and Gemini extension.
+
 ### Added
 - MCP `evaluate_repo` accepts gitlab.com URLs, nested groups included, and runs the same checks through
   the GitLab provider. The verdict is held at MAYBE when GitLab does not say whether a project is archived
