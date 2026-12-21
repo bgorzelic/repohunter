@@ -96,11 +96,23 @@ test("device exchange restricts destinations and drops refresh credentials and u
         ? "https://github.com/login/oauth/access_token"
         : "https://github.com/login/device/code",
     );
-    assert.equal(opts.redirect, "error");
+    assert.equal(opts.redirect, "manual");
     assert.equal(opts.method, "POST");
     assert.deepEqual(
       [...new URLSearchParams(opts.body).keys()],
       i ? ["client_id", "grant_type", "device_code"] : ["client_id"],
     );
   }
+});
+
+test("the Pages runtime never follows a sign-in redirect", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async (_url, options) => {
+    // workerd rejects redirect mode "error" before sending the request.
+    if (options.redirect !== "manual")
+      throw new TypeError("unsupported redirect mode");
+    return Response.redirect("https://example.invalid/", 302);
+  });
+  assert.deepEqual(await send(start), { error: "unavailable" });
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(fetch.mock.calls[0].arguments[1].redirect, "manual");
 });
