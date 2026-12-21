@@ -59,7 +59,8 @@ export async function onRequest({ request }) {
         : "https://github.com/login/oauth/access_token",
       {
         method: "POST",
-        redirect: "error",
+        // workerd supports manual redirects. Reject all 3xx below via response.ok.
+        redirect: "manual",
         headers: {
           Accept: "application/json",
           "Content-Type": "application/x-www-form-urlencoded",
