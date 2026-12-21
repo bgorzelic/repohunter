@@ -183,12 +183,14 @@ def challenge(graph, rows, findings):
             "unresolved": len(graph.get("unresolved_imports", []))}
 
 
-def investigate(graph, model=None, *, provider="ollama", allow_remote=False, inputs=(), publish=None):
+def investigate(graph, model=None, *, provider="ollama", allow_remote=False, inputs=(), skipped=0, publish=None):
     from threading import Lock
     events, details, lock = [], {}, Lock()
     rows = _evidence(graph)
 
     def notify(name, state):
+        if name == "Security" and skipped and state == "complete":
+            state = "incomplete"
         with lock:
             events.append({"reviewer": name, "state": state})
             if publish:
@@ -216,6 +218,9 @@ def investigate(graph, model=None, *, provider="ollama", allow_remote=False, inp
     notify("Challenge", "complete" if "challenge" in report else "failed")
     failed = {e["reviewer"].lower() for e in report["errors"]}
     report.update({k: v for k, v in details.copy().items() if k not in failed})
+    if skipped:
+        report["complete"] = False
+        report["errors"].append({"reviewer": "Security", "error": "%d files skipped at input limit" % skipped})
     report.update(evidence=rows, digest=graph["snapshot"]["digest"], events=events,
                   reviewers=sorted(reviewers) + ["Challenge"])
     return report
@@ -287,11 +292,8 @@ def investigation_mode(argv):
                 webbrowser.open(url)
             ready.wait(8)
         review = graph["investigation"] = investigate(
-            graph, args.model, inputs=inputs.files, provider=args.provider,
+            graph, args.model, inputs=inputs.files, skipped=inputs.skipped, provider=args.provider,
             allow_remote=args.allow_remote, publish=publish if server else None)
-        if inputs.skipped:
-            review["complete"] = False
-            review["errors"].append({"reviewer": "Security", "error": "Input budget reached"})
         html = report_html(graph)
         with args.output.open("x", encoding="utf-8") as stream:
             stream.write(html)

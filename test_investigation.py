@@ -1,4 +1,4 @@
-"""Regression checks for the local-only investigation preview."""
+"""Regression checks for the investigation command and its opt-in providers."""
 import json
 import tempfile
 import unittest
@@ -162,3 +162,12 @@ class InvestigationTest(unittest.TestCase):
         files = {n["id"] for n in g["nodes"]}
         for group in review["security"]["groups"]:
             self.assertTrue(set(group["files"]) <= files)
+
+    def test_partial_scan_is_visible_in_live_and_saved_states(self):
+        seen = []
+        r = investigate(snapshot(), skipped=2, publish=lambda event: seen.append(event["events"][-1]))
+        self.assertFalse(r["complete"])
+        self.assertIn("2", r["errors"][0]["error"])
+        states = [e["state"] for e in seen if e["reviewer"] == "Security"]
+        self.assertEqual(states, ["running", "incomplete"])
+        self.assertEqual(r["events"], seen)

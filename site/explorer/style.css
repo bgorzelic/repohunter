@@ -1428,7 +1428,7 @@ button.diff-row:hover, button.diff-row:focus-visible { background: var(--well); 
 .review-activity ul { list-style:none; display:flex; flex-wrap:wrap; gap:6px; padding:0; margin:0; }
 .review-activity li { border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
 .review-activity [data-state=complete] { color:var(--lime); }
-.review-activity [data-state=failed] { color:#ffbb58; }
+.review-activity [data-state=incomplete], .review-activity [data-state=failed] { color:#ffbb58; }
 .review-activity [data-state=running] { color:var(--cyan); }
 #investigation .review-brief { margin:18px 0; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); }
 #investigation .review-brief article { border-top:2px solid var(--cyan); }
