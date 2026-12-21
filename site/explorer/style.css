@@ -1434,3 +1434,47 @@ button.diff-row:hover, button.diff-row:focus-visible { background: var(--well); 
 #investigation .review-brief article { border-top:2px solid var(--cyan); }
 #investigation button { overflow-wrap:anywhere; margin:3px; max-width:calc(100% - 6px); }
 #investigation select { min-width:0; max-width:100%; }
+
+#buyer-dialog {
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--text);
+  padding: 0;
+  width: min(1060px, 95vw);
+  max-height: 94dvh;
+}
+#buyer-dialog::backdrop { background: rgb(8 13 21 / 85%); }
+.buyer-layout {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(235px, 1fr) minmax(0, 2fr);
+  padding: 22px;
+}
+.buyer-choices strong { color: var(--lime); letter-spacing: .12em; font-size: 12px; }
+.buyer-choices h2 { margin: 4px 0; font-size: 28px; }
+.buyer-choices p { color: var(--soft); font-size: 14px; }
+.buyer-choices fieldset { margin: 0; padding: 8px 0; border: 0; }
+.buyer-choices legend { color: var(--muted); font-size: 14px; }
+#buyer-dialog label { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+#buyer-dialog input { margin: 0; accent-color: var(--lime); width: 18px; height: 18px; flex: none; }
+#buyer-preview { background: white; color: #122838; border-radius: 8px; overflow: auto; max-height: 68dvh; }
+.buyer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.buyer-actions label { margin-right: auto; }
+@media (max-width: 740px) {
+  .buyer-layout { grid-template-columns: 1fr; padding: 14px; gap: 12px; }
+  #buyer-preview { max-height: none; }
+  .buyer-actions button { flex: auto; }
+}
+@media print {
+  body:has(#buyer-dialog[open]) > * { display: none !important; }
+  body:has(#buyer-dialog[open])::before { content: "Download the approved buyer brief before printing."; }
+}

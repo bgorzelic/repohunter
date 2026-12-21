@@ -14,6 +14,7 @@
     <script src="./assignment.js" defer></script>
     <script src="./review.js" defer></script>
     <script src="./metrics.js" defer></script>
+    <script src="./buyer.js" defer></script>
     <script src="./diligence.js" defer></script>
     <script src="./investigation.js" defer></script>
     <script src="./app.js" defer></script>
@@ -28,12 +29,35 @@
       <button id="review-open" disabled>Improvements</button>
       <button id="download" disabled>Export evidence</button>
     </header>
+    <dialog id="buyer-dialog" aria-labelledby="buyer-title">
+      <div class="buyer-layout">
+        <div class="buyer-choices">
+          <strong>LOCAL EXPORT</strong>
+          <h2 id="buyer-title">Buyer brief</h2>
+          <p>Select what to include from the current map. Only the preview goes into the file. Anyone with a copy can keep or forward it.</p>
+          <fieldset>
+            <legend id="buyer-count" aria-live="polite">Select categories</legend>
+            <label><input type="checkbox" data-section="size"> Mapped files</label>
+            <label><input type="checkbox" data-section="cycles"> Circular dependencies</label>
+            <label><input type="checkbox" data-section="tests"> Test review</label>
+          </fieldset>
+          <p>Dates, scanner version, working tree status and limitations always appear. Even broad ranges can reveal information.</p>
+        </div>
+        <div id="buyer-preview" role="region" aria-label="Buyer file preview" tabindex="0"></div>
+        <div class="buyer-actions">
+          <label><input id="buyer-approve" type="checkbox" disabled> I reviewed this preview and approve this local copy.</label>
+          <button id="buyer-cancel">Cancel</button>
+          <button id="buyer-save" class="review-primary" disabled>Download buyer brief</button>
+        </div>
+      </div>
+    </dialog>
     <section id="diligence" aria-labelledby="dd-title" hidden>
       <div class="dd-controls">
         <button id="dd-back">Back to map</button>
         <button id="dd-compare">Compare map</button>
         <button id="dd-brand">Customize</button>
-        <button id="dd-save" class="review-primary">Download HTML</button>
+        <button id="dd-save">Private HTML</button>
+        <button id="dd-buyer" aria-haspopup="dialog" class="review-primary">Buyer brief</button>
         <button id="dd-print">Print / PDF</button>
       </div>
       <div id="dd-custom" hidden>

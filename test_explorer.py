@@ -44,6 +44,17 @@ class Explorer(unittest.TestCase):
     def graph(self):
         return self.explorer.build_map(self.root)
 
+    def test_scanner_version_must_belong_to_this_install(self):
+        with unittest.mock.patch.object(self.explorer.metadata, 'distribution') as lookup:
+            dist = lookup.return_value
+            dist.version = '1.2.3'
+            dist.locate_file.return_value = self.root / 'unrelated.py'
+            self.assertIsNone(self.explorer._scanner_version())
+            dist.locate_file.return_value = self.explorer.__file__
+            self.assertEqual('1.2.3', self.explorer._scanner_version())
+            lookup.side_effect = self.explorer.metadata.PackageNotFoundError()
+            self.assertIsNone(self.explorer._scanner_version())
+
     def test_license_scope_and_offline_diligence(self):
         from repohunter_explorer.report import diligence_mode
         self.write('engine.py', '# SPDX-License-Identifier: MIT\n')
@@ -306,7 +317,7 @@ class Explorer(unittest.TestCase):
                                    ('/style.css', 'text/css'), ('/?file=engine.py', 'text/html'),
                                    ('/recommend.js','text/javascript'), ('/assignment.js','text/javascript'),
                                    ('/metrics.js','text/javascript'), ('/diligence.js','text/javascript'),
-                                   ('/review.js','text/javascript')):
+                                   ('/buyer.js','text/javascript'), ('/review.js','text/javascript')):
             with urllib.request.urlopen('http://127.0.0.1:%d%s' % (server.server_port, path)) as response:
                 self.assertTrue(response.headers['Content-Type'].startswith(content_type))
                 self.assertGreater(len(response.read()), 100)

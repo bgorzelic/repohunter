@@ -26,6 +26,7 @@ function saveDiligence(report) {
 }
 
 function initDiligence(map, review, locate, comparison) {
+  initBuyer(map);
   const panel = $("diligence"),
     report = $("dd-report");
   const add = (parent, tag, text, cls) => {
