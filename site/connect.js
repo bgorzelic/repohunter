@@ -5,12 +5,16 @@
     el(id).textContent = value;
   };
   const modes = ["local", "public", "private"];
-  let mode, remoteWorker, channel, expiry, count, incomplete;
+  let login, mode, remoteWorker, channel, expiry, count, incomplete;
   const localWorker = new Worker("/scan-worker.js");
   localWorker.onerror = () =>
     clear("The scanner couldn’t load. Reconnect and refresh this page.");
 
   function release() {
+    login?.abort();
+    login = null;
+    el("approval").hidden = true;
+    text("device", "");
     clearTimeout(expiry);
     if (channel) {
       channel.postMessage("cancel");
@@ -47,6 +51,8 @@
       el(id).setAttribute("aria-pressed", String(id === mode));
     el("folder").hidden = mode !== "local";
     el("remote").hidden = mode === "local";
+    el("direct").open = false;
+    el("preview").hidden = mode === "private";
     el("access").hidden = mode !== "private";
     text("origin", mode === "local" ? "Folder" : "GitHub");
     text(
@@ -231,23 +237,114 @@
       if (files.length) start({ files });
     };
   }
-  el("preview").onclick = () => {
-    const repo = el("repo")
+
+  function repository() {
+    const name = el("repo")
       .value.trim()
       .replace(/^https:\/\/github\.com\//i, "")
       .replace(/\/$/, "")
       .replace(/\.git$/i, "");
-    const token = mode === "private" ? el("token").value.trim() : "";
+    if (
+      !/^[a-z0-9][a-z0-9-]{0,38}\/(?!\.{1,2}$)[a-z0-9._-]{1,100}$/i.test(name)
+    ) {
+      el("token").value = "";
+      text(
+        "status",
+        "Enter a GitHub owner and repository name, such as octocat/Hello-World.",
+      );
+      el("repo").focus();
+      return "";
+    }
+    return name;
+  }
+
+  async function exchange(body, signal) {
+    const response = await fetch("https://repohunter.dev/api/github-device", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-RepoHunter": "connect",
+      },
+      credentials: "omit",
+      redirect: "error",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok) throw new Error();
+    return response.json();
+  }
+
+  async function authorize(repo) {
+    clear();
+    const { signal } = (login = new AbortController());
+    el("chooser").hidden = true;
+    el("work").hidden = false;
+    text("cancel", "Cancel and clear");
+    stage("Starting GitHub sign-in…");
+    expiry = setTimeout(
+      () => clear("GitHub sign-in timed out. Try again."),
+      20000,
+    );
+    try {
+      const device = await exchange({ action: "start" }, signal);
+      if (signal.aborted) return;
+      clearTimeout(expiry);
+      expiry = setTimeout(
+        () => clear("The GitHub code expired. Start a new scan."),
+        device.expires * 1000,
+      );
+      text("device", device.userCode);
+      el("approval").hidden = false;
+      stage("Approve on GitHub");
+      let interval = device.interval;
+      while (!signal.aborted) {
+        await new Promise((resolve) => setTimeout(resolve, interval * 1000));
+        if (signal.aborted) return;
+        const result = await exchange(
+          { action: "poll", code: device.code },
+          signal,
+        );
+        if (signal.aborted) return;
+        if (result.token) {
+          start({ repo, token: result.token });
+          return;
+        }
+        if (!result.pending) throw new Error();
+        if (result.slow) interval = Math.max(interval + 5, result.interval);
+      }
+    } catch {
+      if (!signal.aborted)
+        clear(
+          "GitHub sign-in didn’t finish. Try again or choose a local folder.",
+        );
+    }
+  }
+  el("signin").onclick = () => {
+    const repo = repository();
+    if (repo) authorize(repo);
+  };
+  el("preview").onclick = () => {
+    const repo = repository();
+    if (repo && mode === "public") start({ repo });
+  };
+  el("direct-preview").onclick = () => {
+    const repo = repository();
+    if (!repo) return;
+    const token = el("token").value.trim();
     el("token").value = "";
-    if (mode === "private" && !/^github_pat_[a-zA-Z0-9_]{22,}$/.test(token)) {
+    if (!/^github_pat_[a-zA-Z0-9_]{22,}$/.test(token)) {
       text("status", "Use a fine-grained GitHub token for this repository.");
       el("token").focus();
       return;
     }
     start({ repo, token });
   };
-  for (const id of ["repo", "token"])
-    el(id).onkeydown = (e) => {
-      if (e.key === "Enter") el("preview").click();
-    };
+  el("token").onkeydown = (e) => {
+    if (e.key === "Enter") el("direct-preview").click();
+  };
+  el("repo").onkeydown = (e) => {
+    if (e.key === "Enter" && mode === "public") el("preview").click();
+  };
 })();

@@ -144,8 +144,10 @@ test(
       const preview = async (name = slug) => {
         await page.click("#private");
         await page.fill("#repo", name);
+        if (!(await page.locator("#token").isVisible()))
+          await page.click("#direct summary");
         await page.fill("#token", marker);
-        await page.click("#preview");
+        await page.click("#direct-preview");
       };
       await preview("example/..");
       await page.getByText(/Enter a GitHub owner/).waitFor();
@@ -193,6 +195,119 @@ test(
       assert.equal(await page.inputValue("#token"), "");
       assert.deepEqual(unexpected, []);
       assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test(
+  "GitHub App confirms in the browser without sending the repo to the relay",
+  { skip: !library },
+  async () => {
+    const { chromium } = await import(pathToFileURL(resolve(library)).href);
+    const browser = await chromium.launch({
+      executablePath:
+        process.env.CHROME ||
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    });
+    try {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      page.setDefaultTimeout(7000);
+      const base = "https://repohunter.dev";
+      const actions = [],
+        unexpected = [];
+      let reads = 0;
+      await context.route("**/*", async (route) => {
+        const r = route.request(),
+          { origin, pathname } = new URL(r.url());
+        if (origin === "https://api.github.com") {
+          reads++;
+          if (
+            r.headers().authorization !== "Bearer fixture" ||
+            !pathname.startsWith("/repos/" + slug + "/")
+          )
+            unexpected.push("invalid GitHub read");
+          const headers = { "Access-Control-Allow-Origin": "*" };
+          if (pathname.endsWith("/commits/HEAD"))
+            return route.fulfill({ body: "a".repeat(40), headers });
+          if (pathname.includes("/trees/"))
+            return route.fulfill({
+              headers,
+              json: {
+                truncated: false,
+                tree: [
+                  {
+                    path: "AGENTS.md",
+                    type: "blob",
+                    mode: "100644",
+                    sha: "b".repeat(40),
+                    size: sample.length,
+                  },
+                ],
+              },
+            });
+          return route.fulfill({ headers, body: sample });
+        }
+        if (origin === base && pathname === "/api/github-device") {
+          const headers = await r.allHeaders();
+          if (
+            headers.origin !== base ||
+            headers.authorization ||
+            headers.cookie ||
+            headers["x-repohunter"] !== "connect"
+          )
+            unexpected.push("invalid exchange headers: " + headers.origin);
+          actions.push(r.postDataJSON());
+          return route.fulfill({
+            json:
+              actions.at(-1).action === "start"
+                ? {
+                    userCode: "TEST-TEST",
+                    code: "fixture",
+                    interval: 0.5,
+                    expires: 30,
+                  }
+                : { token: "fixture" },
+          });
+        }
+        if (
+          origin === base &&
+          /^\/[a-z0-9.\/-]+$/.test(pathname) &&
+          !pathname.includes("..") &&
+          r.method() === "GET"
+        ) {
+          return route.fulfill({
+            path: resolve(
+              "site",
+              pathname === "/connect" ? "connect.html" : pathname.slice(1),
+            ),
+          });
+        }
+        unexpected.push("unexpected request");
+        return route.abort();
+      });
+      await page.goto(base + "/connect#private");
+      for (let i = 0; i < 2; i++) {
+        await page.fill("#repo", slug);
+        await page.click("#signin");
+        await page.locator("#device").waitFor();
+        if (!i) await page.click("#cancel");
+      }
+      await page.locator("#scan").waitFor();
+      assert.equal(reads, 2);
+      await page.click("#scan");
+      await page.getByText("Clear results", { exact: true }).waitFor();
+      assert.equal(reads, 3);
+      assert.equal(await page.locator("#device").textContent(), "");
+      assert.match(await page.innerText("#findings"), /Instruction override/);
+      assert.deepEqual(actions, [
+        { action: "start" },
+        { action: "start" },
+        { action: "poll", code: "fixture" },
+      ]);
+      assert.deepEqual(unexpected, []);
     } finally {
       await browser.close();
     }

@@ -167,7 +167,7 @@ class ConnectPrivacy(unittest.TestCase):
         for name in ("index", "install", "r"):
             self.assertIn('href="/connect', (SITE_DIR / f"{name}.html").read_text())
         page = (SITE_DIR / "connect.html").read_text()
-        self.assertIn("connect-src 'none'", page)
+        self.assertIn("connect-src https://repohunter.dev/api/github-device;", page)
         self.assertIn('name="referrer" content="no-referrer"', page)
         self.assertEqual(re.findall(r'<script[^>]+src="([^"]+)"', page), ["/connect.js"])
         self.assertIn("/scan-worker.js\n  Content-Security-Policy: default-src 'none'; connect-src https://api.github.com",

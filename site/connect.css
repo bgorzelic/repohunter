@@ -239,3 +239,16 @@ article code {
     padding: 12px;
   }
 }
+
+#device {
+  font: 600 25px var(--mono);
+  letter-spacing: 0.08em;
+  margin-right: 20px;
+  user-select: all;
+}
+#access p {
+  font-size: 15px;
+}
+#direct {
+  margin: 10px 0;
+}

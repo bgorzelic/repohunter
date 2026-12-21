@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; worker-src 'self'; connect-src https://repohunter.dev/api/github-device; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Connect GitHub or scan a folder · RepoHunter</title>
@@ -59,9 +59,16 @@
           <label for="repo">GitHub repository</label>
           <input id="repo" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/repository or GitHub URL" maxlength="180">
           <div id="access" hidden>
+            <p>First time? <a href="https://github.com/apps/repohunter-scanner/installations/new" target="_blank" rel="noopener noreferrer">Install RepoHunter Scanner</a> on <strong>Only select repositories</strong>. Choose just this one. The app can read Contents and Metadata on repositories you allow.</p>
+            <p>RepoHunter’s sign-in service briefly handles the access token in memory. It doesn’t save it. Your repository name and files go directly between GitHub and your browser.</p>
+            <button id="signin" class="btn primary">Connect GitHub</button>
+            <p>Clearing this tab ends the scan. The grant can outlast it. <a href="https://github.com/settings/installations" target="_blank" rel="noopener noreferrer">Manage installations</a> or <a href="https://github.com/settings/apps/authorizations" target="_blank" rel="noopener noreferrer">revoke authorization</a> on GitHub.</p>
+            <details id="direct"><summary>Keep the token off RepoHunter’s servers</summary>
             <p>Use a <a href="https://github.com/settings/personal-access-tokens/new?name=RepoHunter+scan&amp;contents=read&amp;expires_in=1" target="_blank" rel="noopener noreferrer">fine-grained GitHub token</a> with a one-day expiry. Choose <strong>Only select repositories</strong>, select this one and give <strong>Contents</strong> read-only access. GitHub includes Metadata. Your browser sends the token directly to GitHub.</p>
             <label for="token">Read-only token for this scan</label>
             <input id="token" type="password" autocomplete="off" spellcheck="false" maxlength="300" placeholder="Fine-grained token">
+            <button id="direct-preview" class="btn ghost">Preview with token</button>
+            </details>
             <p>To skip tokens, download a ZIP from GitHub, unzip it and <a href="#local">choose the folder</a>. You can also <a href="/install#github-app">use the GitHub App in the terminal</a>.</p>
           </div>
           <button id="preview" class="btn primary">Preview files</button>
@@ -76,6 +83,12 @@
     </section>
     <section id="work" hidden>
       <h2 id="stage" tabindex="-1"></h2>
+      <div id="approval" hidden>
+        <p>Enter this code only at <strong>github.com/login/device</strong>. Approve RepoHunter Scanner only if you started this scan. Never share the code.</p>
+        <code id="device"></code>
+        <a class="btn primary" href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">Continue on GitHub</a>
+        <p>Return here after approval. This tab will show your file list automatically.</p>
+      </div>
       <p id="coverage"></p>
       <p id="warning"></p>
       <details id="selection" hidden><summary id="names"></summary><ul id="paths"></ul></details>
