@@ -48,7 +48,7 @@ class TargetTest(unittest.TestCase):
     def test_cli_routes_gitlab_urls_to_the_commands(self):
         with patch.object(rh, "scan_mode", return_value=0) as scan:
             self.assertEqual(0, rh.main(["scan", "https://gitlab.com/group/tool"]))
-        scan.assert_called_once_with("https://gitlab.com/group/tool", as_json=False)
+        scan.assert_called_once_with("https://gitlab.com/group/tool", as_json=False, full=False)
 
 
 class FetchTest(unittest.TestCase):
@@ -121,18 +121,24 @@ class GitLabScanTest(unittest.TestCase):
         def get(endpoint, **_):
             if project_error:
                 raise project_error
-            return {"readme_url": "https://gitlab.com/group/tool/-/blob/main/README.md"}
+            self.assertIn("/repository/commits?", endpoint)
+            return [{"id": "b" * 40}]
 
         def file_text(path, file_path, ref=None, limit=None, strict=False):
+            self.assertEqual(ref, "b" * 40)
             v = files.get(file_path, _http_error(404))
             if isinstance(v, Exception):
                 raise v
             return v[:limit] if limit else v
 
+        def listing(path, ref=None):
+            self.assertEqual(ref, "b" * 40)
+            paths = tree + [n["name"] for n in top if n["type"] == "file"]
+            return {"tree": [{"path": t, "type": "blob"} for t in paths], "truncated": truncated}
+
         with patch.object(rh.GITLAB, "get", get), patch.object(rh.GITLAB, "file_text", file_text), \
-                patch.object(rh.GITLAB, "top_level", lambda p: top), \
-                patch.object(rh.GITLAB, "tree", lambda p: {"tree": [{"path": t, "type": "blob"} for t in tree],
-                                                           "truncated": truncated}), \
+                patch.object(rh.GITLAB, "top_level", lambda p, ref: top), \
+                patch.object(rh.GITLAB, "tree", listing), \
                 patch.object(rh, "gh", side_effect=AssertionError("GitHub must not be called")):
             return rh.safety_scan("gitlab.com/group/tool")
 

@@ -33,8 +33,9 @@ Something not working:               repohunter doctor
 .nf
   repohunter <owner/repo>                same as evaluate
   repohunter evaluate <owner/repo>       full check with a GO / MAYBE / SKIP verdict
-  repohunter scan <owner/repo> [\-\-json]  safety scan only: prompt\-injection, hidden
-                                         text, piped installs, leaked secrets
+  repohunter scan <owner/repo> [\-\-json] [\-\-full]
+                                         scan docs, scripts and agent instructions
+                                         \-\-full reads all eligible files up to 300 KB each
   repohunter plan <owner/repo>           draft an integration plan
   repohunter decide <owner/repo> approve|reject
 

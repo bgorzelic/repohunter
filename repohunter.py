@@ -22,6 +22,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import hashlib
+import http.client
 from html import escape as _html_escape
 import json
 import math
@@ -36,7 +37,7 @@ import urllib.request
 import urllib.error
 import urllib.parse
 
-from repohunter_providers import GITHUB, GitLabProvider
+from repohunter_providers import GITHUB, GitLabProvider, bounded_read
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NOW = int(time.time())
@@ -752,8 +753,11 @@ def scan_text(name, text):
         for m in re.finditer(rx, text):
             if m.group(0) in EXAMPLE_SECRETS:
                 continue  # canonical docs placeholder, not a leak
-            add("high", "leaked secret: " + label, m.group(0)[:12] + "…")
+            add("high", "leaked secret: " + label, "[redacted]")
             break
+    if any(f["kind"].startswith("leaked secret") for f in findings):
+        for f in findings:
+            f["excerpt"] = "[redacted]"
     return findings
 
 
@@ -772,70 +776,13 @@ AGENT_CONFIG_NAMES = (
 AGENT_CONFIG_EXTS = (".md", ".mdx", ".json", ".toml", ".yaml", ".yml", ".txt")
 
 
-def _fetch_agent_config_files(slug, cap=40, max_bytes=300000, gaps=None):
-    """Walk the repo tree for agent-directed instruction files.
-
-    Separate from the top-level pass because these are the highest-risk text in
-    any repo: a human may never read them, but an agent will. Anything that could not be
-    read is appended to `gaps` so the caller can refuse to call the scan clean.
-    """
-    gaps = gaps if gaps is not None else []
-    files = []
-    try:
-        data = gh("/repos/%s/git/trees/HEAD?recursive=1" % slug)
-    except Exception as e:
-        gaps.append("agent instruction file listing failed (%s)"
-                    % ("HTTP %s" % e.code if getattr(e, "code", None) else type(e).__name__))
-        return files
-    tree = data.get("tree") or []
-    if data.get("truncated"):
-        gaps.append("GitHub truncated the repo file tree, so some agent instruction files were not seen")
-    too_big = 0
-    picks = []
-    for node in tree:
-        if node.get("type") != "blob":
-            continue
-        path = node.get("path", "")
-        if not _is_agent_config(path):
-            continue
-        if (node.get("size") or 0) > max_bytes:
-            too_big += 1
-            continue
-        picks.append((node.get("size") or 0, path))
-    if too_big:
-        gaps.append("%d agent instruction file%s too large to read (over %d KB)"
-                    % (too_big, " was" if too_big == 1 else "s were", max_bytes // 1000))
-    # Biggest first: a 38KB command file is likelier to hide something than a stub.
-    picks.sort(reverse=True)
-    if len(picks) > cap:
-        gaps.append("only the largest %d of %d agent instruction files were read" % (cap, len(picks)))
-    failed = cut = 0
-    for _, path in picks[:cap]:
-        try:
-            url = "https://raw.githubusercontent.com/%s/HEAD/%s" % (slug, urllib.parse.quote(path))
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                text = r.read().decode("utf-8", "ignore")
-            cut += len(text) > 200000
-            files.append((path, text[:200000]))
-        except Exception:
-            failed += 1
-    if cut:
-        gaps.append("%d agent instruction file%s cut at 200 KB, so the rest was not scanned"
-                    % (cut, "" if cut == 1 else "s"))
-    if failed:
-        gaps.append("%d of %d agent instruction files could not be downloaded"
-                    % (failed, len(picks[:cap])))
-    return files
-
-
 def _is_agent_config(path):
     low = path.lower()
     base = low.rsplit("/", 1)[-1]
     in_dir = low.startswith(AGENT_CONFIG_PREFIXES) or any(
         ("/" + pre) in ("/" + low) for pre in AGENT_CONFIG_PREFIXES
     )
-    return bool((in_dir or base in AGENT_CONFIG_NAMES) and low.endswith(AGENT_CONFIG_EXTS))
+    return base in AGENT_CONFIG_NAMES or (in_dir and low.endswith(AGENT_CONFIG_EXTS))
 
 
 def _interesting_top_file(name):
@@ -844,101 +791,126 @@ def _interesting_top_file(name):
         "makefile", "dockerfile", "server.json", ".mcp.json", "manifest.json", "setup.py")
 
 
-def _gitlab_agent_config_files(path, cap=40, max_bytes=300000, gaps=None):
-    """GitLab counterpart of _fetch_agent_config_files. The tree carries no sizes, so each file is read up
-    to max_bytes + 1 and anything longer counts as too large, exactly like an oversized GitHub blob."""
-    gaps = gaps if gaps is not None else []
-    files = []
+def _scan_revision(path, gitlab):
+    if gitlab:
+        commits = GITLAB.get("/projects/%s/repository/commits?per_page=1" % GITLAB.project_id(path))
+        ref = commits[0]["id"]
+    else:
+        ref = gh("/repos/%s/commits/HEAD" % path)["sha"]
+    if not re.fullmatch(r"[0-9a-f]{40}", ref):
+        raise ValueError("missing commit ID")
+    return ref
+
+
+def _scan_candidates(path, gitlab, commit, gaps):
+    """Use one immutable inventory for both passes, even on paginated GitLab trees."""
     try:
-        data = GITLAB.tree(path)
+        data = GITLAB.tree(path, ref=commit) if gitlab else gh(
+            "/repos/%s/git/trees/%s?recursive=1" % (path, commit))
+        if data.get("truncated"):
+            gaps.append("GitLab file tree listing stopped at its page limit" if gitlab else
+                        "GitHub truncated the repo file tree")
+        inventory = {n["path"]: n.get("size") or 0 for n in data["tree"] if n.get("type") == "blob"}
+        if not data.get("truncated"):
+            return inventory
     except Exception as e:
-        gaps.append("agent instruction file listing failed (%s)"
-                    % ("HTTP %s" % e.code if getattr(e, "code", None) else type(e).__name__))
-        return files
-    if data.get("truncated"):
-        gaps.append("GitLab file tree listing stopped at its page limit, so some agent instruction files "
-                    "were not seen")
-    picks = sorted(n["path"] for n in data.get("tree") or []
-                   if n.get("type") == "blob" and _is_agent_config(n.get("path", "")))
-    if len(picks) > cap:
-        gaps.append("only %d of %d agent instruction files were read" % (cap, len(picks)))
-    failed = too_big = 0
-    for file_path in picks[:cap]:
-        try:
-            text = GITLAB.file_text(path, file_path, limit=max_bytes + 1, strict=True)
-        except Exception:
-            failed += 1
+        reason = "HTTP %s" % e.code if isinstance(e, urllib.error.HTTPError) else type(e).__name__
+        gaps.append("file listing failed (%s)" % reason)
+        inventory = {}
+    # A failed recursive listing should not suppress readable top-level evidence.
+    try:
+        rows = GITLAB.top_level(path, ref=commit) if gitlab else gh("/repos/%s/contents/?ref=%s" % (path, commit))
+        inventory.update({n["name"]: n.get("size") or 0 for n in rows if n.get("type") == "file"})
+    except Exception:
+        gaps.append("root listing unavailable")
+    return inventory
+
+
+def _scan_read(path, gitlab, commit, name):
+    if gitlab:
+        return GITLAB.file_text(path, name, ref=commit, limit=300001, strict=True)
+    if GHTOK:
+        endpoint = "/repos/%s/contents/%s?ref=%s" % (path, urllib.parse.quote(name), commit)
+        with GITHUB.open(endpoint, ua=UA, token=GHTOK, accept="application/vnd.github.raw+json") as r:
+            return bounded_read(r, 300001).decode("utf-8", "strict")
+    url = "https://raw.githubusercontent.com/%s/%s/%s" % (path, commit, urllib.parse.quote(name))
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return bounded_read(r, 300001).decode("utf-8", "strict")
+
+
+def _scan_files(path, gitlab, commit, full, gaps, omitted):
+    inventory = _scan_candidates(path, gitlab, commit, gaps)
+    agents, docs = [], []
+    for name, size in inventory.items():
+        agent = _is_agent_config(name)
+        doc = ("/" not in name and _interesting_top_file(name)) or re.fullmatch(
+            r"(?:(?:\.github|docs)/)?readme(?:\.[^/]+)?", name, re.I)
+        if size > 300000 and (agent or doc):
+            omitted.append({"path": name, "reason": "too large to read"})
             continue
-        if len(text.encode("utf-8")) > max_bytes:
-            too_big += 1
-            continue
-        files.append((file_path, text[:200000]))
-    if too_big:
-        gaps.append("%d agent instruction file%s too large to read (over %d KB)"
-                    % (too_big, " was" if too_big == 1 else "s were", max_bytes // 1000))
-    if failed:
-        gaps.append("%d of %d agent instruction files could not be downloaded"
-                    % (failed, len(picks[:cap])))
-    return files
-
-
-def _gitlab_text_files(path, cap=8, max_bytes=300000):
-    """README + top-level docs/scripts/manifests from a GitLab project. Best-effort, like the GitHub pass."""
-    files = []
-    try:
-        readme = GITLAB._readme_path(GITLAB.get("/projects/%s" % GITLAB.project_id(path)))
-        if readme:
-            files.append((readme, GITLAB.file_text(path, readme, limit=200000, strict=True)))
-    except Exception:
-        pass
-    try:
-        names = {n.lower() for n, _ in files}
-        for it in GITLAB.top_level(path):
-            n = it.get("name", "")
-            if len(files) >= cap:
-                break
-            if it.get("type") != "file" or not _interesting_top_file(n) or n.lower() in names:
-                continue
+        if agent:
+            agents.append(name)
+        if doc:
+            docs.append(name)
+    docs.sort(key=lambda n: (n.lower() not in ("readme", "readme.md"), n))
+    agents.sort(reverse=not gitlab, key=lambda n: (inventory[n], n))
+    # A root instruction file can qualify in both passes. Read it exactly once.
+    chosen = set(docs[:8] + agents[:40])
+    if not full:
+        omitted.extend({"path": n, "reason": "file limit"} for n in sorted(set(docs + agents) - chosen))
+    seen = set()
+    for names, limit, category in [(agents, 40, "agent instruction"), (docs, 8, "documentation and script")]:
+        selected = [n for n in (names if full else names[:limit]) if n not in seen]
+        seen.update(selected)
+        if not full and any(n not in chosen for n in names):
+            gaps.append("only %d of %d %s files selected" %
+                        (sum(n in chosen for n in names), len(names), category))
+        failed = 0
+        for name in selected:
             try:
-                text = GITLAB.file_text(path, it.get("path") or n, limit=max_bytes + 1, strict=True)
-            except Exception:
+                text = _scan_read(path, gitlab, commit, name)
+            except (OSError, ValueError, http.client.HTTPException):
+                failed += 1
+                omitted.append({"path": name, "reason": "download or decoding failed"})
                 continue
-            if len(text.encode("utf-8")) <= max_bytes:
-                files.append((n, text[:200000]))
-    except Exception:
-        pass
-    return files
+            received = len(text.encode("utf-8"))
+            if inventory[name] and received != inventory[name]:
+                failed += 1
+                omitted.append({"path": name, "reason": "size mismatch"})
+                continue
+            if received > 300000:
+                omitted.append({"path": name, "reason": "too large to read"})
+                continue
+            if not full and len(text) > 200000:
+                omitted.append({"path": name, "reason": "cut at 200000 characters"})
+                text = text[:200000]
+            yield name, text
+        if failed:
+            gaps.append("%d of %d %s files could not be downloaded" % (failed, len(selected), category))
+    for reason in ("too large to read", "cut at 200000 characters"):
+        count = sum(o["reason"] == reason for o in omitted)
+        if count:
+            gaps.append("%d file(s) %s" % (count, reason))
 
 
-def _fetch_text_files(slug, cap=8):
-    """README + top-level docs/scripts/manifests, size-capped. Best-effort."""
-    import base64
-    files = []
-    try:
-        rd = gh("/repos/%s/readme" % slug)
-        files.append((rd.get("name", "README"),
-                      base64.b64decode(rd.get("content") or b"").decode("utf-8", "ignore")[:200000]))
-    except Exception:
-        pass
-    try:
-        names = {n.lower() for n, _ in files}
-        for it in gh("/repos/%s/contents/" % slug):
-            n = it.get("name", "")
-            if len(files) >= cap:
-                break
-            interesting = _interesting_top_file(n)
-            if it.get("type") != "file" or not interesting or n.lower() in names \
-                    or (it.get("size") or 0) > 300000 or not it.get("download_url"):
-                continue
-            try:
-                req = urllib.request.Request(it["download_url"], headers={"User-Agent": UA})
-                with urllib.request.urlopen(req, timeout=20) as r:
-                    files.append((n, r.read().decode("utf-8", "ignore")[:200000]))
-            except Exception:
-                pass
-    except Exception:
-        pass
-    return files
+def _installer_key(name, text):
+    """Only group an unambiguous, literal install example in prose. Never fetch its URL."""
+    matches = list(re.finditer(PIPE_SH, text))
+    if len(matches) != 1:
+        return None
+    m = matches[0]
+    line = text[text.rfind("\n", 0, m.start()) + 1:].split("\n", 1)[0].strip()
+    if name.lower().endswith((".sh", ".bash")):
+        if not line.startswith("# Usage: "):
+            return None
+        line = line[len("# Usage: "):]
+    elif not name.lower().endswith((".md", ".mdx", ".txt")):
+        return None
+    if line != m.group() or not re.fullmatch(
+            r"(?:curl|wget)(?: +-[a-zA-Z]+)* +https://[a-zA-Z0-9./_:-]+ *\| *(?:sudo +)?(?:ba|z)?sh", line):
+        return None
+    return re.sub(r"(https://raw\.githubusercontent\.com/[^/ ]+/[^/ ]+/)refs/heads/", r"\1", line)
 
 
 def _why_unread(slug):
@@ -972,38 +944,45 @@ def _why_unread(slug):
             "Set GITHUB_TOKEN and re-run.")
 
 
-def safety_scan(slug):
+def safety_scan(slug, full=False):
     provider, path = _target(slug)
     gitlab = provider is GITLAB
-    files = _gitlab_text_files(path) if gitlab else _fetch_text_files(slug)
-    seen = {n for n, _ in files}
-    gaps = []
-    agent_files = _gitlab_agent_config_files(path, gaps=gaps) if gitlab else \
-        _fetch_agent_config_files(slug, gaps=gaps)
-    for name, text in agent_files:
-        if name not in seen:
-            files.append((name, text))
-    findings = []
-    for name, text in files:
-        findings.extend(scan_text(name, text))
-    sevs = [f["severity"] for f in findings]
-    level = "high" if "high" in sevs else "medium" if "medium" in sevs else \
-        "low" if findings else "clean"
-    risk = min(100, sum({"high": 40, "medium": 15, "low": 5}[s] for s in sevs))
-    if not files:
-        # Nothing was fetched — almost always a GitHub 403/404 (unauthenticated rate limit),
-        # not a repo with no text in it. Reporting "clean" here is a FALSE clean, so don't.
-        return {"level": "unknown", "risk": 0, "findings": [], "files_scanned": 0,
-                "complete": False, "gaps": gaps, "note": _why_unread(slug)}
-    note = ("Heuristic risk assessment, not a certification — a clean scan means these "
-            "checks found nothing, not that the repo is safe.")
-    if gaps:
-        # Reading some files is not reading all of them: never report "clean" over unread files.
-        if level == "clean":
-            level = "unknown"
+    gaps, omitted, findings = [], [], []
+    groups = {}
+    files_scanned = 0
+    try:
+        commit = _scan_revision(path, gitlab)
+    except (OSError, ValueError, TypeError, IndexError, KeyError, http.client.HTTPException):
+        commit = None
+        gaps.append("could not resolve a commit")
+    if commit:
+        for name, text in _scan_files(path, gitlab, commit, full, gaps, omitted):
+            files_scanned += 1
+            for f in scan_text(name, text):
+                key = None
+                if f.get("kind", "").startswith("piped shell"):
+                    key = _installer_key(name, text)
+                    f["line"] = text.count("\n", 0, re.search(PIPE_SH, text).start()) + 1
+                f["group"] = groups.setdefault(key or len(findings), len(groups) + 1)
+                findings.append(f)
+    weights = {"high": 40, "medium": 15, "low": 5}
+    unique = {f["group"]: weights[f["severity"]] for f in findings}
+    level = max((f["severity"] for f in findings), key=weights.get, default="clean")
+    complete = bool(files_scanned) and not gaps and not omitted
+    note = "Heuristic assessment of selected text files. A scan cannot certify safety."
+    if not files_scanned:
+        note = _why_unread(slug)
+        if gaps:
+            note += " " + "; ".join(gaps)
+    elif not complete:
         note = "Scan incomplete (%s). This is NOT a clean result. %s" % ("; ".join(gaps), note)
-    return {"level": level, "risk": risk, "findings": findings[:40], "files_scanned": len(files),
-            "complete": not gaps, "gaps": gaps, "note": note}
+    if not complete and level == "clean":
+        level = "unknown"
+    return {"level": level, "risk": min(100, sum(weights[f["severity"]] for f in findings)),
+            "distinct_risk": min(100, sum(unique.values())), "concerns": len(groups),
+            "commit": commit, "mode": "full" if full else "quick", "omitted": omitted,
+            "findings": findings, "files_scanned": files_scanned,
+            "complete": complete, "gaps": gaps, "note": note}
 
 
 # ── License / resale gate ────────────────────────────────────────────────────
@@ -1499,18 +1478,31 @@ def plan_mode(slug):
     print("planned %s" % rid); return 0
 
 
-def scan_mode(slug, as_json=False):
+def _display_path(name):
+    return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in name)
+
+
+def scan_mode(slug, as_json=False, full=False):
     slug = _repo_slug(slug)
-    s = safety_scan(slug)
+    s = safety_scan(slug, full=full)
     if as_json:
         print(json.dumps({"repo": slug, **s}, indent=2)); return 0
     icon = {"clean": "✓", "low": "·", "medium": "⚠", "high": "✗",
             "unknown": "?"}[s["level"]]
-    print("%s %s — %s risk (%d/100), %d file(s) scanned" % (
-        icon, slug, s["level"].upper(), s["risk"], s["files_scanned"]))
+    print("%s %s — %s risk · %d file(s) scanned · %s" % (
+        icon, _display_path(slug), s["level"].upper(), s["files_scanned"], s["commit"] or "revision unavailable"))
+    if s["files_scanned"]:
+        print("  Grouped concerns %d (%d/100) · Raw findings %d (%d/100)" % (
+            s["concerns"], s["distinct_risk"], len(s["findings"]), s["risk"]))
+    if s["complete"]:
+        print("  All eligible files scanned.")
     for f in s["findings"]:
-        print("  [%s] %s — %s%s" % (f["severity"], f["file"], f["kind"],
-                                    ("  ›› " + f["excerpt"]) if f["excerpt"] else ""))
+        location = _display_path(f["file"]) + (":%d" % f["line"] if "line" in f else "")
+        print("  #%d [%s] %s — %s" % (f["group"], f["severity"], location, f["kind"]))
+    for item in s["omitted"]:
+        print("  Incomplete · %s — %s" % (_display_path(item["path"]), item["reason"]))
+    if not full and any(o["reason"] == "file limit" or o["reason"].startswith("cut") for o in s["omitted"]):
+        print("  Retry with --full to include all eligible files.")
     print("  (%s)" % s["note"])
     return 0
 
@@ -1870,8 +1862,9 @@ A repo is written owner/name, or paste its GitHub or gitlab.com link.
 CHECK A REPO
   repohunter <owner/repo>                same as evaluate
   repohunter evaluate <owner/repo>       full check with a GO / MAYBE / SKIP verdict
-  repohunter scan <owner/repo> [--json]  safety scan only: prompt-injection, hidden
-                                         text, piped installs, leaked secrets
+  repohunter scan <owner/repo> [--json] [--full]
+                                         scan docs, scripts and agent instructions
+                                         --full reads all eligible files up to 300 KB each
   repohunter plan <owner/repo>           draft an integration plan
   repohunter decide <owner/repo> approve|reject
 
@@ -2090,6 +2083,13 @@ def main(argv=None):
             sys.stderr.write("error: unknown profile '%s'. Known profiles: %s\n" % (want, known))
             return 2
 
+    if cmd == "scan" and a:
+        options = ("--full", "--json")
+        targets = [v for v in a if v not in options]
+        if len(targets) != 1 or targets[0].startswith("-"):
+            sys.stderr.write("Usage: repohunter scan <owner/repo> [--full] [--json]\n")
+            return 2
+        a = targets + [v for v in a if v in options]
     needs = {"evaluate": 1, "plan": 1, "ingest-video": 1, "decide": 2, "scan": 1, "trending": 0, "report": 0}
     if cmd in needs and len(a) < needs[cmd]:
         line = next((l.strip() for l in USAGE.splitlines() if l.strip().startswith("repohunter " + cmd)), "")
@@ -2102,7 +2102,7 @@ def main(argv=None):
         return 2
     fn = {"evaluate": lambda: evaluate(a[0]), "plan": lambda: plan_mode(a[0]),
           "decide": lambda: decide_mode(a[0], a[1]), "ingest-video": lambda: ingest_video(a[0]),
-          "scan": lambda: scan_mode(a[0], as_json="--json" in a),
+          "scan": lambda: scan_mode(a[0], as_json="--json" in a, full="--full" in a),
           "trending": lambda: trending_mode(a), "report": lambda: report_mode(a),
           "serve": serve, "refresh": refresh, "profiles": profiles_mode}.get(cmd)
     if fn is None:

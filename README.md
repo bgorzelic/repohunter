@@ -39,7 +39,7 @@ The [comparison guide](docs/explorer.md#visual-differences-between-two-maps) exp
 [Open the sample report](https://repohunter.dev/explorer/#diligence) or make one for your own Git checkout.
 
 ```sh
-uvx --from repohunter==0.8.1 repohunter diligence --repo . -o review.html
+uvx --from repohunter==0.8.2 repohunter diligence --repo . -o review.html
 ```
 
 Open the file locally. Read the executive brief, jump from an import hotspot into the 3-D map, and prepare a scoped task for a developer. Choose **Download HTML** for the script-free brief or **Print / PDF** to save a printable copy. Inspect paths, identifiers and metadata before sharing. See [what the report measures](docs/explorer.md#code-due-diligence).
@@ -139,13 +139,17 @@ _(An automated builder that runs the plan and opens the PR for you is on the roa
 **Fastest — no clone, one command:**
 
 ```bash
-uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.1 repohunter scan <owner/repo>
+uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.2 repohunter scan <owner/repo>
 ```
+
+Add `--full` to read every eligible top-level document, script, manifest, README and agent instruction file in the returned tree. Add `--json` for machine-readable evidence. Both modes pin downloads to one commit. Quick mode selects up to eight documents and forty instruction files, reading at most 200,000 characters each. Both modes skip files over 300,000 bytes. Check `complete`, `gaps` and `omitted` for provider limits, unreadable files and missing paths. Full scans can take longer and use additional API quota.
+
+The scanner counts one finding per rule and severity per file. High adds 40 points, medium 15 and low 5. Both totals stop at 100. The original `risk` counts every finding. The grouped `distinct_risk` counts each group once. Four matching medium installation examples score 60 raw and 15 grouped. Severity still follows the highest finding. Grouping compares simple standalone HTTPS installer commands in documentation and shell usage comments, treating GitHub raw branch spellings with and without `refs/heads/` alike. It neither fetches nor executes the referenced installer and cannot establish identical content or safety.
 
 **To keep using it — install it properly:**
 
 ```bash
-uv tool install git+https://github.com/bgorzelic/repohunter@v0.8.1   # or: pipx install git+https://...
+uv tool install git+https://github.com/bgorzelic/repohunter@v0.8.2   # or: pipx install git+https://...
 repohunter profiles                                            # confirm it's on your PATH
 ```
 
@@ -182,7 +186,7 @@ the full list. A repo on its own is enough — `repohunter fastapi/fastapi` runs
 ```
 repohunter                            quick start: the four things to try first
 repohunter <owner/repo>               same as evaluate (a GitHub link works too)
-repohunter scan <owner/repo>          safety scan only — prompt-injection, hidden text, leaked secrets
+repohunter scan <owner/repo> [--full] safety scan only — prompt-injection, hidden text, leaked secrets
 repohunter evaluate <owner/repo>      deep-evaluate: dossier + GO/MAYBE/SKIP
 repohunter plan <owner/repo>          draft an integration plan
 repohunter decide <owner/repo> approve|reject
@@ -198,7 +202,7 @@ Add `--profile <name>` to any command to evaluate against a different configured
 `config.json` to switch between what you're juggling.
 
 **As an MCP server or Claude Code plugin, instead of the CLI:** see
-[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.1 repohunter-mcp`, or `/plugin install repohunter` in
+[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.2 repohunter-mcp`, or `/plugin install repohunter` in
 Claude Code. Same engine, wired into your agent instead of your terminal.
 
 ## Explore any local repository in 3-D
@@ -217,7 +221,7 @@ repohunter explore
 ```
 
 One command: it maps the Git checkout you are in, picks a free local port, and opens your browser.
-Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.1 repohunter explore`.
+Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.2 repohunter explore`.
 Use `--repo PATH` for another checkout and `--no-open` to skip the browser. It serves on loopback only.
 
 For a public repository, run `repohunter explore --github https://github.com/bgorzelic/repohunter`

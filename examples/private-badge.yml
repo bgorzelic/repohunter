@@ -22,7 +22,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           python3 -m venv badge-env
-          badge-env/bin/pip install --no-deps repohunter==0.8.1
+          badge-env/bin/pip install --no-deps repohunter==0.8.2
           badge-env/bin/repohunter badge --repo "$GITHUB_WORKSPACE" -o badge.svg
       - name: Commit only the generated badge
         env:
