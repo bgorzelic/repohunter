@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.9.0, 2026-12-21. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.9.1, 2026-12-21. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Code due diligence
 

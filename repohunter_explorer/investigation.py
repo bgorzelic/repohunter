@@ -1,4 +1,4 @@
-"""RepoHunter v0.9.0: coordinate independent reviewers over a fixed, untrusted evidence set."""
+"""RepoHunter v0.9.1: coordinate independent reviewers over a fixed, untrusted evidence set."""
 import copy
 from .choice import choose, QUESTIONS, PROVIDERS
 import json
