@@ -6,7 +6,7 @@ When to use it: before writing a feature that open source may already provide, b
 
 ## Private repositories
 
-Use https://repohunter.dev/r#private for a one-request GitHub metadata lookup or run repohunter diligence --repo . -o review.html locally. Never paste credentials into a prompt. Use repohunter badge --repo . -o badge.svg for a static README badge.
+Use https://repohunter.dev/r#private for a one-request GitHub metadata lookup or run repohunter diligence --repo . -o review.html locally. For a limited disclosure, open Due diligence, select Buyer brief and approve the preview. Keep the original interactive report private. Never paste credentials into a prompt. Use repohunter badge --repo . -o badge.svg for a static README badge.
 
 Open https://repohunter.dev/compare?a=owner/name&b=owner/name to compare up to three public GitHub repositories side by side, and https://repohunter.dev/trending?topic=agents for recently active projects with a verdict each. Both read public GitHub metadata in the browser and are a heuristic read, not a security audit.
 
@@ -20,11 +20,11 @@ Review recommendations and download a scoped AI assignment at https://repohunter
 
 ## Install
 
-- Claude Code (MCP server): `claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.9.2 repohunter-mcp`
+- Claude Code (MCP server): `claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.10.0 repohunter-mcp`
 - Claude Code (plugin: server plus the skill that tells the agent when to use it): `/plugin marketplace add bgorzelic/repohunter` then `/plugin install repohunter`
-- Codex: `codex mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.9.2 repohunter-mcp`
-- Any MCP client (Cursor, VS Code, Claude Desktop, Windsurf, Zed, Cline): stdio server, command `uvx`, args `["--from", "git+https://github.com/bgorzelic/repohunter@v0.9.2", "repohunter-mcp"]`
-- CLI, no install: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.9.2 repohunter scan rtk-ai/rtk` (swap in any owner/repo or GitHub URL)
+- Codex: `codex mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.10.0 repohunter-mcp`
+- Any MCP client (Cursor, VS Code, Claude Desktop, Windsurf, Zed, Cline): stdio server, command `uvx`, args `["--from", "git+https://github.com/bgorzelic/repohunter@v0.10.0", "repohunter-mcp"]`
+- CLI, no install: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.10.0 repohunter scan rtk-ai/rtk` (swap in any owner/repo or GitHub URL)
 
 Requires [uv](https://docs.astral.sh/uv/). Not yet published on PyPI. An optional `GITHUB_TOKEN` raises rate limits; it stays on the user's machine.
 

@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from importlib import resources
+from importlib import metadata, resources
 import json
 import os
 from pathlib import Path
@@ -55,6 +55,17 @@ MAX_COMMITS = 50_000
 BLAME_HEADER = re.compile(r'^([0-9a-f]{40}) \d+ \d+ (\d+)$')
 
 DIGEST_VERSION = 2  # 1 hashed (path, sha256) pairs only, so a parser change kept the same digest.
+
+
+def _scanner_version():
+    """An unrelated installed package may shadow the source checkout."""
+    try:
+        dist = metadata.distribution("repohunter")
+    except metadata.PackageNotFoundError:
+        return None
+    if Path(dist.locate_file("repohunter_explorer/__init__.py")).resolve() == Path(__file__).resolve():
+        return dist.version
+    return None
 
 
 def _analyzer_id():
@@ -563,6 +574,7 @@ def build_map(root, *, reuse=False, review_inputs=None):
     graph = {'schema': 'repohunter.map.v1', 'repository': root.name,
             'snapshot': {'head': head, 'digest': fingerprint,
                          'digest_version': DIGEST_VERSION, 'analyzer': analyzer,
+                         'scanner_version': _scanner_version(),
                          'state': 'modified' if changed - {''} or any(n['modified'] for n in nodes) else 'clean',
                          'observed_at': datetime.now(timezone.utc).isoformat()},
             'nodes': nodes, 'edges': edges, 'excluded': excluded,
@@ -612,7 +624,7 @@ SECURITY_POLICY = ("default-src 'self'; connect-src 'self'; script-src 'self'; s
                    "base-uri 'none'; form-action 'none'")
 
 
-VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'review.js', 'metrics.js', 'diligence.js', 'investigation.js')
+VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'review.js', 'metrics.js', 'buyer.js', 'diligence.js', 'investigation.js')
 
 
 def export_map(graph, destination):

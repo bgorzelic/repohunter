@@ -5,6 +5,12 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
+### Added
+- Preview a seller-selected buyer brief in Due diligence and approve a script-free local copy with grouped counts and visible omissions. The existing full export is labeled Private HTML.
+- Follow a possible indirect test through a caller in Improvements. Direct test counts and agent permissions stay unchanged.
+
 ## [0.9.2] - 2026-12-21
 
 ### Fixed

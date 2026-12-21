@@ -13,16 +13,53 @@ function recommendImprovements(graph) {
   }
   // Static demos without annotations: derive direct links from edges (mocks are not imports).
   const derived = new Map();
+  // Keep direct counts untouched. Only suggest a test via two distinct
+  // value imports, excluding mock overrides and circular dependencies.
+  const values = new Map(),
+    mocks = new Map();
+  const kinds = new Set(["import", "require", "dynamic-import", "re-export"]);
   const edges = graph && Array.isArray(graph.edges) ? graph.edges : [];
   for (const e of edges) {
-    if (!e || e.kind === "mock" || e.source === e.target) continue;
+    if (!e || e.source === e.target) continue;
     if (!byId.has(e.source) || !byId.has(e.target)) continue;
+    if (e.kind === "mock") {
+      if (!mocks.has(e.target)) mocks.set(e.target, new Set());
+      mocks.get(e.target).add(e.source);
+      continue;
+    }
+    if (kinds.has(e.kind ?? "import") && !e.type_only) {
+      if (!values.has(e.target)) values.set(e.target, new Set());
+      values.get(e.target).add(e.source);
+    }
     if (!derived.has(e.source))
       derived.set(e.source, { importers: new Set(), dependencies: new Set() });
     if (!derived.has(e.target))
       derived.set(e.target, { importers: new Set(), dependencies: new Set() });
     derived.get(e.source).dependencies.add(e.target);
     derived.get(e.target).importers.add(e.source);
+  }
+  const eligible = (from, to) =>
+    !mocks.get(to)?.has(from) && !values.get(from)?.has(to);
+  function indirectTest(target) {
+    for (const via of [...(values.get(target) ?? [])].sort()) {
+      if (
+        !eligible(via, target) ||
+        !byId.get(via).role ||
+        byId.get(via).role === "tests"
+      )
+        continue;
+      for (const test of [...(values.get(via) ?? [])].sort()) {
+        if (
+          test !== target &&
+          byId.get(test).role === "tests" &&
+          eligible(test, via) &&
+          eligible(test, target) &&
+          !values.get(target).has(test)
+        )
+          return [test, via, target].join(" → ");
+      }
+    }
+    return null;
   }
   const list = (v) =>
     Array.isArray(v) ? v.filter((p) => typeof p === "string") : [];
@@ -75,6 +112,21 @@ function recommendImprovements(graph) {
         check:
           "Name the test that exercises the behavior. Verify that it catches a deliberate failure in a disposable copy.",
       };
+      const chain = indirectTest(path);
+      if (chain) {
+        rec.title = "Check a possible indirect test";
+        rec.impact =
+          chain +
+          ". Check whether this test exercises the behavior. The map only shows imports.";
+        rec.evidence +=
+          " Possible indirect test: " +
+          chain +
+          ". Static imports cannot establish execution or coverage.";
+        rec.fix =
+          "If the test is outside your scope, stop and request permission. If authorized, inspect its assertions and mocks before adding another test.";
+        rec.check =
+          "Run the test only if permitted. Record the revision and behavior it checked, or mark execution unverified.";
+      }
     } else if (d && d.imports_changed === true) {
       const changed = dependencies.filter((p) => {
         const dep = byId.get(p);

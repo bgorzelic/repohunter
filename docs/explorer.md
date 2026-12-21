@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.9.2, 2026-12-21. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.10.0, 2026-12-21. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Code due diligence
 
@@ -18,7 +18,15 @@ Use one source and a new .html path. The public option downloads a temporary sha
 - **License evidence** checks included tracked source files for comment-style SPDX identifiers in the first 40 lines. Complex or unknown identifiers stay unresolved. Text cues in a root LICENSE or LICENSE.md can suggest MIT, Apache-2.0 or BSD-3-Clause. Read the complete terms, dependencies and notices independently. Modified terms and unconventional headers can be missed.
 - **Origin** summarizes declarations from scanned commits. Markers cannot establish who wrote a line. Load another map in Compare before opening the report to see identical nonempty files. Use --reuse on both maps for candidate partial matches. Shared templates can match, and direction is unknown.
 - **Developer evidence** counts unique directed file pairs separately from resolved source-to-target references. One statement can create several references. Unresolved import records cover JS/TS. Python separately records the first top-level name for import statements with no local match, including standard library imports. Self and mock edges are excluded. Each cyclic group is a strongly connected component with at least two files. The test review lists parsed engine, tooling and interface files over 100 lines with known analysis and no direct test imports. Indirect tests can exist. Run the tests to determine actual coverage.
-- **Export** saves a script-free HTML brief including comparison paths and current decisions. Print to PDF from the browser. Review all exports before sharing. The interactive file also contains the map, including paths, hashes and identifiers. No source bodies are embedded.
+- **Private HTML** saves a script-free HTML brief including comparison paths and current decisions. Print to PDF from the browser. Review all exports before sharing. The interactive file also contains the map, including paths, hashes and identifiers. No source bodies are embedded.
+
+### Prepare a buyer brief
+
+Open **Due diligence → Buyer brief** in a current viewer. Select at least one category. Read the complete preview, including the disclosure limits, approve it and choose **Download buyer brief**. Changing a selection clears approval. Cancel or press Escape to leave without downloading. Open the downloaded file separately to print it. The interactive map, private HTML and original print view contain private evidence.
+
+The script-free file describes only the current map. It always includes preparation and scan dates in UTC, the reported scanner version and working tree state, known gaps, withheld categories and evidence limits. Missing or unmatched version metadata is shown as unknown. Dates and status come from the snapshot and cannot verify its freshness. A stale or unsigned file can be altered. Ask the seller to show a current scan and demonstrate the behavior.
+
+Optional categories are mapped files, cyclic groups and the test review count defined above. Counts are grouped into under 5 (including zero), 5–19, 20–99, 100–499 and 500+. Unknown means insufficient evidence. No repository identifiers, file paths, source, comparison data, custom labels, individual results, raw graphs or interactive scripts are included. Even ranges can be identifying. The download stays local until you share it and any recipient can keep a copy.
 
 ## Private workflows
 
@@ -501,6 +509,10 @@ observed incoming import, inspect a test file without claiming coverage, and end
 
 1. Open **Improvements** in the header. Search by file or topic. Each suggestion explains a
    possible impact, the evidence behind it, a next step and an acceptance check.
+   For a file with no direct test import, a possible indirect test can appear as test → caller → file.
+   This is one deterministic lead from two observed value imports. The viewer ignores mock overrides,
+   type-only links and loops within the chain. Follow the assertions and run the test to check behavior.
+   The suggestion changes neither direct test counts nor allowed editing paths.
 2. **Show on map** clears filters and focuses the file and its direct neighbors. **AI task** in
    the inspector also works for files with no automatic suggestion.
 3. Choose **Plan fix** or **Defer**. Decisions use session storage per repository, commit and map

@@ -157,3 +157,67 @@ test("unannotated static demo graphs fall back to edges, ignoring mocks", () => 
     ["highly-connected:h.ts"],
   );
 });
+
+function indirect(extra = [], first = {}, second = {}) {
+  const edge = (source, target, overrides) => ({
+    source,
+    target,
+    kind: "import",
+    ...overrides,
+  });
+  const nodes = ["core", "caller", "spec", "other"].map((id) => ({
+    id,
+    role: id === "spec" ? "tests" : "engine",
+    decisions: dec(
+      id === "core" ? { untested_hotspot: true, importers: ["caller"] } : {},
+    ),
+  }));
+  return {
+    nodes,
+    edges: [
+      edge("spec", "caller", first),
+      edge("caller", "core", second),
+      ...extra,
+    ],
+  };
+}
+
+test("one deterministic two-hop lead preserves the direct evidence and scope", () => {
+  const suggest = load();
+  const g = indirect([{ source: "spec", target: "caller" }]);
+  g.nodes.push({ id: "z", role: "tests" });
+  g.edges.push({ source: "z", target: "caller", kind: "require" });
+  const before = JSON.stringify(g);
+  const [item] = suggest(g);
+  assert.match(item.evidence, /spec → caller → core/);
+  assert.match(item.fix, /outside your scope, stop and request permission/);
+  assert.match(item.check, /only if permitted/);
+  assert.match(item.evidence, /No qualifying direct test import/);
+  assert.match(item.evidence, /cannot establish execution or coverage/);
+  assert.equal(item.kind, "untested-importers");
+  assert.equal(JSON.stringify(g), before);
+  assert.deepEqual(
+    suggest({ nodes: g.nodes.reverse(), edges: g.edges.reverse() }),
+    [item],
+  );
+});
+
+test("no lead for mocked, type-only, disconnected, self or cyclic links", () => {
+  const suggest = load();
+  const mock = (source, target) => ({ source, target, kind: "mock" });
+  for (const g of [
+    indirect([mock("spec", "core")]),
+    indirect([mock("spec", "caller")]),
+    indirect([mock("caller", "core")]),
+    indirect([], { type_only: true }),
+    indirect([], {}, { type_only: true }),
+    indirect([], { source: "other" }),
+    indirect([], { target: "spec" }),
+    indirect([], { source: "core" }),
+    indirect([{ source: "core", target: "caller" }]),
+    indirect([{ source: "caller", target: "spec" }]),
+    indirect([], { kind: "unknown" }),
+    indirect([], {}, { source: "other" }),
+  ])
+    assert.doesNotMatch(suggest(g)[0].evidence, /→/);
+});

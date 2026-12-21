@@ -90,7 +90,7 @@ class PublicExplorer(unittest.TestCase):
     def test_public_demo_uses_native_assets(self) -> None:
         demo = SITE_DIR / "explorer"
         native = ROOT / "repohunter_explorer" / "static"
-        for name in ("app.js", "style.css", "review.js", "recommend.js", "assignment.js", "metrics.js", "diligence.js", "investigation.js"):
+        for name in ("app.js", "style.css", "review.js", "recommend.js", "assignment.js", "metrics.js", "buyer.js", "diligence.js", "investigation.js"):
             self.assertEqual((demo / name).read_bytes(), (native / name).read_bytes())
         graph = json.loads((demo / "api" / "map.json").read_text())
         self.assertEqual(graph["schema"], "repohunter.map.v1")
