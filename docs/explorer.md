@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.10.0, 2026-12-21. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.11.0, 2026-12-21. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Code due diligence
 
@@ -504,6 +504,16 @@ to share; review it before exposing it even to another local agent.
 
 For the first recorded demonstration, show the snapshot identity, select the MCP module, follow an
 observed incoming import, inspect a test file without claiming coverage, and end at the explicit limits.
+
+## Run an improvement cycle
+
+[Try the synthetic checkout](https://repohunter.dev/explorer/?cycle=demo). The discount test failed at exactly $100. A one-file change fixed that case. The test still reaches pricing through checkout, so the direct test count stays at zero.
+
+1. Install RepoHunter 0.11.0. In a clean, authorized Git checkout run `repohunter diligence --repo . -o ../baseline.html`. Keep the same scanner and TypeScript parser throughout.
+2. Open the offline report. Choose **Back to map** → **Improvements**, select a finding and open **Start an improvement cycle**. For another file use **AI task** in the inspector. Inspect the allowed paths before approving. The plan contains mapped filenames and evidence hashes. Keep it private one directory above the checkout. Save the displayed command separately, before editing. Its SHA-256 pin detects edits to those exact bytes. It cannot authenticate the author or protect a replaced command.
+3. Make a change yourself or use **Prepare AI task** for a manual handoff. Review anything you share. The selected file and its original direct test files are the only editable paths. No code or task is sent automatically.
+4. Commit, run relevant tests yourself on that commit, then run the saved command, for example `repohunter recheck --repo . --plan ../repohunter-cycle.json --pin ORIGINAL_SHA256 -o ../recheck.html`. Use a new output name. The scope check compares the net difference between the two commits. It cannot detect an intermediate edit that was reverted. The rescan needs history back to the baseline and a clean descendant. Renames, changes to the mapped file set, missing evidence, parser failures and increased exclusions or unresolved imports require investigation and a fresh plan. Existing unresolved imports can hide links.
+5. Open the new HTML. Check the committed change boundary, original static signal and actual behavior separately. A disappearing link may mean a lost test. Record a pass or failure only with a test name or run ID you checked at the displayed commit. The optional private receipt records your observation. RepoHunter does not run tests, verify the reference or certify a fix. Treat editable reports as trusted only when you control their origin. Start again from the new map when ready.
 
 ## Improvements and AI assignments
 

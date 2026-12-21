@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="./style.css" />
     <script src="./recommend.js" defer></script>
     <script src="./assignment.js" defer></script>
+    <script src="./cycle.js" defer></script>
     <script src="./review.js" defer></script>
     <script src="./metrics.js" defer></script>
     <script src="./buyer.js" defer></script>
@@ -71,6 +72,45 @@
       <article id="dd-report"></article>
     </section>
     <main>
+      <section id="cycle-result" aria-labelledby="cycle-file" hidden>
+        <div class="cycle-head">
+          <div>
+            <span class="review-kicker" id="cycle-type"></span>
+            <h2 id="cycle-file"></h2>
+            <code id="cycle-revisions"></code>
+          </div>
+          <button id="cycle-map" class="review-primary">Show on map</button>
+        </div>
+        <div class="cycle-grid">
+          <div><small>01 · Change boundary</small><strong id="cycle-changed"></strong></div>
+          <div><small>02 · Original finding</small><strong id="cycle-signal"></strong></div>
+          <div><small>03 · Behavior</small><strong id="cycle-test" role="status"></strong></div>
+        </div>
+        <div class="cycle-counts">
+          <span>Direct importers <b id="cycle-importers"></b></span>
+          <span>Direct test files <b id="cycle-direct_tests"></b></span>
+        </div>
+        <p id="cycle-note"></p>
+        <details>
+          <summary>Record a test result and save a private receipt</summary>
+          <p>Only record a result you checked on the new revision. RepoHunter does not run tests. Keep credentials and logs out of the reference.</p>
+          <div class="cycle-fields">
+            <label>Reviewer observation
+              <select id="cycle-behavior" autocomplete="off">
+                <option value="unknown">Unverified</option>
+                <option value="passed">Observed a pass</option>
+                <option value="failed">Observed a failure</option>
+              </select>
+            </label>
+            <label>Test reference for a pass or failure
+              <input id="cycle-ref" type="text" autocomplete="off" maxlength="140" placeholder="Test name or run ID">
+            </label>
+            <button id="cycle-export">Save receipt</button>
+          </div>
+          <p>Compare these values with your own records. This file can be edited. A pin checks content and cannot identify who approved it.</p>
+          <code id="cycle-record"></code>
+        </details>
+      </section>
       <section class="intro" aria-labelledby="title">
         <div>
           <h1 id="title">Inside the project.</h1>
@@ -256,6 +296,22 @@
             </details>
             <h4>Suggested change</h4><p id="review-fix"></p>
             <h4>How to check it</h4><p id="review-check"></p>
+            <details id="cycle-plan">
+              <summary>Start an improvement cycle</summary>
+              <p id="cycle-status" role="status"></p>
+              <div id="cycle-form" hidden>
+                <p>1. Review the edit scope at <code id="cycle-base"></code>. Other files stay outside the edit scope.</p>
+                <ul id="cycle-paths"></ul>
+                <p id="cycle-limits"></p>
+                <label><input type="checkbox" id="cycle-approve" autocomplete="off"> I reviewed these files. Save the private plan with mapped paths and evidence hashes.</label>
+                <button id="cycle-save" disabled>Save pinned plan</button>
+                <div id="cycle-next" hidden>
+                  <p>2. Keep the plan one folder above the checkout. Save the command separately before editing. Use <strong>Prepare AI task</strong> below for a manual handoff. Nothing is sent automatically.</p>
+                  <p>3. Commit the change, run the relevant tests, then run this command from the clean checkout. Use the same scanner and parser. Open the new recheck.html locally.</p>
+                  <code id="cycle-command" tabindex="0"></code>
+                </div>
+              </div>
+            </details>
             <div class="review-buttons">
               <button class="review-primary" id="plan-fix" aria-pressed="false">Plan fix</button>
               <button id="plan-defer" aria-pressed="false">Defer</button>

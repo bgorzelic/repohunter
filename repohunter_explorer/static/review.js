@@ -1,7 +1,8 @@
 "use strict";
 
 // No model requests. All suggestions, decisions and assignments stay in the browser.
-function initReview(map, locate) {
+function initReview(map, locate, demo = false) {
+  const selectCycle = initCycle(map, download, locate, demo);
   const get = (id) => document.getElementById(id);
   const issues = recommendImprovements(map);
   const byPath = new Map(issues.map((issue) => [issue.path, issue]));
@@ -214,6 +215,7 @@ function initReview(map, locate) {
     rows.get(active?.path)?.setAttribute("aria-pressed", "false");
     if (active?.path !== issue.path) get("task-goal").value = "";
     active = issue;
+    selectCycle(issue);
     rows.get(active.path)?.setAttribute("aria-pressed", "true");
     get("review-detail").hidden = false;
     for (const [id, value] of Object.entries({

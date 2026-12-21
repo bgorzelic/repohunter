@@ -1920,6 +1920,8 @@ FIND REPOS
   repohunter ingest-video <youtube-url>  mine a video for the repos it recommends
 
 KEEP AN AGENT IN SCOPE
+  repohunter recheck --repo PATH --plan FILE --pin SHA256 -o recheck.html
+                                         verify and rescan a committed change against a pinned plan
   repohunter verify-scope --scope FILE [--base REF] [--head REF] [--scope-at-base] [--json]
                                          check a change stayed inside a saved agent scope
 
@@ -1954,7 +1956,7 @@ Global:
 """
 
 COMMANDS = ("evaluate", "scan", "plan", "decide", "explore", "diligence", "investigate", "report", "badge",
-            "trending", "ingest-video", "verify-scope", "refresh", "serve", "profiles", "help", "man", "guard", "doctor")
+            "trending", "ingest-video", "verify-scope", "recheck", "refresh", "serve", "profiles", "help", "man", "guard", "doctor")
 
 
 def _shorthand(argv):
@@ -2094,6 +2096,11 @@ def main(argv=None):
     if cmd == "explore":
         from repohunter_explorer import main as explore
         return explore(a)
+    if cmd == "help" and a == ["recheck"]:
+        cmd, a = "recheck", ["--help"]
+    if cmd == "recheck":
+        from repohunter_explorer.recheck import main as recheck_main
+        return recheck_main(a)
     if cmd == "verify-scope":
         from repohunter_explorer.verify_scope import main as verify_scope
         return verify_scope(a)

@@ -5,6 +5,13 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-21
+
+### Added
+- Approve a private plan in Improvements and keep its SHA-256 pin separately. Hand off a scoped task, commit a change and run `repohunter recheck` locally.
+- Compare the original finding with the rescan, open the selected file in the map and save a reviewer receipt. Test results require a manual observation and reference.
+- Try the cycle with a synthetic checkout example at [repohunter.dev](https://repohunter.dev/explorer/?cycle=demo).
+
 ## [0.10.0] - 2026-12-21
 
 ### Added

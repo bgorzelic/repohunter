@@ -39,8 +39,12 @@ The [comparison guide](docs/explorer.md#visual-differences-between-two-maps) exp
 [Explore a recorded review in 3D](https://repohunter.dev/explorer/#investigation). In an authorized checkout, run
 
 ```sh
-uvx --from repohunter==0.10.0 repohunter investigate --repo . --live -o investigation.html
+uvx --from repohunter==0.11.0 repohunter investigate --repo . --live -o investigation.html
 ```
+
+[Try an improvement cycle](https://repohunter.dev/explorer/?cycle=demo) · [Local walkthrough](docs/explorer.md#run-an-improvement-cycle)
+
+Start with a clean Git checkout and run `repohunter diligence --repo . -o ../baseline.html`. In **Improvements**, approve a file scope and keep the plan and command separately. Commit the change, run your tests and use the saved `repohunter recheck` command. The offline report separates scope, static findings and reviewer-reported behavior.
 
 Choose **Review findings** and follow a citation to its neighbors. Buyers can inspect license signals, investors can trace dependencies, and engineers can ask for test evidence. Press Ctrl-C to close the local viewer. Omit `--live` for the offline report alone. Rules work without model access. See [scope, limitations and optional providers](docs/explorer.md#investigate-a-handover).
 
@@ -49,7 +53,7 @@ Choose **Review findings** and follow a citation to its neighbors. Buyers can in
 [Open the sample report](https://repohunter.dev/explorer/#diligence) or make one for your own Git checkout.
 
 ```sh
-uvx --from repohunter==0.10.0 repohunter diligence --repo . -o review.html
+uvx --from repohunter==0.11.0 repohunter diligence --repo . -o review.html
 ```
 
 Open the file locally. Read the executive brief, jump from an import hotspot into the 3-D map, and prepare a scoped task for a developer. Choose **Buyer brief** to preview selected count ranges, omissions and limitations, then approve a local, script-free download. Open that copy separately to print it. Keep **Private HTML**, the interactive report and its **Print / PDF** view internal because they include identifiers and paths. See [what the report measures](docs/explorer.md#code-due-diligence).
@@ -61,13 +65,13 @@ Open the file locally. Read the executive brief, jump from an import hotspot int
 **Already cloned?** From the root of an authorized checkout run
 
 ```sh
-uvx --from repohunter==0.10.0 repohunter scan --repo . --full
+uvx --from repohunter==0.11.0 repohunter scan --repo . --full
 ```
 
 **Only on GitHub?** [Install RepoHunter Scanner](https://github.com/apps/repohunter-scanner/installations/new) with **Only select repositories**. Replace OWNER/REPO and run in a terminal
 
 ```sh
-uvx --from repohunter==0.10.0 repohunter scan --github-app OWNER/REPO --full
+uvx --from repohunter==0.11.0 repohunter scan --github-app OWNER/REPO --full
 ```
 
 Enter the code from your own terminal at [GitHub device sign-in](https://github.com/login/device). The CLI reads eligible files directly from GitHub. It writes no token or content cache. [See scope, privacy and removal instructions](docs/private-scans.md).
@@ -166,7 +170,7 @@ _(An automated builder that runs the plan and opens the PR for you is on the roa
 **Fastest — no clone, one command:**
 
 ```bash
-uvx --from git+https://github.com/bgorzelic/repohunter@v0.10.0 repohunter scan <owner/repo>
+uvx --from git+https://github.com/bgorzelic/repohunter@v0.11.0 repohunter scan <owner/repo>
 ```
 
 Add `--full` to read every eligible top-level document, script, manifest, README and agent instruction file in the returned tree. Add `--json` for machine-readable evidence. Both modes pin downloads to one commit. Quick mode selects up to eight documents and forty instruction files, reading at most 200,000 characters each. Both modes skip files over 300,000 bytes. Check `complete`, `gaps` and `omitted` for provider limits, unreadable files and missing paths. Full scans can take longer and use additional API quota.
@@ -176,7 +180,7 @@ The scanner counts one finding per rule and severity per file. High adds 40 poin
 **To keep using it — install it properly:**
 
 ```bash
-uv tool install git+https://github.com/bgorzelic/repohunter@v0.10.0   # or: pipx install git+https://...
+uv tool install git+https://github.com/bgorzelic/repohunter@v0.11.0   # or: pipx install git+https://...
 repohunter profiles                                            # confirm it's on your PATH
 ```
 
@@ -229,7 +233,7 @@ Add `--profile <name>` to any command to evaluate against a different configured
 `config.json` to switch between what you're juggling.
 
 **As an MCP server or Claude Code plugin, instead of the CLI:** see
-[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.10.0 repohunter-mcp`, or `/plugin install repohunter` in
+[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.11.0 repohunter-mcp`, or `/plugin install repohunter` in
 Claude Code. Same engine, wired into your agent instead of your terminal.
 
 ## Explore any local repository in 3-D
@@ -248,7 +252,7 @@ repohunter explore
 ```
 
 One command: it maps the Git checkout you are in, picks a free local port, and opens your browser.
-Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.10.0 repohunter explore`.
+Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.11.0 repohunter explore`.
 Use `--repo PATH` for another checkout and `--no-open` to skip the browser. It serves on loopback only.
 
 For a public repository, run `repohunter explore --github https://github.com/bgorzelic/repohunter`
