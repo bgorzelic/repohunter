@@ -135,3 +135,22 @@ class PrivateScan(unittest.TestCase):
                     self.assertEqual(proc.returncode, 0)
                     self.assertEqual(json.loads(proc.stdout)["files_scanned"], 1)
             self.assertFalse((root / ".cache").exists())
+
+    def test_documented_commands_render_text_for_all_sources(self):
+        from repohunter_explorer import private_scan
+        inventory = {"doc%d.md" % i: 4 for i in range(10)}
+        source = ("a" * 40, inventory, lambda name: "demo")
+        for args in (["--repo", "."], ["--github-app", "demo/tool"], ["demo/tool"]):
+            for full in (False, True):
+                output = io.StringIO()
+                with self.subTest(args=args, full=full), contextlib.redirect_stdout(output), patch.object(
+                        private_scan, "_local", return_value=source), patch.object(
+                        private_scan, "_github", return_value=source), patch.object(
+                        rh, "_scan_revision", return_value=source[0]), patch.object(
+                        rh, "_scan_candidates", return_value=inventory), patch.object(
+                        rh, "_scan_read", return_value="demo"):
+                    rc = rh.main(["scan", *args] + (["--full"] if full else []))
+                    self.assertEqual(rc, 0 if full or args == ["demo/tool"] else 1)
+                    self.assertIn("10 file(s)" if full else "8 file(s)", output.getvalue())
+                    self.assertEqual("Retry with --full" in output.getvalue(), not full)
+                    self.assertIn("certify safety", output.getvalue())

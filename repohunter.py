@@ -1529,7 +1529,7 @@ def _print_scan(slug, s, as_json):
         print("  #%d [%s] %s — %s" % (f["group"], f["severity"], location, f["kind"]))
     for item in s["omitted"]:
         print("  Incomplete · %s — %s" % (_display_path(item["path"]), item["reason"]))
-    if not full and any(o["reason"] == "file limit" or o["reason"].startswith("cut") for o in s["omitted"]):
+    if s["mode"] == "quick" and any(o["reason"] == "file limit" or o["reason"].startswith("cut") for o in s["omitted"]):
         print("  Retry with --full to include all eligible files.")
     print("  (%s)" % s["note"])
     return 0
