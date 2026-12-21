@@ -1,7 +1,9 @@
 """tsconfig/jsconfig alias resolution as plain data: no compiler, no git, no execution."""
+from pathlib import Path
+import tempfile
 import unittest
 
-from repohunter_explorer import _resolve_script
+from repohunter_explorer import MAX_BYTES, _alias_resolver, _resolve_script
 from repohunter_explorer.tsconfig import AliasResolver, parse_jsonc
 
 
@@ -168,6 +170,112 @@ class Extends(unittest.TestCase):
     def test_config_text_is_data_never_code(self):
         files = {'tsconfig.json': '{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}, "plugins": [{"name": "./evil.js"}]}'}
         self.assertEqual((['src/x'], True), resolver(files).candidates('a.ts', '@/x'))
+
+class PathsSemantics(unittest.TestCase):
+    """Where `paths` and `baseUrl` are anchored, and which entries are never trusted."""
+
+    def test_paths_without_base_url_are_relative_to_their_own_config(self):
+        files = {'apps/web/tsconfig.json': '{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}}'}
+        self.assertEqual((['apps/web/src/x'], True), resolver(files).candidates('apps/web/a.ts', '@/x'))
+
+    def test_inherited_paths_stay_relative_to_the_config_that_declared_them(self):
+        files = {'tsconfig.base.json': '{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}}',
+                 'apps/web/tsconfig.json': '{"extends": "../../tsconfig.base.json"}'}
+        self.assertEqual((['src/x'], True), resolver(files).candidates('apps/web/a.ts', '@/x'))
+
+    def test_base_url_is_relative_to_the_config_that_declared_it(self):
+        files = {'apps/web/tsconfig.json': '{"compilerOptions": {"baseUrl": "src"}}'}
+        self.assertEqual((['apps/web/src/lib/x'], False), resolver(files).candidates('apps/web/a.ts', 'lib/x'))
+
+    def test_later_extends_entry_overrides_earlier_one(self):
+        files = {'a.json': '{"compilerOptions": {"paths": {"@/*": ["a/*"]}}}',
+                 'b.json': '{"compilerOptions": {"paths": {"@/*": ["b/*"]}}}',
+                 'tsconfig.json': '{"extends": ["./a.json", "./b.json"]}'}
+        self.assertEqual((['b/x'], True), resolver(files).candidates('s.ts', '@/x'))
+
+    def test_pattern_with_a_suffix_matches_only_that_suffix(self):
+        files = {'tsconfig.json': '{"compilerOptions": {"paths": {"@f/*/api": ["./f/*/api"]}}}'}
+        r = resolver(files)
+        self.assertEqual((['f/user/api'], True), r.candidates('s.ts', '@f/user/api'))
+        self.assertEqual(([], False), r.candidates('s.ts', '@f/user/other'))
+
+    def test_two_star_patterns_and_config_dir_templates_are_never_expanded(self):
+        files = {'tsconfig.json': '{"compilerOptions": {"paths": {"@/*/*": ["x/*"], "~/*": ["${configDir}/src/*", "ok/*"]}}}'}
+        r = resolver(files)
+        self.assertEqual(([], False), r.candidates('s.ts', '@/a/b'))
+        self.assertEqual((['ok/x'], True), r.candidates('s.ts', '~/x'))
+
+    def test_absolute_and_relative_specifiers_are_never_aliases(self):
+        files = {'tsconfig.json': '{"compilerOptions": {"baseUrl": ".", "paths": {"*": ["src/*"]}}}'}
+        r = resolver(files)
+        self.assertEqual(([], False), r.candidates('s.ts', '/abs/x'))
+        self.assertEqual(([], False), r.candidates('s.ts', './rel'))
+
+
+class ConfigFileSafety(unittest.TestCase):
+    """The real reader: extends targets must be tracked, ordinary, non-private files inside the repo."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve() / 'repo'
+        self.root.mkdir()
+
+    def put(self, path, text):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+
+    def candidates(self, extends, *tracked):
+        self.put('tsconfig.json', '{"extends": "%s"}' % extends)
+        r = _alias_resolver(self.root, ['tsconfig.json', *tracked])
+        return r.candidates('a.ts', 'x'), r.stats
+
+    BASE = '{"compilerOptions": {"baseUrl": "src"}}'
+
+    def test_ordinary_tracked_base_config_is_followed(self):  # Positive control for the refusals below.
+        self.put('tsconfig.base.json', self.BASE)
+        self.assertEqual((['src/x'], False), self.candidates('./tsconfig.base.json', 'tsconfig.base.json')[0])
+
+    def test_untracked_base_config_is_not_read(self):
+        self.put('tsconfig.base.json', self.BASE)
+        groups, stats = self.candidates('./tsconfig.base.json')
+        self.assertEqual(([], False), groups)
+        self.assertEqual(1, stats['extends_not_followed'])
+
+    def test_symlinked_base_config_is_not_read(self):
+        self.put('real/base.json', self.BASE)
+        (self.root / 'base.json').symlink_to(self.root / 'real/base.json')
+        groups, stats = self.candidates('./base.json', 'base.json', 'real/base.json')
+        self.assertEqual(([], False), groups)
+        self.assertEqual(1, stats['extends_not_followed'])
+
+    def test_base_config_under_a_symlinked_directory_is_not_read(self):
+        self.put('real/base.json', self.BASE)
+        (self.root / 'linked').symlink_to(self.root / 'real', target_is_directory=True)
+        self.assertEqual(([], False), self.candidates('./linked/base.json', 'linked/base.json')[0])
+
+    def test_secret_named_base_config_is_not_read(self):
+        for name in ('tsconfig.secret.json', 'credentials.json', '.env.json', 'tsconfig.key.json'):
+            with self.subTest(name=name):
+                self.put(name, self.BASE)
+                self.assertEqual(([], False), self.candidates('./' + name, name)[0])
+
+    def test_private_directory_base_config_is_not_read(self):
+        self.put('node_modules/@acme/tsconfig/base.json', self.BASE)
+        path = 'node_modules/@acme/tsconfig/base.json'
+        self.assertEqual(([], False), self.candidates('./' + path, path)[0])
+
+    def test_oversized_base_config_is_not_read(self):
+        self.put('big.json', '/*' + 'x' * MAX_BYTES + '*/' + self.BASE)
+        self.assertEqual(([], False), self.candidates('./big.json', 'big.json')[0])
+
+    def test_base_config_above_the_repository_root_is_not_followed(self):
+        (self.root.parent / 'outside.json').write_text(self.BASE)  # a real file, just not inside the repository
+        groups, stats = self.candidates('../outside.json', '../outside.json')
+        self.assertEqual(([], False), groups)
+        self.assertEqual(1, stats['extends_not_followed'])
+
 
 
 if __name__ == '__main__':
