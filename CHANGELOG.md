@@ -10,8 +10,12 @@ All notable changes to RepoHunter are documented here. Format follows
   the GitLab provider. The verdict is held at MAYBE when GitLab does not say whether a project is archived
   (set `GITLAB_TOKEN`), advisories are reported as not checked, and evidence names the GitLab API.
   GitLab licenses with an unambiguous SPDX id now count as identified.
-- The CLI (`evaluate`, `plan`, `scan`, `decide`) and `explore --github` refuse gitlab.com URLs with a
-  clear message instead of passing them to GitHub as a misread name.
+- The CLI's `evaluate`, `scan`, `plan` and `decide` accept gitlab.com URLs. Projects are stored as
+  `gitlab.com/<path>`, so they never collide with a GitHub name. The safety scan reads the README, top-level
+  scripts and agent instruction files through the GitLab API; anything it could not read keeps the result
+  from being called clean. A GO is held at MAYBE when GitLab does not say whether a project is archived.
+- `repohunter explore --gitlab` and `repohunter diligence --gitlab` map a public gitlab.com project from a
+  temporary anonymous shallow clone, like `--github`.
 
 ## [0.8.1] - 2026-12-20
 

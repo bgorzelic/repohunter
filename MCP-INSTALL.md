@@ -36,7 +36,7 @@ python3 /path/to/repohunter/repohunter_mcp.py
 Optional: set `GITHUB_TOKEN` in the `env` for higher rate limits / private-repo reads. It stays on your
 machine and is passed straight to GitHub — RepoHunter never transmits or stores it.
 
-`evaluate_repo` also accepts gitlab.com project URLs, including nested groups
+`evaluate_repo` (and the CLI's `evaluate`, `scan`, `plan` and `decide`) also accepts gitlab.com project URLs, including nested groups
 (`https://gitlab.com/group/subgroup/project`). Without a token GitLab hides whether a project is archived,
 so the verdict is held at MAYBE; set `GITLAB_TOKEN` to read it. GitLab has no per-project advisory feed,
 so advisories are reported as not checked.

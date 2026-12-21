@@ -1,12 +1,9 @@
 """evaluate_repo on gitlab.com URLs: parsing, routing to the GitLab provider, and fail-closed signals."""
-import argparse
-import io
 import unittest
 from unittest.mock import patch
 
 import repohunter as rh
 import repohunter_mcp as mcp
-from repohunter_explorer import github_slug
 
 NOW_ISO = mcp.time.strftime("%Y-%m-%dT%H:%M:%SZ", mcp.time.gmtime(mcp.NOW))
 
@@ -145,22 +142,6 @@ class EvaluateGitLabTest(unittest.TestCase):
         gh.assert_called_once_with("/repos/a/b")
         self.assertNotIn("host", out)
         self.assertEqual("GitHub REST API", out["evidence"]["sources"][0]["provider"])
-
-
-class NotYetOnCliAndExplorerTest(unittest.TestCase):
-    def test_cli_refuses_gitlab_urls_clearly(self):
-        for cmd in ("evaluate", "plan", "scan"):
-            err = io.StringIO()
-            with patch("sys.stderr", err), patch.object(rh, "evaluate", side_effect=AssertionError), \
-                    patch.object(rh, "plan_mode", side_effect=AssertionError), \
-                    patch.object(rh, "scan_mode", side_effect=AssertionError):
-                self.assertEqual(2, rh.main([cmd, "https://gitlab.com/group/tool"]))
-            self.assertIn("evaluate_repo, which accepts gitlab.com URLs", err.getvalue())
-
-    def test_explorer_points_gitlab_users_at_repo_flag(self):
-        with self.assertRaisesRegex(argparse.ArgumentTypeError, "pass its folder with --repo"):
-            github_slug("https://gitlab.com/group/tool")
-        self.assertEqual("a/b", github_slug("https://github.com/a/b"))
 
 
 if __name__ == "__main__":
