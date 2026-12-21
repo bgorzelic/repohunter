@@ -56,6 +56,8 @@ Open the file locally. Read the executive brief, jump from an import hotspot int
 
 ### Private repositories
 
+**No terminal?** [Scan a local folder or connect GitHub](https://repohunter.dev/connect). Review the selected files before the browser reads them. Local checks work offline after loading. For private GitHub scans, our sign-in service briefly handles the GitHub App token. The browser reads files directly from GitHub. [See the alternatives and limits](docs/private-scans.md).
+
 **Already cloned?** From the root of an authorized checkout run
 
 ```sh

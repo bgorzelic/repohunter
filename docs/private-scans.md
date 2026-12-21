@@ -2,6 +2,24 @@
 
 RepoHunter 0.9.2 · December 21, 2026
 
+## Scan in a browser
+
+Open [Connect GitHub](https://repohunter.dev/connect) and choose a source you have permission to review.
+
+- **Local folder** works offline after the page loads. Choose only the project folder. The picker shares the file list with the tab, including untracked or ignored files. You can also select individual files. The scanner treats these as top-level files.
+- **Public GitHub** takes a GitHub repository link or owner/name. It needs no login.
+- **Private GitHub** takes the same input. Install [RepoHunter Scanner](https://github.com/apps/repohunter-scanner/installations/new) with read-only Contents and Metadata on just the selected repository. Click **Connect GitHub**. Enter the code from this tab only at [GitHub device sign-in](https://github.com/login/device). Confirm the app name and return to the preview.
+
+Review the list, then choose **Scan listed files**. This quick check covers setup text and agent instructions. It checks up to 40 GitHub files or 200 local files of at most 300,000 bytes each. It lists matching paths, line numbers and next steps without showing source excerpts. It omits many file types and does not cover every CLI check. Zero matches cannot establish safety.
+
+### Browser sign-in decision · December 21, 2026
+
+GitHub’s device endpoints do not accept direct cross-origin browser reads. A same-origin Pages function exchanges the device code, briefly handles the access token and returns it to the tab. It does not persist tokens, forward refresh credentials or request repository files. The browser requests file metadata and selected contents directly from GitHub with caching disabled. The app grant can allow reading more files than the scan selects. Choose the smallest installation scope.
+
+To bypass the sign-in service, use **Keep the token off RepoHunter’s servers** with a short-lived, fine-grained token restricted to this repository and read-only Contents and Metadata. Or unzip a GitHub download and use Local folder. The browser scanner has no analytics or persistent scan history. Clear results or leave the page to release the scan. GitHub grants remain until revoked or expired. [Manage installations](https://github.com/settings/installations) and [review authorized apps](https://github.com/settings/apps/authorizations). Site hosting and GitHub can still see ordinary request metadata.
+
+## Use the command line
+
 Use a checkout you control or a GitHub repository you have permission to review. For both commands, the scanner runs on your own computer. You need Git and [uv](https://docs.astral.sh/uv/) for the local example. To install once, run `uv tool install repohunter==0.9.2` and use `repohunter` in place of `uvx --from repohunter==0.9.2 repohunter` below.
 
 ## I have the files on my computer
