@@ -22,6 +22,10 @@ get one honest decision, then act. It stops slop and bloat from getting *into* t
 ## How to use it
 RepoHunter ships as an **MCP server** (`repohunter-mcp`). If it's connected, call its tools directly:
 
+- `check_package(name, ecosystem)` → **before every `pip install` / `npm install` of a package you have
+  not checked this session**: does the name exist on the registry, is it a near-copy of a popular
+  package, was it first published days ago, does installing it run code. SKIP means do not install;
+  a name that does not exist may be one you invented. CLI: `repohunter guard pip install <name>`.
 - `evaluate_repo(repo, project?)` → real stars/license/last-push + RepoHunter's labeled scores
   (popularity/freshness/health/maturity), a **resource-fit** read (runs easily / needs RAM / wants a GPU),
   and a **GO / MAYBE / SKIP** verdict. Pass `project` (a one-line description of what you're building) to

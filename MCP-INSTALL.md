@@ -5,7 +5,8 @@ repo. It runs **locally, on your machine** (free, private, your token never leav
 Python — no dependencies.
 
 **Skills:** `evaluate_repo` (should I reuse this? real stats + score + resource-fit + GO/MAYBE/SKIP) ·
-`find_repos` (reuse candidates for a need) · `portfolio_scan` (a user/org's public work as facts).
+`find_repos` (reuse candidates for a need) · `portfolio_scan` (a user/org's public work as facts) ·
+`check_package` (is this pip/npm package name real, a lookalike, brand new, or running code on install).
 
 > There is **no `curl | bash`** here — that's an insecure pattern (and one RepoHunter itself flags).
 > It's a normal MCP server: point your client at it with a small config block.

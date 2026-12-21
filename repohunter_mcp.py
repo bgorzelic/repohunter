@@ -869,7 +869,26 @@ def skill_research_book(args):
     return _research(lambda: _rh().research_book(q))
 
 
+def skill_check_package(args):
+    """Package-name guard: exists, lookalike, age, install-time code. Reads the registry only."""
+    import repohunter_guard
+    name = str((args or {}).get("name") or "").strip()
+    eco = str((args or {}).get("ecosystem") or "").strip().lower()
+    if not name or eco not in ("pypi", "npm"):
+        return {"error": "pass 'name' and 'ecosystem' (pypi or npm)"}
+    return repohunter_guard.check_package(eco, name)
+
+
 SKILLS = {
+    "check_package": (skill_check_package,
+        "Check a package NAME before installing it (pip/npm). Reads the registry and reports: does it "
+        "exist, is the name a near-copy of a popular package, was it first published days ago, does "
+        "installing it run code. GO / MAYBE / SKIP. Call this before every install of a package you "
+        "have not already checked in this session. A package that does not exist may be an invented name.",
+        {"type": "object", "properties": {
+            "name": {"type": "string", "description": "the package name exactly as it would be installed"},
+            "ecosystem": {"type": "string", "enum": ["pypi", "npm"]}},
+         "required": ["name", "ecosystem"]}),
     "evaluate_repo": (skill_evaluate_repo,
         "Should I reuse this repo (GitHub, or gitlab.com by URL)? Real host stats + RepoHunter's score, resource-fit, registry adoption "
         "(downloads, dependents, known vulnerabilities in the current release), bus factor, issue "

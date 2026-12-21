@@ -170,7 +170,14 @@ the full list. A repo on its own is enough — `repohunter fastapi/fastapi` runs
 - **Manual:** `repohunter man` opens it; `repohunter man --install` makes `man repohunter` work.
 - **Slash commands** in Claude Code (after `/plugin install repohunter`) and Gemini CLI
   (after `gemini extensions install https://github.com/bgorzelic/repohunter`):
-  `/repohunter:check <repo>`, `/repohunter:scan <repo>`, `/repohunter:map [repo]`, `/repohunter:find <need>`.
+  `/repohunter:check <repo>`, `/repohunter:scan <repo>`, `/repohunter:map [repo]`,
+  `/repohunter:find <need>`, `/repohunter:guard <packages>`.
+- **Package-name guard:** `repohunter guard pip install <name>` (or `npm install <name>`) reads the
+  registry before anything installs: does the package exist, is the name a near-copy of a popular
+  one, is it days old, does installing it run code. Exit code 0 / 1 / 2 for GO / MAYBE / SKIP, so
+  it drops into a hook. Agents get the same check as the `check_package` MCP tool.
+- **Not working?** `repohunter doctor` checks Python, git, your GitHub token and network, and
+  says how to fix what is missing.
 
 ```
 repohunter                            quick start: the four things to try first
