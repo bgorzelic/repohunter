@@ -46,7 +46,7 @@ class PagesWorkUnderTheirOwnPolicy(unittest.TestCase):
 
     def test_every_page_has_one_beacon_with_the_site_token(self) -> None:
         for page in sorted(SITE_DIR.rglob("*.html")):
-            if page.name == "r.html":
+            if page.name in ("r.html", "connect.html"):
                 self.assertNotIn("cloudflareinsights", page.read_text())
                 continue
             if page.name == "404.html":
@@ -162,9 +162,29 @@ class InnerPages(unittest.TestCase):
                     self.assertNotIn(banned, html)
 
 
+class ConnectPrivacy(unittest.TestCase):
+    def test_scanner_entry_points_and_data_boundary(self):
+        for name in ("index", "install", "r"):
+            self.assertIn('href="/connect', (SITE_DIR / f"{name}.html").read_text())
+        page = (SITE_DIR / "connect.html").read_text()
+        self.assertIn("connect-src 'none'", page)
+        self.assertIn('name="referrer" content="no-referrer"', page)
+        self.assertEqual(re.findall(r'<script[^>]+src="([^"]+)"', page), ["/connect.js"])
+        self.assertIn("/scan-worker.js\n  Content-Security-Policy: default-src 'none'; connect-src https://api.github.com",
+                      (SITE_DIR / "_headers").read_text())
+        worker = (SITE_DIR / "scan-worker.js").read_text()
+        for setting in ('cache: "no-store"', 'credentials: "omit"', 'redirect: "error"', 'referrerPolicy: "no-referrer"'):
+            self.assertIn(setting, worker)
+        for forbidden in ("localStorage", "sessionStorage", "indexedDB", "console.", "innerHTML", "sendBeacon"):
+            self.assertNotIn(forbidden, worker + (SITE_DIR / "connect.js").read_text())
+
+
 class LaunchCounts(unittest.TestCase):
     def test_every_page_loads_the_counter_and_it_identifies_nobody(self):
         for page in sorted(SITE_DIR.rglob("*.html")):
+            if page.name == "connect.html":
+                self.assertNotIn("/track.js", page.read_text())
+                continue
             if "explorer" in page.relative_to(SITE_DIR).parts:
                 continue
             with self.subTest(page=str(page.relative_to(SITE_DIR))):

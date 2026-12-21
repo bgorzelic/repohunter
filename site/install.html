@@ -83,6 +83,7 @@
       <a class="more" href="https://github.com/bgorzelic/repohunter/blob/v0.9.2/MCP-INSTALL.md#optional-single-checkout-mode">Checkout mode and limits</a></div>
       <div><p>In a separate MCP server entry, set <code>REPOHUNTER_REPO</code> to the full path of one Git checkout. Leave <code>REPOHUNTER_SNAPSHOT</code> unset.</p>
       <p style="margin-top:10px">Call <code>get_blast_radius</code>, then <code>agent_scope</code> before editing. Use the saved <code>scope_id</code> with <code>verify_scope</code> afterwards. These checks report changes and cannot block edits.</p></div></div>
+    <p>No terminal? <a href="/connect">Connect GitHub or scan a local folder in your browser</a>.</p>
     <div class="way" id="private"><div><h3>Scan a local checkout</h3>
       <p>Run from the Git root. Check eligible tracked files, including local edits. Untracked files stay out. After installation the scan works offline.</p></div>
       <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.9.2 repohunter scan --repo . --full</pre></div></div>
