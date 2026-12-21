@@ -42,6 +42,8 @@ FOOTER_COLUMNS = [
     ("Product", [
         ("/start", "Start here"),
         ("/install", "Install"),
+        ("/compare", "Compare repos"),
+        ("/trending", "What's active"),
         ("/scoring", "How scoring works"),
         ("/badge", "README badge"),
         ("/free", "Free alternatives"),

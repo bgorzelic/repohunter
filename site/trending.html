@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's active on GitHub right now · RepoHunter</title>
+<meta name="description" content="Recently active public GitHub projects by topic and language, most starred first, each with a RepoHunter verdict.">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#272b32">
+<link rel="canonical" href="https://repohunter.dev/trending">
+<meta property="og:title" content="What's active on GitHub right now">
+<meta property="og:description" content="Recently active public GitHub projects by topic and language, most starred first, each with a RepoHunter verdict.">
+<meta property="og:image" content="https://repohunter.dev/og.png">
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/rh.css">
+<style>
+  .head{padding:64px 0 40px;max-width:820px}
+  .head .sub{margin-bottom:26px}
+  .ask{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .ask label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);flex:1;min-width:0;flex-basis:200px}
+  .ask input,.ask select{background:var(--well);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;color:var(--text);font:16px var(--sans);min-width:0}
+  .ask input::placeholder{color:var(--muted)}
+  .ask input:focus,.ask select:focus{outline:none;border-color:var(--lime)}
+  .status{margin:18px 0 0;color:var(--muted);font-size:14px;min-height:22px}
+  .out{padding:0 0 72px}
+  a[aria-disabled=true]{opacity:.5;pointer-events:none}
+  .GO{color:var(--lime)} .MAYBE{color:var(--amber)} .SKIP{color:var(--red)}
+  .chip{font:700 13px var(--mono);letter-spacing:.02em}
+  .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--bg2)}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{padding:12px 16px;text-align:left;border-top:1px solid var(--line);vertical-align:top}
+  thead th{border-top:0;font-size:16px;overflow-wrap:anywhere}
+  tbody th{color:var(--muted);font-weight:500;white-space:nowrap}
+  td.num,th.num{font-family:var(--mono)}
+  td.best{color:var(--lime);font-weight:700}
+  td .why{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+  .item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 16px;padding:16px 18px;border-top:1px solid var(--line);align-items:baseline}
+  .item:first-child{border-top:0}
+  .item .n{font:14px var(--mono);color:var(--muted)}
+  .item .name{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+  .item .desc{grid-column:2;color:var(--soft);font-size:15px;margin:0;overflow-wrap:anywhere}
+  .item .facts{grid-column:2;color:var(--muted);font:13px var(--mono);margin:0}
+  .item .cmp{grid-column:3;grid-row:1;font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;white-space:nowrap}
+  .bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 14px;color:var(--muted);font-size:14px}
+  @media(max-width:560px){.item{grid-template-columns:28px minmax(0,1fr)}.item .cmp{grid-column:2;grid-row:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="rh-nav" aria-label="Main">
+    <a class="brand" href="/"><img src="/logo-mark.svg" alt="" width="34" height="34">RepoHunter</a>
+    <div class="rh-links">
+      <a href="/explorer/">3-D Explorer</a>
+      <a href="/learn">Learn</a>
+      <a href="/field-notes/01-token-optimization">Field notes</a>
+      <a class="rh-opt" href="/scoring">Scoring</a>
+      <a class="rh-opt" href="/teams">Teams</a>
+    </div>
+    <div class="rh-acts">
+      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" data-track="nav:github" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+      <a class="rh-cta" href="/install" data-track="nav:install">Install</a>
+    </div>
+  </nav>
+  <header class="head">
+    <h1>What's <em>active</em> right now</h1>
+    <p class="sub">Public projects that were worked on recently, most starred first, each with a RepoHunter verdict. This is a live GitHub search, not GitHub's own trending page.</p>
+    <form class="ask" id="form">
+      <label>Topic<input id="topic" name="topic" placeholder="agents, rag, llm, cli…" spellcheck="false" autocomplete="off"></label>
+      <label>Language<select id="language" name="language"><option value="">Any</option><option>Python</option><option>TypeScript</option><option>JavaScript</option><option>Rust</option><option>Go</option><option>Java</option><option>C++</option><option>Swift</option></select></label>
+      <label>Worked on in the last<select id="since" name="since"><option value="7">week</option><option value="30" selected>month</option><option value="365">year</option></select></label>
+      <button class="btn primary" type="submit">Search</button>
+    </form>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </header>
+  <main class="out" id="out"></main>
+</div>
+<footer class="rh-foot">
+  <div class="rh-foot-in">
+    <div class="rh-foot-grid">
+      <div class="rh-foot-brand"><a class="rh-foot-name" href="/"><img src="/logo-mark.svg" alt="" width="28" height="28">RepoHunter</a><p class="rh-foot-about">Checks what already exists before your AI builds or installs it. Runs on your machine.</p></div>
+      <div><h2>Product</h2><ul><li><a href="/start">Start here</a></li><li><a href="/install">Install</a></li><li><a href="/compare">Compare repos</a></li><li><a href="/trending" aria-current="page">What's active</a></li><li><a href="/scoring">How scoring works</a></li><li><a href="/badge">README badge</a></li><li><a href="/free">Free alternatives</a></li><li><a href="/teams">Team audit</a></li></ul></div>
+      <div><h2>Learn</h2><ul><li><a href="/learn">The reuse-first path</a></li><li><a href="/field-notes/01-token-optimization">Field notes 01</a></li><li><a href="/is-this-repo-good">Is this repo any good?</a></li><li><a href="/what-is-mcp">What is MCP?</a></li><li><a href="/supply-chain-basics">Supply-chain basics</a></li></ul></div>
+      <div><h2>Project</h2><ul><li><a href="https://github.com/bgorzelic/repohunter">GitHub</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/SECURITY.md">Security</a></li><li><a href="/about">About</a></li><li><a href="/brand">Brand</a></li><li><a href="/terms">Terms</a></li></ul></div>
+    </div>
+    <p class="rh-foot-note">Live public data from the GitHub search API.</p>
+    <p class="rh-foot-legal"><span>MIT licensed. Built by Brian Gorzelic, AI-assisted.</span><span>A heuristic read of public data, not a security audit.</span></p>
+  </div>
+  <script defer src="/track.js"></script>
+</footer>
+<script src="/lookup.js"></script>
+<script>
+"use strict";
+function el(tag,cls,text){var n=document.createElement(tag); if(cls) n.className=cls; if(text!=null) n.textContent=text; return n;}
+function query(topic,language,days){
+  var parts=[];
+  if(topic) parts.push("topic:"+topic);
+  if(language) parts.push("language:"+(/[^\w]/.test(language)?'"'+language+'"':language));
+  parts.push("stars:>10");
+  parts.push("pushed:>="+new Date(Date.now()-days*86400000).toISOString().slice(0,10));
+  return parts.join(" ");
+}
+function compareBar(){
+  var bar=el("div","bar"), link=el("a","btn ghost sm","Compare selected"), hint=el("span",null,"Tick two or three to compare them.");
+  link.href="/compare"; link.setAttribute("aria-disabled","true");
+  bar.appendChild(link); bar.appendChild(hint);
+  bar.update=function(){
+    var picked=[].slice.call(document.querySelectorAll(".cmp input:checked")).map(function(i){return i.value;});
+    [].forEach.call(document.querySelectorAll(".cmp input:not(:checked)"),function(i){i.disabled=picked.length>=3;});
+    if(picked.length>=2){ link.href="/compare?"+picked.map(function(s,i){return "abc"[i]+"="+s;}).join("&"); link.removeAttribute("aria-disabled"); hint.textContent=picked.length+" selected."; }
+    else { link.href="/compare"; link.setAttribute("aria-disabled","true"); hint.textContent="Tick two or three to compare them."; }
+  };
+  return bar;
+}
+function run(topic,language,days){
+  var status=document.getElementById("status"), out=document.getElementById("out");
+  out.replaceChildren(); status.textContent="Searching GitHub…";
+  var url="https://api.github.com/search/repositories?q="+encodeURIComponent(query(topic,language,days))+"&sort=stars&order=desc&per_page=25";
+  fetch(url,{headers:{Accept:"application/vnd.github+json"},credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
+    .then(function(r){
+      if(r.status===403||r.status===429) throw new Error("GitHub's search limit was reached. Wait a minute and try again.");
+      if(r.status===422) throw new Error("GitHub couldn’t read that topic. Use a single word such as agents or rag.");
+      if(!r.ok) throw new Error("GitHub search failed. Try again.");
+      return r.json();
+    }).then(function(data){
+      var items=(data.items||[]).filter(function(m){return m&&typeof m.full_name==="string"&&validRepository(m.full_name);});
+      if(!items.length){ status.textContent="Nothing matched. Try a broader topic or a longer period."; return; }
+      status.textContent=items.length+" projects, most starred first.";
+      var bar=compareBar(), list=el("div","scroll");
+      items.forEach(function(m,i){
+        var s=score(m), d=apiJSON(m,s), row=el("div","item");
+        row.appendChild(el("span","n",String(i+1)));
+        var name=el("div","name"), a=el("a",null,d.repo); a.href="/r/"+d.repo; name.appendChild(a);
+        name.appendChild(document.createTextNode("  ")); name.appendChild(el("span","chip "+d.verdict,d.verdict+" "+d.scores.overall));
+        row.appendChild(name);
+        var pick=el("label","cmp"), box=el("input"); box.type="checkbox"; box.value=d.repo; box.addEventListener("change",bar.update);
+        pick.appendChild(box); pick.appendChild(document.createTextNode("compare")); row.appendChild(pick);
+        if(d.description) row.appendChild(el("p","desc",d.description.slice(0,220)));
+        row.appendChild(el("p","facts",[d.stars.toLocaleString()+" stars",d.language||"unknown language",d.license||"no identified license","pushed "+d.last_push].join("  ·  ")));
+        list.appendChild(row);
+      });
+      out.appendChild(bar); out.appendChild(list);
+      var note=el("p","note","Descriptions are written by each project's owner. The verdict is a quick read of public GitHub data, not a security check. ");
+      var how=el("a",null,"How scoring works"); how.href="/scoring"; note.appendChild(how); out.appendChild(note);
+    }).catch(function(e){ status.textContent=e.message||"GitHub search failed. Try again."; });
+}
+(function(){
+  var q=new URLSearchParams(location.search), form=document.getElementById("form");
+  var topic=document.getElementById("topic"), language=document.getElementById("language"), since=document.getElementById("since");
+  topic.value=(q.get("topic")||"").replace(/[^\w.\-]/g,"").slice(0,40);
+  if(q.get("language")) language.value=q.get("language");
+  if(["7","30","365"].indexOf(q.get("since"))>=0) since.value=q.get("since");
+  form.addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var t=topic.value.trim().toLowerCase().replace(/\s+/g,"-").replace(/[^\w.\-]/g,"").slice(0,40);
+    topic.value=t;
+    var p=new URLSearchParams(); if(t) p.set("topic",t); if(language.value) p.set("language",language.value); p.set("since",since.value);
+    history.replaceState(null,"","/trending?"+p.toString());
+    run(t,language.value,Number(since.value));
+  });
+  form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit",{cancelable:true}));
+})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"942706a7f7a74a36b1b326ee7131da37"}'></script>
+</body>
+</html>

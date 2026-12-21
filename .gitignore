@@ -42,3 +42,4 @@ _killtests/
 .mcp.json
 .playwright-mcp/
 CLAUDE.md
+node_modules/

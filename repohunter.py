@@ -1847,6 +1847,9 @@ Four things you can do right now:
   4. Find what is trending
        repohunter trending agents
 
+Before an agent installs a package:  repohunter guard pip install <name>
+Something not working:               repohunter doctor
+
 Everything else:  repohunter help      (or the manual: repohunter man)
 Short name:       hunt                 (hunt fastapi/fastapi)
 """
@@ -1864,6 +1867,12 @@ CHECK A REPO
                                          --full reads all eligible files up to 300 KB each
   repohunter plan <owner/repo>           draft an integration plan
   repohunter decide <owner/repo> approve|reject
+
+CHECK A PACKAGE NAME
+  repohunter guard [--pypi | --npm] <package> [more...] [--json]
+                                         does it exist, is the name a near-copy of a popular
+                                         one, is it days old, does installing it run code
+  repohunter guard pip install requests  paste the install line as it is
 
 SEE THE CODE
   repohunter explore [--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT] [--no-open] [--port N] [--trust-repo-typescript]
@@ -1888,6 +1897,7 @@ YOUR OWN LIST
   repohunter profiles                    list the project lenses in your config
 
 HELP
+  repohunter doctor                      check this machine is set up, and say how to fix what is not
   repohunter help                        this list
   repohunter man [--install | --roff]    the manual; --install makes `man repohunter` work
   hunt ...                               short name for repohunter
@@ -1912,7 +1922,7 @@ Global:
 """
 
 COMMANDS = ("evaluate", "scan", "plan", "decide", "explore", "diligence", "report", "badge",
-            "trending", "ingest-video", "verify-scope", "refresh", "serve", "profiles", "help", "man")
+            "trending", "ingest-video", "verify-scope", "refresh", "serve", "profiles", "help", "man", "guard", "doctor")
 
 
 def _shorthand(argv):
@@ -1926,6 +1936,58 @@ def _shorthand(argv):
             re.match(r"^(https?://)?gitlab\.com/[\w./-]+$", first):
         return ["evaluate"] + argv
     return argv
+
+
+def doctor_checks(env=None, which=None, probe=None):
+    """Each check is (ok, name, detail, fix). ok None means optional and absent. Pure but for probe."""
+    import shutil
+    env = os.environ if env is None else env
+    which = which or shutil.which
+    rows = []
+    v = sys.version_info
+    rows.append((v >= (3, 9), "Python", "%d.%d.%d" % v[:3], "RepoHunter needs Python 3.9 or newer."))
+    rows.append((bool(which("git")), "git", which("git") or "not found",
+                 "Install git: the map and the diff views read history through it."))
+    token_name = CFG.get("github_token_env") or "GITHUB_TOKEN"
+    has_token = bool(env.get(token_name))
+    rows.append((True if has_token else None, "GitHub token", "%s is set" % token_name if has_token else
+                 "%s is not set" % token_name,
+                 "Optional, but without it GitHub allows 60 requests an hour. Create a token with no "
+                 "scopes and export it as %s." % token_name))
+    if probe is None:
+        def probe():
+            req = urllib.request.Request("https://api.github.com/rate_limit", headers={
+                "User-Agent": UA, **({"Authorization": "Bearer " + env[token_name]} if has_token else {})})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                core = json.loads(r.read().decode())["resources"]["core"]
+            return core["remaining"], core["limit"]
+    try:
+        remaining, limit = probe()
+        rows.append((remaining > 0, "GitHub reachable", "%d of %d requests left this hour" % (remaining, limit),
+                     "The hourly limit is used up. Wait, or set %s." % token_name))
+    except Exception as e:
+        rows.append((False, "GitHub reachable", "no answer (%s)" % type(e).__name__,
+                     "Check your network or proxy. If %s is set, check the token is still valid." % token_name))
+    rows.append((True if which("node") else None, "Node.js", which("node") or "not found",
+                 "Optional: only the TypeScript import reader in the 3-D map uses it."))
+    rows.append((True if which("yt-dlp") else None, "yt-dlp", which("yt-dlp") or "not found",
+                 "Optional: only `repohunter ingest-video` uses it."))
+    return rows
+
+
+def doctor_mode():
+    """`repohunter doctor`: is this machine set up, and what to do about anything that is not."""
+    rows = doctor_checks()
+    for ok, name, detail, fix in rows:
+        print("%s  %-17s %s" % ({True: "ok  ", False: "FAIL", None: "--  "}[ok], name, detail))
+        if ok is not True:
+            print("      %s" % fix)
+    failed = [r for r in rows if r[0] is False]
+    print()
+    print("The 3-D map and scope checks read your code locally and upload none of it. Repo and package")
+    print("checks call GitHub or GitLab, public registries, and the AI model you configured (local by default).")
+    print("%d problem(s) to fix." % len(failed) if failed else "Ready. Try:  repohunter fastapi/fastapi")
+    return 1 if failed else 0
 
 
 def man_page():
@@ -2002,6 +2064,11 @@ def main(argv=None):
         return verify_scope(a)
     if cmd == "man":
         return man_mode(a)
+    if cmd == "guard":
+        import repohunter_guard
+        return repohunter_guard.main(a)
+    if cmd == "doctor":
+        return doctor_mode()
     if cmd in ("help", "-h", "--help"):
         print(USAGE)
         return 0

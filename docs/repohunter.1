@@ -25,6 +25,9 @@ Four things you can do right now:
   4. Find what is trending
        repohunter trending agents
 
+Before an agent installs a package:  repohunter guard pip install <name>
+Something not working:               repohunter doctor
+
 .fi
 .SH CHECK A REPO
 .nf
@@ -35,6 +38,14 @@ Four things you can do right now:
                                          \-\-full reads all eligible files up to 300 KB each
   repohunter plan <owner/repo>           draft an integration plan
   repohunter decide <owner/repo> approve|reject
+
+.fi
+.SH CHECK A PACKAGE NAME
+.nf
+  repohunter guard [\-\-pypi | \-\-npm] <package> [more...] [\-\-json]
+                                         does it exist, is the name a near\-copy of a popular
+                                         one, is it days old, does installing it run code
+  repohunter guard pip install requests  paste the install line as it is
 
 .fi
 .SH SEE THE CODE
@@ -69,6 +80,7 @@ Four things you can do right now:
 .fi
 .SH HELP
 .nf
+  repohunter doctor                      check this machine is set up, and say how to fix what is not
   repohunter help                        this list
   repohunter man [\-\-install | \-\-roff]    the manual; \-\-install makes `man repohunter` work
   hunt ...                               short name for repohunter

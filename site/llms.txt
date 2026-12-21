@@ -8,6 +8,8 @@ When to use it: before writing a feature that open source may already provide, b
 
 Use https://repohunter.dev/r#private for a one-request GitHub metadata lookup or run repohunter diligence --repo . -o review.html locally. Never paste credentials into a prompt. Use repohunter badge --repo . -o badge.svg for a static README badge.
 
+Open https://repohunter.dev/compare?a=owner/name&b=owner/name to compare up to three public GitHub repositories side by side, and https://repohunter.dev/trending?topic=agents for recently active projects with a verdict each. Both read public GitHub metadata in the browser and are a heuristic read, not a security audit.
+
 ## Explorer
 
 Open https://repohunter.dev/explorer/ for an interactive 3D visual diff of v0.7.0 and v0.8.0. Run repohunter report after.json --compare before.json --format html -o changes.html to compare two exported maps offline. File hashes indicate changed bytes. Test imports alone cannot establish coverage.
@@ -31,6 +33,7 @@ Requires [uv](https://docs.astral.sh/uv/). Not yet published on PyPI. An optiona
 - `evaluate_repo(repo, project?)`: should I reuse this repo? Real GitHub stats, a score breakdown, hardware fit, registry adoption (deps.dev downloads and dependents, OSV vulnerabilities), bus factor and issue responsiveness, the published OpenSSF Scorecard, and a GO / MAYBE / SKIP verdict. Pass `project` for a relevance read.
 - `find_repos(query)`: reuse candidates for a need, from live GitHub search, ranked.
 - `portfolio_scan(user)`: facts-only summary of a GitHub user's or org's public work.
+- `check_package(name, ecosystem)`: before installing a pip or npm package, checks the name exists, is not a near-copy of a popular package, is not days old, and whether installing it runs code.
 
 Results carry an `evidence` block (sources, method, limits) and mark repo-authored text as untrusted. The safety scan runs in the CLI (`repohunter scan owner/repo`).
 

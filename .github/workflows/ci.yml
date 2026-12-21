@@ -35,6 +35,9 @@ jobs:
       - name: Check parser availability
         if: matrix.python-version == '3.12'
         run: python -c "from repohunter_explorer import _typescript; assert _typescript([])['version'] == '5.9.3'"
+      - name: Install the hosted MCP worker's dependencies
+        if: matrix.python-version == '3.12'
+        run: npm ci --prefix worker/mcp --ignore-scripts --no-audit --no-fund
       - name: Unit tests
         run: python -m unittest -v
 
