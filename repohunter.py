@@ -841,6 +841,11 @@ def _scan_read(path, gitlab, commit, name):
 
 def _scan_files(path, gitlab, commit, full, gaps, omitted):
     inventory = _scan_candidates(path, gitlab, commit, gaps)
+    return _selected_text(inventory, lambda name: _scan_read(path, gitlab, commit, name),
+                          gitlab, full, gaps, omitted)
+
+
+def _selected_text(inventory, read, gitlab, full, gaps, omitted, *, local=False):
     agents, docs = [], []
     for name, size in inventory.items():
         agent = _is_agent_config(name)
@@ -869,10 +874,10 @@ def _scan_files(path, gitlab, commit, full, gaps, omitted):
         failed = 0
         for name in selected:
             try:
-                text = _scan_read(path, gitlab, commit, name)
+                text = read(name)
             except (OSError, ValueError, http.client.HTTPException):
                 failed += 1
-                omitted.append({"path": name, "reason": "download or decoding failed"})
+                omitted.append({"path": name, "reason": "read or decoding failed" if local else "download or decoding failed"})
                 continue
             received = len(text.encode("utf-8"))
             if inventory[name] and received != inventory[name]:
@@ -887,7 +892,8 @@ def _scan_files(path, gitlab, commit, full, gaps, omitted):
                 text = text[:200000]
             yield name, text
         if failed:
-            gaps.append("%d of %d %s files could not be downloaded" % (failed, len(selected), category))
+            gaps.append("%d of %d %s files could not be %s" % (
+                failed, len(selected), category, "read" if local else "downloaded"))
     for reason in ("too large to read", "cut at 200000 characters"):
         count = sum(o["reason"] == reason for o in omitted)
         if count:
@@ -947,31 +953,37 @@ def _why_unread(slug):
 def safety_scan(slug, full=False):
     provider, path = _target(slug)
     gitlab = provider is GITLAB
-    gaps, omitted, findings = [], [], []
-    groups = {}
-    files_scanned = 0
+    gaps, omitted = [], []
     try:
         commit = _scan_revision(path, gitlab)
     except (OSError, ValueError, TypeError, IndexError, KeyError, http.client.HTTPException):
         commit = None
         gaps.append("could not resolve a commit")
-    if commit:
-        for name, text in _scan_files(path, gitlab, commit, full, gaps, omitted):
-            files_scanned += 1
-            for f in scan_text(name, text):
-                key = None
-                if f.get("kind", "").startswith("piped shell"):
-                    key = _installer_key(name, text)
-                    f["line"] = text.count("\n", 0, re.search(PIPE_SH, text).start()) + 1
-                f["group"] = groups.setdefault(key or len(findings), len(groups) + 1)
-                findings.append(f)
+    texts = _scan_files(path, gitlab, commit, full, gaps, omitted) if commit else ()
+    return _scan_summary(texts, commit, full, gaps, omitted, lambda: _why_unread(slug))
+
+
+def _scan_summary(texts, commit, full, gaps, omitted, unread, *, private=False):
+    findings, groups = [], {}
+    files_scanned = 0
+    for name, text in texts:
+        files_scanned += 1
+        for f in scan_text(name, text):
+            key = None
+            if f.get("kind", "").startswith("piped shell"):
+                key = _installer_key(name, text)
+                f["line"] = text.count("\n", 0, re.search(PIPE_SH, text).start()) + 1
+            f["group"] = groups.setdefault(key or len(findings), len(groups) + 1)
+            if private:
+                f.pop("excerpt", None)
+            findings.append(f)
     weights = {"high": 40, "medium": 15, "low": 5}
     unique = {f["group"]: weights[f["severity"]] for f in findings}
     level = max((f["severity"] for f in findings), key=weights.get, default="clean")
     complete = bool(files_scanned) and not gaps and not omitted
     note = "Heuristic assessment of selected text files. A scan cannot certify safety."
     if not files_scanned:
-        note = _why_unread(slug)
+        note = unread()
         if gaps:
             note += " " + "; ".join(gaps)
     elif not complete:
@@ -1484,13 +1496,16 @@ def _display_path(name):
 
 def scan_mode(slug, as_json=False, full=False):
     slug = _repo_slug(slug)
-    s = safety_scan(slug, full=full)
+    return _print_scan(slug, safety_scan(slug, full=full), as_json)
+
+
+def _print_scan(slug, s, as_json):
     if as_json:
         print(json.dumps({"repo": slug, **s}, indent=2)); return 0
     icon = {"clean": "✓", "low": "·", "medium": "⚠", "high": "✗",
             "unknown": "?"}[s["level"]]
     print("%s %s — %s risk · %d file(s) scanned · %s" % (
-        icon, _display_path(slug), s["level"].upper(), s["files_scanned"], s["commit"] or "revision unavailable"))
+        icon, _display_path(slug), s["level"].upper(), s["files_scanned"], s["commit"] or ("tracked files on disk" if s.get("source") == "tracked-worktree" else "revision unavailable")))
     if s["files_scanned"]:
         print("  Grouped concerns %d (%d/100) · Raw findings %d (%d/100)" % (
             s["concerns"], s["distinct_risk"], len(s["findings"]), s["risk"]))
@@ -1862,6 +1877,8 @@ A repo is written owner/name, or paste its GitHub or gitlab.com link.
 CHECK A REPO
   repohunter <owner/repo>                same as evaluate
   repohunter evaluate <owner/repo>       full check with a GO / MAYBE / SKIP verdict
+  repohunter scan --repo PATH [--full] [--json]       current tracked files, offline
+  repohunter scan --github-app OWNER/REPO [--full] [--json]   GitHub sign-in, no content cache
   repohunter scan <owner/repo> [--json] [--full]
                                          scan docs, scripts and agent instructions
                                          --full reads all eligible files up to 300 KB each
@@ -2088,6 +2105,9 @@ def main(argv=None):
             sys.stderr.write("error: unknown profile '%s'. Known profiles: %s\n" % (want, known))
             return 2
 
+    if cmd == "scan" and any(v.split("=", 1)[0] in ("--repo", "--github-app", "--help", "-h") for v in a):
+        from repohunter_explorer.private_scan import run
+        return run(a)
     if cmd == "scan" and a:
         options = ("--full", "--json")
         targets = [v for v in a if v not in options]

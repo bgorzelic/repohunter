@@ -127,6 +127,10 @@
   <div class="private">
     <h1 id="lookup-title"></h1>
     <p id="lookup-info"></p>
+    <section><h2>Scan without pasting a token</h2>
+      <p>Check an authorized checkout or sign in through GitHub. The CLI scans on your computer without uploading source to RepoHunter.</p>
+      <a class="btn primary" href="/install#github-app">Use the GitHub App</a> <a class="btn" href="/install#private">Scan local files</a>
+    </section>
     <details>
       <summary>Private repo? Use a GitHub token</summary>
       <p>Choose a short-lived fine-grained token for this repository with read-only Metadata access. The browser sends it once to GitHub and clears the field. No file contents are requested.</p>
@@ -139,7 +143,7 @@
     </details>
     <section><h2>Full report from a local checkout</h2>
       <p>Run in your Git checkout with uv. Open review.html locally for the 3-D map and due diligence report. Installation downloads the package. Your checkout stays local. Review file paths and identifiers before sharing.</p>
-      <code id="local-command">uvx --from repohunter==0.9.0 repohunter diligence --repo . -o review.html</code>
+      <code id="local-command">uvx --from repohunter==0.9.1 repohunter diligence --repo . -o review.html</code>
       <button class="btn" id="copy-local">Copy command</button> <a class="btn" href="/badge#private">Private README badge</a>
     </section>
     <div id="public-lookup"></div>

@@ -5,6 +5,13 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-21
+
+### Added
+- Scan eligible tracked files in a working tree with `scan --repo .`. No repository host or model is contacted.
+- Scan a GitHub repository with `scan --github-app OWNER/REPO` using the read-only RepoHunter Scanner app. Sign in on GitHub for each run.
+- Both modes omit source snippets from JSON. The scanner keeps the token and file contents in memory and writes no content cache. Incomplete scans return status 1.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added
