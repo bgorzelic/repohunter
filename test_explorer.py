@@ -67,6 +67,26 @@ class Explorer(unittest.TestCase):
         self.assertEqual(err.exception.code, 2)
         self.assertEqual(data, output.read_text())
 
+    def test_diligence_names_a_rejected_comparison_before_mapping(self):
+        import contextlib
+        import io
+        from repohunter_explorer.report import diligence_mode
+        output = self.root / 'compare.html'
+        cases = {'not-a-map.json': ({'repos': []}, 'Comparison map rejected: Expected a RepoHunter map.'),
+                 'incomplete.json': ({'schema': 'repohunter.map.v1'},
+                                     'Comparison map rejected: Incomplete map. Export a new RepoHunter snapshot.')}
+        for name, (payload, message) in cases.items():
+            earlier = self.root / name
+            earlier.write_text(json.dumps(payload))
+            err = io.StringIO()
+            with unittest.mock.patch.object(self.explorer, 'build_map', side_effect=AssertionError('mapped')), \
+                    contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as exit_:
+                diligence_mode(['--repo', str(self.root), '--compare', str(earlier), '-o', str(output)])
+            self.assertEqual(exit_.exception.code, 2)
+            self.assertIn(message, err.getvalue())
+            self.assertNotIn('Check the repository, Git', err.getvalue())
+            self.assertFalse(output.exists())
+
     def test_diligence_delegates_only_valid_public_slugs(self):
         from repohunter_explorer.report import diligence_mode
         output = self.root / 'public.html'
