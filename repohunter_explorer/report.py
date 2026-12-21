@@ -91,16 +91,8 @@ def diligence_mode(argv):
     try:
         if args.output.exists():
             raise FileExistsError
-        graph = (github_map(args.github, reuse=args.reuse) if args.github
-                 else gitlab_map(args.gitlab, reuse=args.reuse) if args.gitlab
-                 else build_map(args.repo, reuse=args.reuse))
-        graph['brief'] = {'by': (args.prepared_by or '')[:100], 'for': (args.prepared_for or '')[:100]}
-        if args.audit:
-            from .audit_evidence import audit_summary
-            try:
-                graph['scope']['dependency_audit'] = audit_summary(args.audit)
-            except (OSError, ValueError, TypeError, AttributeError, RecursionError):
-                parser.error('Expected complete npm audit v2 or pip-audit JSON under 10 MB.')
+        # Check the comparison before mapping: a clone can take minutes, and a rejected comparison
+        # must name its own problem instead of the generic repository/Git error below.
         baseline = None
         if args.compare:
             try:
@@ -115,6 +107,20 @@ def diligence_mode(argv):
                     raise ValueError
             except (OSError, ValueError, RecursionError):
                 parser.error('Expected comparison map JSON under 50 MB.')
+            try:
+                _embed(baseline, 'embedded-baseline', True)
+            except ValueError as exc:  # _embed raises fixed messages only, never input text
+                parser.error('Comparison map rejected: %s' % exc)
+        graph = (github_map(args.github, reuse=args.reuse) if args.github
+                 else gitlab_map(args.gitlab, reuse=args.reuse) if args.gitlab
+                 else build_map(args.repo, reuse=args.reuse))
+        graph['brief'] = {'by': (args.prepared_by or '')[:100], 'for': (args.prepared_for or '')[:100]}
+        if args.audit:
+            from .audit_evidence import audit_summary
+            try:
+                graph['scope']['dependency_audit'] = audit_summary(args.audit)
+            except (OSError, ValueError, TypeError, AttributeError, RecursionError):
+                parser.error('Expected complete npm audit v2 or pip-audit JSON under 10 MB.')
         report = report_html(graph, baseline=baseline).replace('<body>', '<body data-diligence>', 1)
         with args.output.open('x', encoding='utf-8') as stream:
             stream.write(report)
