@@ -5,12 +5,24 @@ web/clone URLs. GitHub is wired into the CLI and MCP server; the GitLab provider
 not reachable from user input yet. New hosts add a provider here rather than hard-coded URLs at call
 sites. Stdlib only, like the rest of RepoHunter.
 """
+import http.client
 import json
 import os
 import re
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+
+
+def bounded_read(response, limit):
+    """A sized HTTPResponse.read can silently return a prefix on premature EOF."""
+    length = getattr(response, "headers", {}).get("Content-Length")
+    body = response.read(limit)
+    if isinstance(length, str):
+        expected = min(int(length), limit)
+        if len(body) < expected:
+            raise http.client.IncompleteRead(body, expected - len(body))
+    return body
 
 
 @dataclass(frozen=True)
@@ -142,7 +154,7 @@ class GitLabProvider:
 
     def get(self, endpoint, want_headers=False, raw=False, limit=None, timeout=20):
         with urllib.request.urlopen(self.request(endpoint), timeout=timeout) as r:
-            body = r.read(limit) if limit else r.read()
+            body = bounded_read(r, limit) if limit else r.read()
             data = body.decode("utf-8", "strict") if raw else json.loads(body.decode("utf-8", "ignore"))
             return (data, dict(r.headers)) if want_headers else data
 

@@ -340,7 +340,8 @@ class SafetyScan(unittest.TestCase):
     def test_agent_files_beyond_the_cap_are_a_gap(self):
         tree = {"tree": [{"type": "blob", "path": ".claude/commands/c%d.md" % i, "size": 10 + i}
                          for i in range(43)]}
-        s = self._scan_with(lambda path: tree, urlopen=lambda name: "text")
+        sizes = {n["path"]: n["size"] for n in tree["tree"]}
+        s = self._scan_with(lambda path: tree, urlopen=lambda name: "x" * sizes[name])
         self.assertTrue(any("only" in g and "of 43" in g for g in s["gaps"]), s["gaps"])
         self.assertEqual({o["path"] for o in s["omitted"]},
                          {".claude/commands/c%d.md" % i for i in range(3)})

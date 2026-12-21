@@ -10,6 +10,11 @@ class ScanEvidence(unittest.TestCase):
     sha = "a" * 40
     url = "https://raw.githubusercontent.com/demo/tool/master/install.sh"
 
+    def setUp(self):
+        token = patch.object(rh, "GHTOK", "")
+        token.start()
+        self.addCleanup(token.stop)
+
     def scan(self, files, full=False):
         def api(endpoint):
             if endpoint.endswith("/commits/HEAD"):
@@ -106,3 +111,33 @@ class ScanEvidence(unittest.TestCase):
             self.assertEqual(read.call_count, 2)
             for call in read.call_args_list:
                 self.assertIn("ref=" + self.sha, call.args[0])
+
+    def test_short_http_body_is_never_clean_on_either_host(self):
+        from http.client import HTTPResponse
+        from unittest.mock import Mock
+        for gitlab in (False, True):
+            with self.subTest(gitlab=gitlab):
+                sock = Mock()
+                sock.makefile.return_value = io.BytesIO(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 200\r\n\r\nhello")
+                response = HTTPResponse(sock)
+                response.begin()
+                with patch.object(rh, "_scan_revision", return_value=self.sha), \
+                        patch.object(rh, "_scan_candidates", return_value={"README.md": 0}), \
+                        patch.object(rh, "_why_unread", return_value="Unreadable"), \
+                        patch.object(rh.urllib.request, "urlopen", return_value=response):
+                    result = rh.safety_scan("gitlab.com/demo/tool" if gitlab else "demo/tool", full=True)
+                self.assertFalse(result["complete"])
+                self.assertEqual(result["level"], "unknown")
+                self.assertEqual(result["omitted"][0]["path"], "README.md")
+
+    def test_check_known_tree_size_without_http_length(self):
+        with patch.object(rh, "_scan_candidates", return_value={"README.md": 50}), \
+                patch.object(rh, "_scan_read", return_value="hello"):
+            gaps, omitted = [], []
+            self.assertEqual(list(rh._scan_files("demo/tool", False, self.sha, True, gaps, omitted)), [])
+            self.assertTrue(gaps)
+
+    def test_cursor_rules_are_eligible(self):
+        s = self.scan({".cursorrules": "hello", "src/.cursorrules": "more"})
+        self.assertEqual(s["files_scanned"], 2)

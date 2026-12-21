@@ -37,7 +37,7 @@ import urllib.request
 import urllib.error
 import urllib.parse
 
-from repohunter_providers import GITHUB, GitLabProvider
+from repohunter_providers import GITHUB, GitLabProvider, bounded_read
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NOW = int(time.time())
@@ -782,7 +782,7 @@ def _is_agent_config(path):
     in_dir = low.startswith(AGENT_CONFIG_PREFIXES) or any(
         ("/" + pre) in ("/" + low) for pre in AGENT_CONFIG_PREFIXES
     )
-    return bool((in_dir or base in AGENT_CONFIG_NAMES) and low.endswith(AGENT_CONFIG_EXTS))
+    return base in AGENT_CONFIG_NAMES or (in_dir and low.endswith(AGENT_CONFIG_EXTS))
 
 
 def _interesting_top_file(name):
@@ -832,11 +832,11 @@ def _scan_read(path, gitlab, commit, name):
     if GHTOK:
         endpoint = "/repos/%s/contents/%s?ref=%s" % (path, urllib.parse.quote(name), commit)
         with GITHUB.open(endpoint, ua=UA, token=GHTOK, accept="application/vnd.github.raw+json") as r:
-            return r.read(300001).decode("utf-8", "strict")
+            return bounded_read(r, 300001).decode("utf-8", "strict")
     url = "https://raw.githubusercontent.com/%s/%s/%s" % (path, commit, urllib.parse.quote(name))
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=20) as r:
-        return r.read(300001).decode("utf-8", "strict")
+        return bounded_read(r, 300001).decode("utf-8", "strict")
 
 
 def _scan_files(path, gitlab, commit, full, gaps, omitted):
@@ -874,7 +874,12 @@ def _scan_files(path, gitlab, commit, full, gaps, omitted):
                 failed += 1
                 omitted.append({"path": name, "reason": "download or decoding failed"})
                 continue
-            if len(text.encode("utf-8")) > 300000:
+            received = len(text.encode("utf-8"))
+            if inventory[name] and received != inventory[name]:
+                failed += 1
+                omitted.append({"path": name, "reason": "size mismatch"})
+                continue
+            if received > 300000:
                 omitted.append({"path": name, "reason": "too large to read"})
                 continue
             if not full and len(text) > 200000:
