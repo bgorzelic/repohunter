@@ -5,6 +5,11 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-21
+
+### Fixed
+- Print scan results without a traceback for public, local and GitHub App scans. The 0.9.1 text formatter referenced a missing variable after listing findings. JSON output was unaffected. Upgrade to 0.9.2 for terminal output.
+
 ## [0.9.1] - 2026-12-21
 
 ### Added
