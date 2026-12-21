@@ -87,10 +87,22 @@ class ScoreExplanation(unittest.TestCase):
 
 
 class PublicExplorer(unittest.TestCase):
+    def test_public_cycle_uses_only_the_checkout_fixture(self) -> None:
+        demo = SITE_DIR / "explorer"
+        graph = json.loads((demo / "api" / "cycle.json").read_text())
+        self.assertEqual({n["id"] for n in graph["nodes"]}, {"pricing.py", "checkout.py", "test_checkout.py"})
+        result = graph["recheck"]
+        self.assertEqual(result["selected"], "pricing.py")
+        self.assertEqual(result["head"], graph["snapshot"]["head"])
+        self.assertEqual(result["changed_count"], 1)
+        self.assertEqual(result["before"], result["after"])
+        self.assertEqual(result["after"], {"importers": 1, "direct_tests": 0})
+        self.assertIn("/explorer/?cycle=demo", (SITE_DIR / "index.html").read_text())
+
     def test_public_demo_uses_native_assets(self) -> None:
         demo = SITE_DIR / "explorer"
         native = ROOT / "repohunter_explorer" / "static"
-        for name in ("app.js", "style.css", "review.js", "recommend.js", "assignment.js", "metrics.js", "buyer.js", "diligence.js", "investigation.js"):
+        for name in ("app.js", "style.css", "cycle.js", "review.js", "recommend.js", "assignment.js", "metrics.js", "buyer.js", "diligence.js", "investigation.js"):
             self.assertEqual((demo / name).read_bytes(), (native / name).read_bytes())
         graph = json.loads((demo / "api" / "map.json").read_text())
         self.assertEqual(graph["schema"], "repohunter.map.v1")

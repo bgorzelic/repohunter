@@ -72,7 +72,8 @@ def _analyzer_id():
     """Identity of the extraction code: editing the parser changes evidence without changing file bytes."""
     files = resources.files(__package__)
     return hashlib.sha256(b'\0'.join(files.joinpath(name).read_bytes()
-                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py', 'provenance.py', 'fingerprints.py', 'license_evidence.py'))).hexdigest()
+                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py', 'provenance.py', 'fingerprints.py', 'license_evidence.py',
+                                                   'decisions.py', 'static/recommend.js', 'static/cycle.js'))).hexdigest()
 
 
 def map_digest(nodes, edges, analyzer, typescript_version):
@@ -624,7 +625,7 @@ SECURITY_POLICY = ("default-src 'self'; connect-src 'self'; script-src 'self'; s
                    "base-uri 'none'; form-action 'none'")
 
 
-VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'review.js', 'metrics.js', 'buyer.js', 'diligence.js', 'investigation.js')
+VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'cycle.js', 'review.js', 'metrics.js', 'buyer.js', 'diligence.js', 'investigation.js')
 
 
 def export_map(graph, destination):
