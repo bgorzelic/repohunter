@@ -5,6 +5,14 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+### Added
+- Run `repohunter investigate --repo . -o review.html` for a cited handover assessment. Open the review offline or add `--live` to watch progress in the local 3D explorer.
+- Review static dependencies, direct test imports, grouped scanner signals, license evidence, AI declarations and identical files. A separate check rejects unsupported ranked findings.
+- Optionally prioritize one question with local Ollama or explicitly enable a remote provider. Remote review is off by default.
+- Includes the package guard, doctor, comparison and trending pages from #79 and the comparison input fix from #81.
+
 ## [0.8.2] - 2026-12-21
 
 ### Fixed
