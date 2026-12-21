@@ -88,6 +88,12 @@
   .private code {font:14px/1.6 monospace}
   .private p {color:var(--muted)}
   .private button {cursor:pointer}
+  .scan-options {display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  @media(max-width:360px) {
+    nav.rh-nav {gap:8px;justify-content:space-between}
+    nav.rh-nav .rh-cta {padding-inline:9px}
+    nav.rh-nav .brand {font-size:16px}
+  }
   .private #private-status {color:var(--amber)}
   .lookup {flex-wrap:wrap}
   .lookup input {min-width:0}
@@ -129,7 +135,7 @@
     <p id="lookup-info"></p>
     <section><h2>Scan without pasting a token</h2>
       <p>Check an authorized checkout or sign in through GitHub. The CLI scans on your computer without uploading source to RepoHunter.</p>
-      <a class="btn primary" href="/install#github-app">Use the GitHub App</a> <a class="btn" href="/install#private">Scan local files</a>
+      <div class="scan-options"><a class="btn primary" href="/install#github-app">Use the GitHub App</a><a class="btn" href="/install#private">Scan local files</a></div>
     </section>
     <details>
       <summary>Private repo? Use a GitHub token</summary>
@@ -296,7 +302,7 @@ function showReport(repo, restricted){
     document.getElementById("public-lookup").innerHTML="<h2>Look up a public repository</h2>"+lookupBox();
   }
   if(location.hash==="#private"||!validRepository(target)){
-    offer("", "Enter a name here to send it directly to GitHub without putting it in the page URL. For source analysis, use the local command below.");
+    offer("", "Choose a scan below. For a metadata lookup, GitHub receives the name directly and it stays out of the page URL.");
     return;
   }
   fetchMetadata(target).then(repo=>{

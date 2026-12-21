@@ -112,3 +112,26 @@ class PrivateScan(unittest.TestCase):
             self.assertEqual(private.sign_in(), "temporary")
             self.assertNotIn("temporary", output.getvalue())
             self.assertNotIn("unused", output.getvalue())
+
+    def test_cli_skips_untracked_config_and_ambient_profiles(self):
+        import os
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            (root / "README.md").write_text("hello")
+            subprocess.run(["git", "-C", tmp, "add", "--", "README.md"], check=True)
+            (root / "config.json").write_text('{"project":"demo","output":{"dir":"build"}}')
+            for args in (["--repo", "."], ["--repo=."], ["--github-app", "demo/repo"]):
+                proc = subprocess.run([sys.executable, str(Path(rh.__file__).resolve()), "scan", *args, "--json"],
+                                      env=dict(os.environ, REPOHUNTER_PROFILE="unrelated"), cwd=root,
+                                      capture_output=True, text=True, timeout=10)
+                self.assertNotIn("Traceback", proc.stderr)
+                self.assertNotIn("unrelated", proc.stderr)
+                if args[0] == "--github-app":
+                    self.assertEqual(proc.returncode, 2)
+                    self.assertIn("from a terminal", proc.stderr)
+                else:
+                    self.assertEqual(proc.returncode, 0)
+                    self.assertEqual(json.loads(proc.stdout)["files_scanned"], 1)
+            self.assertFalse((root / ".cache").exists())

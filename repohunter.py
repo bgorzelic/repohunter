@@ -90,6 +90,17 @@ def _argv_profile(argv=None):
     return None
 
 
+def _private_scan(argv):
+    return argv[:1] == ["scan"] and any(
+        arg.split("=", 1)[0] in ("--repo", "--github-app", "--help", "-h") for arg in argv[1:]
+    )
+
+
+# A checkout is untrusted input. Do not consult its config or ambient credentials
+# before dispatching a standalone private scan, even in the console-script import.
+_PRIVATE_SCAN = _private_scan(sys.argv[1:])
+
+
 def _load_config():
     defaults = {
         "project": {"name": "My Project",
@@ -100,6 +111,8 @@ def _load_config():
         "github_token_env": "GITHUB_TOKEN",
         "seed": [], "output": "data/repostore.json", "port": 8130,
     }
+    if _PRIVATE_SCAN:
+        return defaults
     # Lookup order: ./config.json, $REPOHUNTER_CONFIG, ~/.config/repohunter/config.json, next to the module.
     # Without this, a tool-installed copy run from any other directory silently fell back to the
     # ollama/qwen2.5:7b default (model not installed -> HTTP 404 -> heuristics-only verdict).
@@ -132,8 +145,8 @@ CFG = _load_config()
 # Selection is lenient here so `import repohunter` never explodes on a bad env var;
 # main() re-validates strictly before doing any work, so the CLI still fails loudly.
 ACTIVE_PROFILE = None
-_env_want = os.environ.get("REPOHUNTER_PROFILE")
-_want = _env_want or _argv_profile()
+_env_want = None if _PRIVATE_SCAN else os.environ.get("REPOHUNTER_PROFILE")
+_want = None if _PRIVATE_SCAN else (_env_want or _argv_profile())
 try:
     CFG["project"], ACTIVE_PROFILE = resolve_profile(CFG, _want)
 except KeyError:
@@ -150,8 +163,8 @@ STORE_SCHEMA = 1
 PROFILE = CFG["project"]["profile"]
 # Turn this off in config.json if nothing here is ever resold: "commercial": {"resale": false}
 RESALE = bool((CFG.get("commercial") or {}).get("resale", True))
-GHTOK = os.environ.get(CFG.get("github_token_env") or "GITHUB_TOKEN", "")
-GITLAB = GitLabProvider(ua=UA)  # token from GITLAB_TOKEN
+GHTOK = "" if _PRIVATE_SCAN else os.environ.get(CFG.get("github_token_env") or "GITHUB_TOKEN", "")
+GITLAB = GitLabProvider(ua=UA, token="" if _PRIVATE_SCAN else None)
 
 
 def _target(rid):
@@ -2094,6 +2107,9 @@ def main(argv=None):
     if cmd in ("help", "-h", "--help"):
         print(USAGE)
         return 0
+    if _private_scan(argv):
+        from repohunter_explorer.private_scan import run
+        return run(a)
     # Strict here even though import-time selection is lenient: scoring a repo against
     # the wrong project is a confidently wrong answer, and those are the expensive kind.
     want = os.environ.get("REPOHUNTER_PROFILE") or _argv_profile(argv)
@@ -2105,9 +2121,6 @@ def main(argv=None):
             sys.stderr.write("error: unknown profile '%s'. Known profiles: %s\n" % (want, known))
             return 2
 
-    if cmd == "scan" and any(v.split("=", 1)[0] in ("--repo", "--github-app", "--help", "-h") for v in a):
-        from repohunter_explorer.private_scan import run
-        return run(a)
     if cmd == "scan" and a:
         options = ("--full", "--json")
         targets = [v for v in a if v not in options]
