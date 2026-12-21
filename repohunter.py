@@ -1188,6 +1188,9 @@ def refresh():
     print("→ wrote %s (%d repos)" % (OUT, len(repos)))
 
 
+_GITLAB_URL = re.compile(r"^(?:https?://)?(?:www\.)?gitlab\.com/", re.I)
+
+
 def _repo_slug(text):
     """owner/name from 'owner/name' or a github.com URL. Only a .git that ends a path segment (the clone-URL
     suffix) is dropped: names like bgorzelic.github.io must reach GitHub unchanged."""
@@ -1759,6 +1762,10 @@ def main(argv=None):
     needs = {"evaluate": 1, "plan": 1, "ingest-video": 1, "decide": 2, "scan": 1, "trending": 0, "report": 0}
     if cmd in needs and len(a) < needs[cmd]:
         sys.stderr.write("error: '%s' needs %d argument(s).\n\n%s" % (cmd, needs[cmd], USAGE))
+        return 2
+    if cmd in ("evaluate", "plan", "decide", "scan") and _GITLAB_URL.match(a[0]):
+        sys.stderr.write("error: the CLI reads GitHub only for now. For a gitlab.com project use the MCP tool "
+                         "evaluate_repo, which accepts gitlab.com URLs.\n")
         return 2
     fn = {"evaluate": lambda: evaluate(a[0]), "plan": lambda: plan_mode(a[0]),
           "decide": lambda: decide_mode(a[0], a[1]), "ingest-video": lambda: ingest_video(a[0]),

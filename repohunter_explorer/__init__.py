@@ -721,6 +721,9 @@ def github_slug(value):
         repo = repo.removesuffix('.git')
         if repo and repo not in ('.', '..') and len(repo) <= 100:
             return owner + '/' + repo
+    if re.match(r'(?:https?://)?(?:www\.)?gitlab\.com/', value, re.I):
+        raise argparse.ArgumentTypeError('--github maps GitHub repositories only. Clone the GitLab project and '
+                                         'pass its folder with --repo instead.')
     raise argparse.ArgumentTypeError('Use OWNER/REPO or https://github.com/OWNER/REPO')
 
 

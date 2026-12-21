@@ -178,7 +178,7 @@ class GitLabProviderTest(unittest.TestCase):
         self.assertEqual("Go", r["language"])
         self.assertEqual(42, r["stargazers_count"])
         self.assertEqual(10, r["open_issues_count"])  # issues plus merge requests, as GitHub counts
-        self.assertEqual({"spdx_id": None, "key": "mit", "name": "MIT License"}, r["license"])
+        self.assertEqual({"spdx_id": "MIT", "key": "mit", "name": "MIT License"}, r["license"])
         self.assertEqual("docs/READ ME.md", r["readme_path"])
         self.assertIsNone(r["archived"])  # not visible unauthenticated: unknown, not False
 
@@ -264,6 +264,30 @@ class GitLabProviderTest(unittest.TestCase):
         self.assertIn("pull_request", rows[1])
         self.assertNotIn("pull_request", rows[0])
         self.assertEqual([0, 2, 1], [r["comments"] for r in rows])
+
+    def test_unmapped_license_stays_unidentified(self):
+        routes = {"/projects/%s?license=true" % PID: ({"license": {"key": "other", "name": "Other"}}, {})}
+        with patch("urllib.request.urlopen", _gitlab_routes(routes)):
+            self.assertEqual({"spdx_id": None, "key": "other", "name": "Other"},
+                             self.gl.repo("group/sub/tool")["license"])
+
+    def test_failed_reads_are_none_not_empty(self):
+        # Fail closed: 'could not read' must never look like 'nothing there'.
+        with patch("urllib.request.urlopen", _gitlab_routes({})):
+            self.assertIsNone(self.gl.releases("group/sub/tool"))
+            self.assertIsNone(self.gl.latest_release("group/sub/tool"))
+            self.assertIsNone(self.gl.commits("group/sub/tool", "2026-01-01T00:00:00Z"))
+            self.assertIsNone(self.gl.issues("group/sub/tool"))
+        empty = {"/releases": ([], {}), "/repository/commits": ([], {})}
+        with patch("urllib.request.urlopen", _gitlab_routes(empty)):
+            self.assertEqual([], self.gl.releases("group/sub/tool"))
+            self.assertEqual([], self.gl.commits("group/sub/tool", "2026-01-01T00:00:00Z"))
+
+    def test_issues_none_when_merge_requests_unreadable(self):
+        routes = {"/issues?state=all": ([{"author": {"username": "a"}, "created_at": "2026-12-01",
+                                          "state": "opened"}], {})}
+        with patch("urllib.request.urlopen", _gitlab_routes(routes)):
+            self.assertIsNone(self.gl.issues("group/sub/tool"))
 
     def test_security_advisories_not_available(self):
         self.assertIsNone(self.gl.security_advisories("group/sub/tool"))
