@@ -72,7 +72,7 @@ def _check_config(root: Path) -> Path:
     return (root / os.fsdecode(_git(root, 'rev-parse', '--git-common-dir').rstrip(b'\n'))).resolve(strict=True)
 
 
-def _baseline(root: Path, tasks: list) -> None:
+def _baseline(root: Path, tasks: list) -> dict:
     base = recheck._clean_head(root)
     if any(scope['head'] != base for _, scope, _, _ in tasks):
         raise Rejected('Keep the original checkout at the approved clean base.')
@@ -94,6 +94,7 @@ def _baseline(root: Path, tasks: list) -> None:
                 or plan['unresolved'] != len(graph['unresolved_imports'])
                 or verify_scope.verify(root, scope, base, base)['result'] != 'pass'):
             raise Rejected('Scope or baseline differs from the fresh local scan.')
+    return graph
 
 
 def _write(path: Path, data: bytes) -> None:
@@ -125,8 +126,7 @@ def _private(path: Path) -> None:
             raise Rejected('Expected private workbench files and directories owned by this user.')
 
 
-def _observe(common: Path, folder: Path, branch: str, task: tuple, previous: str) -> str:
-    plan, scope, _, assignment = task
+def _checkout(common: Path, folder: Path, branch: str, assignment: bytes) -> str:
     child = folder / 'checkout'
     if (child.resolve(strict=True) != child or not (child / '.git').is_file()
             or _check_config(child) != common
@@ -140,7 +140,13 @@ def _observe(common: Path, folder: Path, branch: str, task: tuple, previous: str
         raise Rejected('Unexpected worktree registration.')
     _private(folder)
     _match(folder / 'assignment.md', assignment)
-    head = recheck._clean_head(child)
+    return recheck._clean_head(child)
+
+
+def _observe(common: Path, folder: Path, branch: str, task: tuple, previous: str) -> str:
+    plan, scope, _, assignment = task
+    child = folder / 'checkout'
+    head = _checkout(common, folder, branch, assignment)
     if head == scope['head']:
         return 'pending (no new commit)'
     target = folder / (head + '.html')
@@ -182,7 +188,10 @@ def _run(args: argparse.Namespace) -> int:
         if (out.resolve() != out or out == root or root in out.parents or common in out.parents
                 or root in args.batch.resolve().parents or common in args.batch.resolve().parents):
             raise Rejected('Keep the batch and output outside the repository. Avoid symlinks.')
-        _baseline(root, tasks)
+        graph = _baseline(root, tasks)
+        if args.control:
+            from .control import serve
+            return serve(args, graph, root, common, jobs, pin)
         if args.prepare:
             _prepare(root, out, jobs, pin)
             return 0
@@ -224,8 +233,14 @@ def main(argv=None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--prepare', action='store_true', help='Create new local branches and worktrees')
     mode.add_argument('--watch', action='store_true', help='Check for clean commits every five seconds until Ctrl-C')
+    mode.add_argument('--control', action='store_true', help='Open the local launch panel on a prepared batch')
+    parser.add_argument('--agents', type=Path, help='External trusted agent configuration for --control')
+    parser.add_argument('--no-open', action='store_true', help='Print the private panel URL instead of opening it')
     try:
-        return _run(parser.parse_args(argv))
+        args = parser.parse_args(argv)
+        if (args.agents or args.no_open) and not args.control:
+            parser.error('--agents and --no-open require --control')
+        return _run(args)
     except SystemExit as stop:
         return 2 if stop.code else 0
     except KeyboardInterrupt:

@@ -1920,7 +1920,7 @@ FIND REPOS
   repohunter ingest-video <youtube-url>  mine a video for the repos it recommends
 
 KEEP AN AGENT IN SCOPE
-  repohunter workbench --repo PATH --batch FILE --pin SHA256 --out DIR [--prepare | --watch]
+  repohunter workbench --repo PATH --batch FILE --pin SHA256 --out DIR [--prepare | --watch | --control [--agents FILE] [--no-open]]
                                          isolate approved tasks and recheck committed changes
   repohunter recheck --repo PATH --plan FILE --pin SHA256 -o recheck.html
                                          verify and rescan a committed change against a pinned plan

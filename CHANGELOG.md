@@ -5,6 +5,13 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-22
+
+### Added
+- Launch a configured agent in a prepared worktree. Review the assignment, command and revision before approving each run. Up to four separate task branches can run in parallel.
+- Cancel a run, inspect the checkout and reassign work with fresh approval. RepoHunter preserves partial work.
+- Run Python unittest discovery separately on a clean, changed commit. Inspect the revision, counts, exit status, output digest and before/after import evidence. Skips, empty suites and stale results cannot earn a pass.
+
 ## [0.12.0] - 2026-12-22
 
 ### Added
