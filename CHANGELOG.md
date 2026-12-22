@@ -8,6 +8,7 @@ All notable changes to RepoHunter are documented here. Format follows
 ### Added
 - `evaluate_repo` flags model repositories (voice cloning, text-to-speech, speech recognition, pretrained checkpoints, diffusion models) with `model-weights-license-unverified`. The flag caps a GO at MAYBE, and the evidence says the reported license is the code's, not the weights'. Detection reads the description and topics only, with no network call, so wrapper libraries can be flagged too.
 - `evaluate_repo` flags voice- and face-cloning repositories (voice cloning or conversion, face swap, deepfake, lip sync) with `likeness-consent-required`. The flag is informational and never caps a verdict: using such a tool on a real person needs their recorded consent. It reads the description and topics only, so a cloning repo whose metadata doesn't say so is missed.
+- `evaluate_repo` adds `resource_fit.accelerator` for ML repos: `mac-supported`, `cpu-fallback`, `cuda-required`, `unstated` or `not checked`, with short README excerpts as evidence. It reads the README's wording (MPS, Apple Silicon, Metal, MLX, Core ML, CPU, CUDA, NVIDIA), skips negated mentions, and never changes the verdict. Hardware notes kept outside the README read as `unstated`.
 
 ## [0.11.1] - 2026-12-21
 

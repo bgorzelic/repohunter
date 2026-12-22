@@ -183,6 +183,39 @@ def resource_fit(m):
     return {"verdict": "runs easily", "note": "ordinary app resources"}
 
 
+def _word(alts):
+    return re.compile(r"(?<![a-z0-9])(?:%s)(?![a-z0-9])" % alts)
+
+
+_MAC_RE = _word(r"mps|apple silicon|m[1-4] (?:macs?|chips?)|metal|mlx|core ?ml")
+_CUDA_RE = _word(r"cuda|nvidia")
+_CPU_RE = _word(r"cpu")
+_NEGATED_BEFORE = re.compile(r"(?<![a-z0-9])(?:no|not|without)\s+(?:\(?\s*)?$")
+_NEGATED_AFTER = re.compile(r"^[^.\n]{0,25}?(?:not supported|unsupported|not work|isn't supported|is not available)")
+
+
+def accelerator_fit(readme):
+    """Apple Silicon fit from what the README says. Wording only, never a test run.
+    mac-supported: names MPS / Apple Silicon / Metal / MLX / Core ML. cpu-fallback: names a CPU path.
+    cuda-required: names CUDA or NVIDIA and neither of the others. unstated: names none of them."""
+    if not readme:
+        return {"checked": False, "apple_silicon": "not checked", "evidence": []}
+    text = readme.lower()
+
+    def hits(rx):
+        # Drop a mention that is negated nearby ("MPS is not supported", "no Apple Silicon support").
+        return [m for m in rx.finditer(text)
+                if not _NEGATED_BEFORE.search(text[max(0, m.start() - 12):m.start()])
+                and not _NEGATED_AFTER.search(text[m.end():m.end() + 40])]
+    for state, rx in (("mac-supported", _MAC_RE), ("cpu-fallback", _CPU_RE), ("cuda-required", _CUDA_RE)):
+        found = hits(rx)
+        if found:
+            return {"checked": True, "apple_silicon": state,
+                    "evidence": [re.sub(r"\s+", " ", text[max(0, m.start() - 40):m.end() + 40]).strip()
+                                 for m in found[:2]]}
+    return {"checked": True, "apple_silicon": "unstated", "evidence": []}
+
+
 _STOP = {"the", "and", "for", "with", "from", "into", "that", "this", "tool", "tools", "library", "app", "using", "based", "open", "source"}
 
 # Generic words that match nearly every repo and so carry no relevance signal.
@@ -712,6 +745,15 @@ def skill_evaluate_repo(args):
     consent_flag = consent_signal(d)
     if consent_flag:
         sig["flags"].append(consent_flag)
+    fit = resource_fit(d)
+    if weights_flag or fit["verdict"] in ("heavy", "runs with headroom"):
+        hw_readme = readme
+        if not hw_readme:
+            if gl_path:
+                hw_readme = GITLAB.file_text(requested, d["readme_path"], limit=20000) if d.get("readme_path") else ""
+            else:
+                hw_readme = gh_text(endpoint + "/readme", limit=20000)
+        fit["accelerator"] = accelerator_fit(hw_readme)
     capping = [f for group in (sig, adopt, card, maint) for f in group["flags"] if f.get("caps_verdict")]
     capped = bool(capping) and s["verdict"] == "GO"
     if capped:
@@ -742,12 +784,15 @@ def skill_evaluate_repo(args):
     if weights_flag:
         ev["limits"].append("The license reported is the repository's code license. Model weights are not read; "
                             "their license is set by the model card or hosting page and can differ.")
+    if "accelerator" in fit:
+        ev["limits"].append("Apple Silicon fit is read from the README's wording (MPS, Metal, MLX, CPU, CUDA); "
+                            "nothing was installed or run.")
     out = {"repo": d.get("full_name"), "url": d.get("html_url"), "description": _desc(d.get("description")),
            "stars": d.get("stargazers_count"), "language": d.get("language"),
            "license": (d.get("license") or {}).get("spdx_id"), "last_push": (d.get("pushed_at") or "")[:10],
            "archived": None if d.get("archived") is None else bool(d.get("archived")),
            "verdict": s["verdict"], "scores": s,
-           "resource_fit": resource_fit(d), "signals": sig,
+           "resource_fit": fit, "signals": sig,
            "adoption": adopt, "maintainers": maint, "scorecard": card}
     full = d.get("full_name") or ""
     if full and full.lower() != requested.lower():
