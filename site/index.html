@@ -47,15 +47,38 @@
     nav .links a{white-space:nowrap}
     .explorer-hero .actions .btn{font-size:13px;padding:10px 12px}
   }
-  .explorer-hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:32px;align-items:center;padding:52px 0 36px;border-bottom:1px solid var(--line)}
-  .explorer-hero h1{font-size:clamp(36px,5vw,62px)}
+  .explorer-hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:32px;align-items:center;padding:44px 0 44px;border-bottom:1px solid var(--line)}
+  .explorer-hero h2{font-size:clamp(30px,3.6vw,46px)}
   .explorer-hero figure{margin:0;border:1px solid var(--line2);border-radius:14px;overflow:hidden;background:var(--well)}
   .explorer-hero img{width:100%;display:block;height:auto}
   .explorer-hero figcaption{padding:10px 14px;color:var(--muted);font-size:13px}
   .explorer-hero .actions{display:flex;gap:12px;flex-wrap:wrap}
   @media(max-width:760px){.explorer-hero{grid-template-columns:1fr;padding-top:30px;gap:18px}}
   /* hero */
-  .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px;align-items:start;padding:60px 0 72px}
+  .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px;align-items:start;padding:60px 0 96px;position:relative;isolation:isolate}
+  /* 3-D floor: the explorer's city grid, receding behind the hero */
+  .hero::before{content:"";position:absolute;z-index:-1;left:-8%;right:-8%;bottom:0;height:420px;pointer-events:none;
+    background:
+      linear-gradient(to right,color-mix(in srgb,var(--lime) 34%,transparent) 1px,transparent 1px) 0 0/56px 56px,
+      linear-gradient(to bottom,color-mix(in srgb,var(--lime) 34%,transparent) 1px,transparent 1px) 0 0/56px 56px;
+    transform:perspective(520px) rotateX(64deg);transform-origin:50% 100%;
+    -webkit-mask-image:radial-gradient(ellipse 62% 100% at 50% 100%,#000 0,transparent 72%);
+    mask-image:radial-gradient(ellipse 62% 100% at 50% 100%,#000 0,transparent 72%);
+    opacity:.85;animation:floor 9s linear infinite}
+  .hero::after{content:"";position:absolute;z-index:-1;left:10%;right:10%;bottom:-1px;height:1px;pointer-events:none;
+    background:linear-gradient(to right,transparent,var(--lime),transparent);box-shadow:0 0 28px 2px color-mix(in srgb,var(--lime) 55%,transparent)}
+  @keyframes floor{to{background-position:0 56px,0 56px}}
+  .hero .panel{position:relative;border-color:transparent;
+    background:linear-gradient(var(--well),var(--well)) padding-box,
+      conic-gradient(from var(--spin,0deg),color-mix(in srgb,var(--lime) 85%,transparent),transparent 28%,transparent 62%,color-mix(in srgb,var(--lime) 60%,#39c6ff),color-mix(in srgb,var(--lime) 85%,transparent)) border-box;
+    box-shadow:0 30px 80px -30px #000,0 0 60px -18px color-mix(in srgb,var(--lime) 45%,transparent);
+    animation:spin 10s linear infinite}
+  @property --spin{syntax:"<angle>";inherits:false;initial-value:0deg}
+  @keyframes spin{to{--spin:360deg}}
+  .panel .top .ttl::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--lime);margin-right:8px;vertical-align:1px;box-shadow:0 0 10px var(--lime);animation:pulse 2.2s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  .explorer-hero figure{box-shadow:0 0 70px -24px color-mix(in srgb,var(--lime) 50%,transparent)}
+  @media(prefers-reduced-motion:reduce){.hero::before,.hero .panel,.panel .top .ttl::before{animation:none}}
   .lede{color:var(--soft);font-size:18px;line-height:1.55;margin:0 0 26px;max-width:44ch}
   .install{background:var(--bg2);border:1px solid var(--line);border-radius:14px;overflow:hidden}
   .install .bar{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
@@ -121,7 +144,8 @@
   .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:baseline;margin:0;padding:10px 12px;color:var(--soft)}
   .kv dt{color:var(--muted)}
   .kv dd{margin:0;overflow-wrap:anywhere}
-  .checkbox{padding:14px 18px 16px;border-top:1px solid var(--line)}
+  .checkbox{padding:14px 18px 16px;border-bottom:1px solid var(--line);order:-3}
+  .panel .top{order:-4}.panel .result{order:-2}
   .checkbox label{display:block;font-size:13px;font-weight:700;color:var(--soft);margin-bottom:8px}
   .field{display:flex;gap:8px;border:1px solid var(--line2);border-radius:12px;background:var(--bg2);padding:4px;transition:border-color .15s}
   .field:focus-within{border-color:var(--cyan)}
@@ -255,38 +279,9 @@
     </div>
   </nav>
 
-  <header class="explorer-hero">
-    <div>
-      <p class="kicker">Visual diffs · RepoHunter v0.8.2</p>
-      <h1>See what changed <em>in 3D.</em></h1>
-      <p class="lede">Compare two real releases of RepoHunter. Step through changed files, trace what depends on them, and see which test gaps still need a closer look.</p>
-      <div class="actions"><a class="btn primary" data-track="open:explorer" href="/explorer/">Explore the visual diff</a><a class="btn ghost" href="/explorer/#diligence">Compare reports</a><a class="btn ghost" href="/r#private">Private repository</a></div>
-      <p class="note">Not a developer? <a href="/start" data-track="nav:start">Start here</a>: paste a link, get a plain answer.</p>
-    </div>
-    <figure>
-      <div id="map-preview" hidden></div>
-      <template id="preview-controls">
-        <style>
-          .masthead, main > :not(.workspace), .inspector, .map-bottom, #edge-count {display:none}
-          main,.workspace {display:block;width:100%;max-width:none;margin:0;padding:0;border:0;min-height:0;height:auto}
-          .viewport {height:clamp(285px,30vw,420px)}
-          .map-tools {top:12px;bottom:auto}
-          .readout {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--raised);font-size:13px}
-          #selection {color:var(--text);font-weight:600;overflow-wrap:anywhere}
-          #links {color:var(--muted);display:block}
-          #inspect {color:var(--lime);font-weight:600;flex-shrink:0}
-          .readout>div {min-width:0}
-          #orbit {font-size:12px;padding:7px 10px;white-space:nowrap}
-          @media(max-width:540px){.readout{flex-wrap:wrap}.readout>div{flex-basis:100%}}
-        </style>
-        <div class="readout"><div aria-live="polite"><span id="selection"></span><span id="links"></span></div><button id="orbit" type="button">Orbit map</button><a id="inspect" href="/explorer/">Inspect file →</a></div>
-      </template>
-      <a id="map-fallback" href="/explorer/"><img src="/img/explorer-preview.png" alt="RepoHunter native map with highlighted direct import connections and the selected file inspector" width="1208" height="570"></a><figcaption>Drag to orbit. Select a building to inspect a file. Height shows lines of code. <a href="/explorer/?lens=authorship">See AI markers</a></figcaption></figure>
-  </header>
-
   <section class="hero" aria-label="Repository adoption check">
     <div class="copy-col">
-      <h2>Before your AI builds it, check what <em>already exists</em>.</h2>
+      <h1>Before your AI builds it, check what <em>already exists</em>.</h1>
       <p class="lede">Every feature your agent writes from scratch costs tokens, time and new bugs. RepoHunter finds the maintained open-source version first and flags what to check before you install it.</p>
       <div class="install-wrap">
         <div class="install" data-picker>
@@ -307,6 +302,7 @@
 <pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.8.2 repohunter-mcp</pre>
           <div class="caption"><span data-next>Your agent can now check what exists before it builds or installs.</span><span>Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> · <a href="/install">all install options</a></span></div>
         </div>
+        <p class="note">Not a developer? <a href="/start" data-track="nav:start">Start here</a>: paste a link, get a plain answer.</p>
         <ul class="facts"><li>MIT licensed</li><li>Runs on your machine</li><li>Read-only</li><li>No account</li></ul>
       </div>
     </div>
@@ -332,7 +328,7 @@
       </div>
       <div class="result" id="result" aria-live="polite"></div>
       <form class="checkbox" id="checkform" autocomplete="off">
-        <label for="q">Now try yours</label>
+        <label for="q">Check a repo now. No install, no account.</label>
         <div class="field" id="field">
           <input id="q" name="q" spellcheck="false" placeholder="Paste a GitHub repo or URL">
           <kbd class="drag-only" aria-hidden="true">/</kbd>
@@ -355,6 +351,35 @@
       <div class="provenance">The rtk output above is real, captured 2026-10-04. The conversation is illustrative.</div>
     </div>
   </section>
+
+  <section class="explorer-hero" aria-label="3-D explorer">
+    <div>
+      <p class="kicker">Visual diffs · RepoHunter v0.8.2</p>
+      <h2>See what changed <em>in 3D.</em></h2>
+      <p class="lede">Compare two real releases of RepoHunter. Step through changed files, trace what depends on them, and see which test gaps still need a closer look.</p>
+      <div class="actions"><a class="btn primary" data-track="open:explorer" href="/explorer/">Explore the visual diff</a><a class="btn ghost" href="/explorer/#diligence">Compare reports</a><a class="btn ghost" href="/r#private">Private repository</a></div>
+    </div>
+    <figure>
+      <div id="map-preview" hidden></div>
+      <template id="preview-controls">
+        <style>
+          .masthead, main > :not(.workspace), .inspector, .map-bottom, #edge-count {display:none}
+          main,.workspace {display:block;width:100%;max-width:none;margin:0;padding:0;border:0;min-height:0;height:auto}
+          .viewport {height:clamp(285px,30vw,420px)}
+          .map-tools {top:12px;bottom:auto}
+          .readout {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--raised);font-size:13px}
+          #selection {color:var(--text);font-weight:600;overflow-wrap:anywhere}
+          #links {color:var(--muted);display:block}
+          #inspect {color:var(--lime);font-weight:600;flex-shrink:0}
+          .readout>div {min-width:0}
+          #orbit {font-size:12px;padding:7px 10px;white-space:nowrap}
+          @media(max-width:540px){.readout{flex-wrap:wrap}.readout>div{flex-basis:100%}}
+        </style>
+        <div class="readout"><div aria-live="polite"><span id="selection"></span><span id="links"></span></div><button id="orbit" type="button">Orbit map</button><a id="inspect" href="/explorer/">Inspect file →</a></div>
+      </template>
+      <a id="map-fallback" href="/explorer/"><img src="/img/explorer-preview.png" alt="RepoHunter native map with highlighted direct import connections and the selected file inspector" width="1208" height="570"></a><figcaption>Drag to orbit. Select a building to inspect a file. Height shows lines of code. <a href="/explorer/?lens=authorship">See AI markers</a></figcaption></figure>
+  </section>
+
 
   <section id="map-answers">
     <h2><em>Eight questions</em> the map answers</h2>
