@@ -1,6 +1,6 @@
 # Scan a local or private repository
 
-RepoHunter 0.11.1 · December 21, 2026
+RepoHunter 0.13.0 · December 21, 2026
 
 ## Scan in a browser
 
@@ -20,14 +20,14 @@ To bypass the sign-in service, use **Keep the token off RepoHunter’s servers**
 
 ## Use the command line
 
-Use a checkout you control or a GitHub repository you have permission to review. For both commands, the scanner runs on your own computer. You need Git and [uv](https://docs.astral.sh/uv/) for the local example. To install once, run `uv tool install repohunter==0.11.1` and use `repohunter` in place of `uvx --from repohunter==0.11.1 repohunter` below.
+Use a checkout you control or a GitHub repository you have permission to review. For both commands, the scanner runs on your own computer. You need Git and [uv](https://docs.astral.sh/uv/) for the local example. To install once, run `uv tool install repohunter==0.13.0` and use `repohunter` in place of `uvx --from repohunter==0.13.0 repohunter` below.
 
 ## I have the files on my computer
 
 Open a terminal in the Git repository root and run
 
 ```sh
-uvx --from repohunter==0.11.1 repohunter scan --repo . --full
+uvx --from repohunter==0.13.0 repohunter scan --repo . --full
 ```
 
 Replace the dot with a quoted path to use another checkout. The scanner checks the current files on disk that Git tracks, including changes since the last commit. Save editor changes first. Untracked files are excluded. Missing files or symlinks in scope produce an incomplete result. No repository host, AI provider or RepoHunter server is contacted by this local scan. The package installer may need the internet and cache the tool itself.
@@ -38,7 +38,7 @@ Replace the dot with a quoted path to use another checkout. The scanner checks t
 2. Replace `OWNER/REPO` below. Run in an interactive terminal. You do not need a clone or a personal token.
 
 ```sh
-uvx --from repohunter==0.11.1 repohunter scan --github-app OWNER/REPO --full
+uvx --from repohunter==0.13.0 repohunter scan --github-app OWNER/REPO --full
 ```
 
 3. Visit [github.com/login/device](https://github.com/login/device). Enter only the code printed in your own terminal for this run. Check that GitHub names **RepoHunter Scanner** and the right account. Approve there. Use Ctrl-C to cancel.

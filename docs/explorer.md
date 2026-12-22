@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.11.1, 2026-12-21. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.13.0, 2026-12-22. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Code due diligence
 
@@ -505,11 +505,67 @@ to share; review it before exposing it even to another local agent.
 For the first recorded demonstration, show the snapshot identity, select the MCP module, follow an
 observed incoming import, inspect a test file without claiming coverage, and end at the explicit limits.
 
+## Improvement workbench
+
+[Open the interactive example](https://repohunter.dev/explorer/?workbench=demo). The sample store has four findings. Checkout reads pricing, so the proposed batch puts only one of them on an edit branch. Remove checkout to make pricing available. Use **Show on map** to trace a dependency.
+
+### Prepare local work
+
+1. Install RepoHunter 0.13.0 and use an authorized clean Git checkout with full history. Run `repohunter diligence --repo . -o ../baseline.html`. Open the file, choose **Back to map**, then **Workbench**. You can also open Workbench from `repohunter explore --repo .`.
+2. Review the ranked findings, defer unsuitable tasks and inspect the permitted paths. **Suggest batch** picks up to four compatible tasks. Shared read-only paths are allowed. Overlapping edits and writes to another task’s read-only evidence are blocked. This checks declared paths only. Interactions through runtime behavior, generated files or unresolved imports can still conflict.
+3. Choose a recipient label and read each assignment. Changing the batch clears approval. Approve preparation and save the private batch one directory above the original checkout. Save the displayed commands separately. Their SHA-256 pin checks the exact batch bytes. It does not establish who approved them. Keep the JSON, which contains paths, hashes and assignment text, under your control.
+4. Run the two commands displayed by the browser from the original checkout. Replace PIN below with the original value. Use a new output directory outside the repository.
+
+```sh
+repohunter workbench --repo . --batch ../repohunter-batch.json --pin PIN --out ../workbench --prepare
+repohunter workbench --repo . --batch ../repohunter-batch.json --pin PIN --out ../workbench --watch
+```
+
+Preparation rechecks the baseline, creates local branches and writes a private `task-N/assignment.md` beside each `task-N/checkout`. It never starts an agent. Review the assignment before sharing, grant edit access separately, and direct each contributor to the correct checkout. Worktrees share Git metadata, user permissions and the full tracked repository. They provide separate working directories, **no access control**. Use only trusted contributors. If setup fails partway, inspect any retained worktrees before retrying. RepoHunter does not delete branches or overwrite previous reports.
+
+### Local agent control
+
+On macOS or Linux, prepare the worktrees above. Keep the original checkout at the approved revision. Use a trusted clean project. After preparation, start the panel from the original checkout with the same PIN.
+
+```sh
+repohunter workbench --repo . --batch ../repohunter-batch.json --pin PIN --out ../workbench --control --agents ../agents.json
+```
+
+Omit `--agents ../agents.json` for tests only. The panel opens in your browser on 127.0.0.1. Use `--no-open` to print a private session link instead. Keep that link out of logs and chat. Refreshing clears access. Reopen the original private link or stop with Ctrl+C and start a new session. Closing the tab alone leaves the local process running.
+
+**Connect an agent.** Create your own JSON file outside the repository and workbench. Replace the example paths with trusted executables you installed. Review the executable, any scripts and their settings before use. An example with two locally configured adapters follows.
+
+```json
+{
+  "Claude": ["/opt/my-tools/claude-adapter"],
+  "Local": ["/opt/my-tools/local-agent", "--read-stdin"]
+}
+```
+
+Supported labels are Claude, Gemini, ChatGPT, Viktor, Codex and Local. Each is a user-supplied command, with arguments passed literally. A label supplies no account, integration or authentication. The executable must be an absolute path outside the checkout and workbench, free of symlinks. It receives the exact assignment on standard input and runs in the task checkout. It should read to EOF, restrict edits to the approved paths, leave a local commit for review and exit. An agent can also leave edits for you to inspect and commit manually. Keep credentials out of arguments and JSON. The agent inherits a minimal environment including HOME, a system PATH plus the executable directory and disabled Git terminal prompts. Configure any authorized account separately.
+
+**Review access before each run.** A worktree shares the Git repository. Programs run as you and can read other files, use saved credentials, contact providers, incur costs or perform writes beyond the requested scope. RepoHunter does not upload your source. A connected provider may receive it. Review the project, hooks, agent settings and tests first. Use an isolated machine with restricted permissions for unfamiliar code. The panel itself has no merge or publish action.
+
+1. Choose an agent in **Local runs**. Select **Review run**, check the assignment, working directory, command and commit, then **Approve and run**. The approval expires after two minutes and works once. Each task accepts one run at a time. Different tasks can run concurrently. Select the file to see it on the baseline map.
+2. **Cancel run** stops the local process group. Runs time out after five minutes. Detached processes or remote jobs may continue. Inspect the checkout and provider before retrying. Preserve partial edits and commit or set them aside yourself. Select another runner and review again to reassign. No retry happens automatically.
+3. Check the diff yourself. **Completed** indicates an agent exited successfully and a changed commit passed static checks. Choose **Tests** and approve a second launch for Python unittest discovery from the task root. A clean changed commit in scope is required. Untracked or ignored files, lost direct test links and incomplete rescans block verification.
+4. **Passed** requires a nonempty suite with no skipped tests, expected failures, failures or errors and the same clean revision before and after. Test counts come from the runner separately from console output. This assumes trustworthy tests and tooling. A passing suite cannot establish coverage, correctness or improvement. The map stays at the baseline. Later checkout drift makes the displayed result stale.
+
+Each run produces a private `task-N/run-ID.json` with timestamps, starting and resulting revision evidence, exit status, counts, command and executable digests, and a SHA-256 digest of up to the first MiB of combined output. The truncation flag reports the limit. Raw output, arguments and assignment text are omitted from this record. These editable records are separate from review receipts. The panel shows the latest attempt per task for this session. Review each commit and run combined integration tests before deciding whether to merge.
+
+The [hosted example](https://repohunter.dev/explorer/?workbench=demo) uses fixed sample data. Choose **Try a simulated run**. No local execution service is contacted.
+
+### Watch and review
+
+Keep the original checkout clean and unchanged, with the same parser and scanner. The watcher samples each task branch about every five seconds. It checks visible clean commits against the approved base and writes a private HTML report in the task folder for an accepted revision. A rejected branch can be corrected independently. Stop with Ctrl+C. Omit both mode flags for a single observation. This compares the net diff and can miss intermediate or reverted changes. Existing HTML files are preserved without verifying their contents.
+
+Run your own tests on the exact changed revision. In its report, save a private review receipt. **Workbench → Review history** opens up to 100 distinct local receipt files, 64 KiB each. Reloading clears the list. Current means the reported revision, analyzer and selected metrics match the map. Historical means the path exists at a different reported revision. Neither establishes ancestry, authenticates a test run or proves the code is fixed. Missing results, lost test links and persistent findings need follow-up. Review the combined diff and run integration tests before separately approving any merge or release.
+
 ## Run an improvement cycle
 
 [Try the synthetic checkout](https://repohunter.dev/explorer/?cycle=demo). The discount test failed at exactly $100. A one-file change fixed that case. The test still reaches pricing through checkout, so the direct test count stays at zero.
 
-1. Install RepoHunter 0.11.1. In a clean, authorized Git checkout run `repohunter diligence --repo . -o ../baseline.html`. Keep the same scanner and TypeScript parser throughout.
+1. Install RepoHunter 0.13.0. In a clean, authorized Git checkout run `repohunter diligence --repo . -o ../baseline.html`. Keep the same scanner and TypeScript parser throughout.
 2. Open the offline report. Choose **Back to map** → **Improvements**, select a finding and open **Start an improvement cycle**. For another file use **AI task** in the inspector. Inspect the allowed paths before approving. The plan contains mapped filenames and evidence hashes. Keep it private one directory above the checkout. Save the displayed command separately, before editing. Its SHA-256 pin detects edits to those exact bytes. It cannot authenticate the author or protect a replaced command.
 3. Make a change yourself or use **Prepare AI task** for a manual handoff. Review anything you share. The selected file and its original direct test files are the only editable paths. No code or task is sent automatically.
 4. Commit, run relevant tests yourself on that commit, then run the saved command, for example `repohunter recheck --repo . --plan ../repohunter-cycle.json --pin ORIGINAL_SHA256 -o ../recheck.html`. Use a new output name. The scope check compares the net difference between the two commits. It cannot detect an intermediate edit that was reverted. The rescan needs history back to the baseline and a clean descendant. Renames, changes to the mapped file set, missing evidence, parser failures and increased exclusions or unresolved imports require investigation and a fresh plan. Existing unresolved imports can hide links.

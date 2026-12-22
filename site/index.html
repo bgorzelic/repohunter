@@ -257,10 +257,10 @@
 
   <header class="explorer-hero">
     <div>
-      <p class="kicker">Visual diffs · RepoHunter v0.11.1</p>
+      <p class="kicker">Visual diffs · RepoHunter v0.13.0</p>
       <h1>See what changed <em>in 3D.</em></h1>
-      <p class="lede">Compare two RepoHunter releases. Trace dependencies and check test gaps.</p>
-      <div class="actions"><a class="btn primary" data-track="open:explorer" href="/explorer/">Explore the visual diff</a><a class="btn ghost" href="/explorer/#investigation">Review findings</a><a class="btn ghost" href="/explorer/?cycle=demo">Try a rescan</a><a class="btn ghost" href="/explorer/#diligence">Preview a buyer brief</a><a class="btn ghost" href="/connect">Connect GitHub or scan a folder</a></div>
+      <p class="lede">Trace dependencies, assign fixes and verify tests on each commit.</p>
+      <div class="actions"><a class="btn primary" data-track="open:explorer" href="/explorer/">Explore the visual diff</a><a class="btn ghost" href="/explorer/#investigation">Review findings</a><a class="btn ghost" href="/explorer/?workbench=demo">Try agent runs</a><a class="btn ghost" href="/explorer/?cycle=demo">Rescan</a><a class="btn ghost" href="/explorer/#diligence">Buyer brief</a><a class="btn ghost" href="/connect">Connect GitHub or scan a folder</a></div>
       <p class="note">Not a developer? <a href="/start" data-track="nav:start">Start here</a>: paste a link, get a plain answer.</p>
     </div>
     <figure>
@@ -304,7 +304,7 @@
             <button class="copy primary" type="button" data-copy="installCmd">Copy</button>
           </div>
           <div class="openrow" hidden><a class="btn ghost sm" data-track="open:cursor" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
-<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.11.1 repohunter-mcp</pre>
+<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.0 repohunter-mcp</pre>
           <div class="caption"><span data-next>Your agent can now check what exists before it builds or installs.</span><span>Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> · <a href="/install">all install options</a></span></div>
         </div>
         <ul class="facts"><li>MIT licensed</li><li>Runs on your machine</li><li>Read-only</li><li>No account</li></ul>
@@ -346,7 +346,7 @@
         <p class="hint"><span class="drag-only">Drop a GitHub link from any tab here, or paste one anywhere on the page. </span>A quick read from public GitHub data; it doesn't know your project.</p>
         <p class="hint"><a href="/connect#private">Scan a private repository</a> · <a href="/r#private">Check metadata privately or generate an offline report</a>.</p>
         <div id="local-map" hidden>
-          <p class="hint">Map this public repo in 3-D on your computer. Requires Git and uv. Downloads a temporary shallow clone. Script imports need <a href="https://github.com/bgorzelic/repohunter/blob/v0.11.1/docs/explorer.md">TypeScript setup</a>.</p>
+          <p class="hint">Map this public repo in 3-D on your computer. Requires Git and uv. Downloads a temporary shallow clone. Script imports need <a href="https://github.com/bgorzelic/repohunter/blob/v0.13.0/docs/explorer.md">TypeScript setup</a>.</p>
           <div class="codeblock"><div class="cb-bar"><span>3-D map</span><button class="copy" type="button">Copy</button></div><pre id="map-command" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
           <p class="hint">Or save a code due diligence report. Open review.html locally to inspect findings, download the brief or print to PDF.</p>
           <div class="codeblock"><div class="cb-bar"><span>Offline report</span><button class="copy" type="button">Copy</button></div><pre id="report-command" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
@@ -639,7 +639,7 @@
     var repo=m && m[2].replace(/\.git$/, '');
     var valid=repo && repo.length<=100 && repo!=='.' && repo!=='..';
     document.getElementById('local-map').hidden=!valid;
-    var command='uvx --from git+https://github.com/bgorzelic/repohunter@v0.11.1 repohunter ';
+    var command='uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.0 repohunter ';
     document.getElementById('map-command').textContent=valid ? command+'explore --github '+m[1]+'/'+repo : '';
     document.getElementById('report-command').textContent=valid ? command+'diligence --github '+m[1]+'/'+repo+' -o review.html' : '';
   }

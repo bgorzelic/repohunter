@@ -11,6 +11,20 @@ All notable changes to RepoHunter are documented here. Format follows
 - `evaluate_repo` adds `resource_fit.accelerator` for ML repos: `mac-supported`, `cpu-fallback`, `cuda-required`, `unstated` or `not checked`, with the matched terms as evidence (never surrounding README text, which the repo's author controls). It reads the README's wording (MPS, Apple Silicon, Metal, MLX, Core ML, CPU, CUDA, NVIDIA), skips negated mentions, and never changes the verdict. Hardware notes kept outside the README read as `unstated`.
 - `evaluate_repo` flags ML repos whose README asks for a hosted-API key or names a hosted endpoint on a line that doesn't call it optional: `external-api-default`, informational, never caps. The excerpt names only the matched term (an env var name, "an API key", or a known API host), so no README text or key value is echoed.
 
+## [0.13.0] - 2026-12-22
+
+### Added
+- Launch a configured agent in a prepared worktree. Review the assignment, command and revision before approving each run. Up to four separate task branches can run in parallel.
+- Cancel a run, inspect the checkout and reassign work with fresh approval. RepoHunter preserves partial work.
+- Run Python unittest discovery separately on a clean, changed commit. Inspect the revision, counts, exit status, output digest and before/after import evidence. Skips, empty suites and stale results cannot earn a pass.
+
+## [0.12.0] - 2026-12-22
+
+### Added
+- The improvement workbench ranks findings, flags overlapping edit and read paths and prepares up to four assignments for review.
+- `repohunter workbench` creates local task branches on request and can watch them for clean commits. Private offline reports preserve separate evidence per observed revision.
+- Review previous receipts locally and flag follow-up without treating reviewer claims as verified tests. [Explore a sample queue](https://repohunter.dev/explorer/?workbench=demo).
+
 ## [0.11.1] - 2026-12-21
 
 ### Fixed

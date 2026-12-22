@@ -9,6 +9,10 @@
     <script src="./recommend.js" defer></script>
     <script src="./assignment.js" defer></script>
     <script src="./cycle.js" defer></script>
+    <script src="./queue.js" defer></script>
+    <script src="./workbench.js" defer></script>
+    <link rel="stylesheet" href="./control.css" />
+    <script src="./control.js" defer></script>
     <script src="./review.js" defer></script>
     <script src="./metrics.js" defer></script>
     <script src="./buyer.js" defer></script>
@@ -29,6 +33,7 @@
       <span class="product-name">Repository anatomy</span>
       <span class="local">Local · read-only</span>
       <button id="diligence-open" class="review-primary" disabled>Due diligence</button>
+      <button id="work-open" disabled aria-controls="workbench" aria-expanded="false">Workbench</button>
       <button id="review-open" disabled>Improvements</button>
       <button id="download" disabled>Export evidence</button>
     </header>
@@ -109,6 +114,48 @@
           </div>
           <p>Compare these values with your own records. This file can be edited. A pin checks content and cannot identify who approved it.</p>
           <code id="cycle-record"></code>
+        </details>
+      </section>
+      <section id="workbench" hidden aria-labelledby="work-title">
+        <div class="work-heading">
+          <div>
+            <span id="work-label" class="review-kicker"></span>
+            <h2 id="work-title" tabindex="-1">Improvement workbench</h2>
+          </div>
+          <button id="work-close">Back to map</button>
+        </div>
+        <p id="work-context"></p>
+        <div class="work-layout">
+          <div class="work-queue">
+            <div class="work-heading">
+              <h3>01 · Review the queue</h3>
+              <button id="work-suggest">Suggest batch</button>
+            </div>
+            <p>Ranked by finding priority and impact. Shared reads are fine. If a task edits another task’s evidence, run it later.</p>
+            <label>Find a file <input id="work-filter" type="search" autocomplete="off" placeholder="Filter findings"></label>
+            <div id="work-list" aria-label="Ranked findings"></div>
+          </div>
+          <div class="work-batch">
+            <h3>02 · Assign parallel tasks</h3>
+            <p id="work-summary" role="status"></p>
+            <div id="work-tasks"></div>
+            <p>One local branch per task. Names label handoffs. No model is contacted. Review each assignment before sharing it.</p>
+            <label class="work-consent"><input id="work-approve" type="checkbox" autocomplete="off"> <span id="work-consent"></span></label>
+            <button class="review-primary" id="work-save" disabled>Save approved batch</button>
+            <p id="work-message" role="status"></p>
+          </div>
+        </div>
+        <section id="work-next" hidden aria-labelledby="work-step">
+          <h3 id="work-step" tabindex="-1">03 · Prepare and watch</h3>
+          <p id="work-instructions"></p>
+          <pre id="work-commands"></pre>
+        </section>
+        <details id="work-history">
+          <summary>Review history · <span id="work-count">0 receipts</span></summary>
+          <p id="work-privacy">Open private review receipt JSON files from your own rescans. Kept in this tab only. Results are reviewer observations. A matching revision alone cannot prove that tests ran.</p>
+          <label id="work-input">Open receipts <input id="work-files" type="file" multiple accept=".json,application/json"></label>
+          <p id="work-error" role="status"></p>
+          <div id="work-records"></div>
         </details>
       </section>
       <section class="intro" aria-labelledby="title">
