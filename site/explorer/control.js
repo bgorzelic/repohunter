@@ -153,6 +153,7 @@
     dialog.setAttribute("aria-labelledby", "control-heading");
     document.body.append(dialog);
     const cards = new Map();
+    let reviewing = false;
     let generation = 0,
       timer;
 
@@ -325,6 +326,11 @@
     }
 
     async function act(payload, origin) {
+      const previewing = payload.action === "preview";
+      if (previewing) {
+        if (reviewing || dialog.open) return;
+        reviewing = true;
+      }
       // Do not allow an older poll to overwrite a newer action.
       clearTimeout(timer);
       ++generation;
@@ -332,7 +338,7 @@
       message.textContent = "";
       try {
         const response = await request(payload);
-        if (payload.action === "preview") {
+        if (previewing) {
           origin.disabled = false;
           origin.focus();
           review(response, origin);
@@ -341,6 +347,7 @@
         message.textContent =
           error.message + " Check task status before trying again.";
       } finally {
+        if (previewing) reviewing = false;
         poll();
       }
     }

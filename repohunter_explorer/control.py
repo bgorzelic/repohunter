@@ -55,6 +55,9 @@ class Panel:
         self.agents = agents
         self.token = secrets.token_hex(32)
         self.lock = threading.Lock()
+        # Cancellation must remain available during another task's full rescan.
+        self.stop_lock = threading.Lock()
+        self.stops = {}
         self.pending = {}
         self.runs = {}
         self.workers = {}
@@ -137,6 +140,8 @@ class Panel:
                    command_sha256=hashlib.sha256(json.dumps(preview['argv']).encode()).hexdigest())
         cancel = threading.Event()
         thread = threading.Thread(target=self._work, args=(task, preview, run, cancel))
+        with self.stop_lock:
+            self.stops[task, run['id']] = cancel
         self.workers[task] = (thread, cancel)
         self.runs[task] = run
         thread.start()
@@ -146,20 +151,33 @@ class Panel:
         tests = preview['agent'] == 'Tests'
         result = dict(run, status='error')
         try:
+            # The approval-time rescan may have taken seconds. Revalidate after it,
+            # immediately before starting the process, including ignored test files.
+            self._original()
+            head, _ = self._inspect(task)
+            exe = Path(preview['argv'][0])
+            if (head != preview['head'] or (not tests and exe.resolve() != exe)
+                    or _digest(exe) != preview['executable_sha256']):
+                raise Rejected('Checkout or executable changed after approval.')
             result.update(execution.run(folder / 'checkout', preview['argv'],
                                         None if tests else assignment, cancel))
             self._original()
             head, after = self._inspect(task, rescan=True)
+            if self._inspect(task)[0] != head:
+                raise Rejected('Checkout changed during the final rescan.')
             if tests and head != preview['head']:
                 result['status'] = 'stale'
-            elif not tests and head == preview['head'] and result['status'] == 'completed':
-                result['status'] = 'incomplete'
             else:
                 result.update(head=head, after=after)
+                if (not tests and result['status'] == 'completed'
+                        and (head == preview['head'] or after is None)):
+                    result['status'] = 'incomplete'
         except ERRORS:
             result['status'] = 'error'
         finally:
             with self.lock:
+                with self.stop_lock:
+                    del self.stops[task, run['id']]
                 if cancel.is_set():
                     result['status'] = 'cancelled'
                 result['finished'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
@@ -177,16 +195,17 @@ class Panel:
     def request(self, data: dict) -> dict:
         if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
             raise Rejected('Invalid request.')
+        action = data['action']
+        if action == 'cancel' and set(data) == {'action', 'task', 'run'}:
+            with self.stop_lock:
+                cancel = self.stops.get((data['task'], data['run']))
+                if cancel is None:
+                    raise Rejected('Run changed.')
+                cancel.set()
+                return {'ok': True}
         with self.lock:
             if self.closed:
                 raise Rejected('Panel is closing.')
-            action = data['action']
-            if action == 'cancel' and set(data) == {'action', 'task', 'run'}:
-                task = data['task']
-                if self.runs[task]['id'] != data['run']:
-                    raise Rejected('Run changed.')
-                self.workers[task][1].set()
-                return {'ok': True}
             if action == 'state' and len(data) == 1:
                 return self._state()
             self._original()

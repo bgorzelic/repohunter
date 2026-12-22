@@ -89,6 +89,25 @@ class Control(unittest.TestCase):
             self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
             self.assertNotIn('sensitive', receipt.read_text())
 
+    def test_ignored_test_appearing_during_rescan_blocks_launch(self):
+        self.commit()
+        ticket = self.preview(agent='Tests')
+        rescan = control.recheck._rescan
+        marker = self.repo.parent / 'executed'
+        (self.repo / '.git/info/exclude').write_text('test_temp.py\n')
+
+        def drift(*args):
+            facts = rescan(*args)
+            (self.child / 'test_temp.py').write_text(
+                f'from pathlib import Path\nPath({str(marker)!r}).touch()\n')
+            return facts
+
+        with patch.object(control.recheck, '_rescan', drift):
+            self.launch(ticket)
+            self.panel.workers['task-1'][0].join(20)
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.panel.runs['task-1']['status'], 'error')
+
     def test_revision_change_during_tests(self):
         self.commit()
 

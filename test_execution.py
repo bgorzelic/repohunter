@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
 import sys
 import tempfile
 import threading
@@ -27,7 +28,11 @@ class Execution(unittest.TestCase):
         return execution.run(self.repo, execution.TEST_ARGV, None, self.cancel, timeout=5)
 
     def agent(self, source, data=b'', timeout=5):
-        return execution.run(self.repo, [sys.executable, '-I', '-c', source],
+        # CI toolcache permissions vary. Give the fixture a private executable.
+        adapter = self.repo.parent / 'agent'
+        adapter.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -I -c "$1"\n')
+        adapter.chmod(0o700)
+        return execution.run(self.repo, [str(adapter), source],
                              data, self.cancel, timeout)
 
     def test_real_discovery_and_no_partial_success(self):

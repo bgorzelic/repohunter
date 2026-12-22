@@ -62,6 +62,13 @@ test(
       }
       await page.keyboard.press("Escape");
       assert.equal(await dialog.isVisible(), false);
+      // Overlapping previews must never switch the approval target.
+      await page.locator(".control-preview").evaluateAll((buttons) => {
+        buttons[0].click();
+        buttons[1].click();
+      });
+      assert.match(await dialog.innerText(), /checkout\.py/);
+      await page.keyboard.press("Escape");
       const status = card.locator(".control-status");
       assert.equal(await status.innerText(), "ready");
       await preview.press("Enter");
