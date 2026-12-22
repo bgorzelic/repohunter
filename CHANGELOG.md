@@ -5,6 +5,9 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- Tests runs follow a verdict contract: stale, error, invalid, failed, cancelled, timeout, no tests, incomplete, passed, in that order of precedence. A suite with no tests now shows **No tests** instead of **Incomplete**, and a run with no supervisor record shows **Invalid**. Cancelling a run in progress gives **Cancelled**; a run that had already finished as **Failed** stays **Failed** if a cancel arrives late. A cancelled run whose checkout can no longer be checked shows **Error**. Run records move to schema `repohunter.run.v2` and list every condition that applied, with listed, reported and missing test counts. Passed results are still self-reported.
+
 ### Security
 - Test runs are split into a supervisor and a worker. The supervisor never imports the checkout: it reads the committed test files to list the tests unittest must run, and a run passes only if every listed test reports ok. Listed tests that never report, or a suite with no test classes it can confirm from source (for example, classes built on a base imported from another module), leave the run incomplete rather than failed. Hiding a failing test through `load_tests`, deleting it at import or patching the loader no longer yields a pass, and neither does writing a fake count to the result pipe. Results remain self-reported: the worker runs the repo's code, which can still write the expected per-test results itself.
 - The control panel opens through a private redirect file, so its access token no longer appears in the browser's command line, where other local users could read it. The file is deleted on the panel's first authenticated request, or after a minute if that never comes. With `--no-open`, or when no browser opens, the URL is still printed to the terminal.
