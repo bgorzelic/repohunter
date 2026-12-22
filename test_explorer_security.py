@@ -134,7 +134,7 @@ class TestResultsAreSelfReported(unittest.TestCase):
 
     def test_a_forged_result_still_carries_the_label(self):
         forged = self.run_tests(self.FORGE)
-        # Repository code shares the reporting process, so it can forge the count. The label stays.
+        # Not passed since the supervisor (test_test_supervisor.py); the label stays on every result.
         self.assertIs(True, forged['self_reported'])
 
 

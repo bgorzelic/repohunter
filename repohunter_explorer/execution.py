@@ -23,7 +23,9 @@ from typing import Optional
 # therefore always self_reported: the supervisor narrows forgery, it does not prevent it.
 _WORKER = """\
 import json, os, sys, unittest
-events = os.fdopen(int(os.environ.pop('REPOHUNTER_EVENT_FD')), 'w', encoding='utf-8')
+fd = int(os.environ.pop('REPOHUNTER_EVENT_FD'))
+os.set_inheritable(fd, False)
+events = os.fdopen(fd, 'w', encoding='utf-8')
 def emit(kind, test):
     events.write(json.dumps([kind, test.id()[:1024]]) + '\\n')
     events.flush()
@@ -61,13 +63,18 @@ NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*$')
 
 def listed(path, module):
     tree = ast.parse(open(path, 'rb').read(1 << 22))
-    cases = set()
+    cases, deleted = set(), set()
+    for node in tree.body:
+        if isinstance(node, ast.Delete):
+            deleted |= {t.id for t in node.targets if isinstance(t, ast.Name)}
     for node in tree.body:
         if isinstance(node, ast.ClassDef):
             bases = [ast.unparse(b) if hasattr(ast, 'unparse') else getattr(b, 'id', getattr(b, 'attr', ''))
                      for b in node.bases]
             if any(b.endswith('TestCase') or b in cases for b in bases):
                 cases.add(node.name)
+                if node.name in deleted:  # an abstract base removed so unittest skips it
+                    continue
                 for item in node.body:
                     if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith('test'):
                         yield '%s.%s.%s' % (module, node.name, item.name)
@@ -106,6 +113,9 @@ with os.fdopen(reader, 'rb') as stream:
             continue
         if kind == 'done':
             done = True
+            break
+        if test == '<loader>':
+            bad = True
         elif kind in ('ok', 'skip', 'xfail') and seen.get(test) != 'bad':
             seen[test] = kind
         else:
@@ -114,8 +124,11 @@ with os.fdopen(reader, 'rb') as stream:
 code = worker.wait()
 skipped = sum(v == 'skip' for v in seen.values())
 xfail = sum(v == 'xfail' for v in seen.values())
-ok = bool(want) and done and not bad and code == 0 and all(seen.get(t) in ('ok', 'skip', 'xfail') for t in want)
-os.write(fd, struct.pack('!4Q?', len(want | set(seen)), len(seen), skipped, xfail, ok))
+# A failing test, a crash or a missing end marker fails the run. Tests the source lists but the
+# worker never reported, or an empty list, only leave it incomplete: planned stays above run.
+ok = done and not bad and code == 0
+planned = len(want | set(seen)) + (0 if want else 1)
+os.write(fd, struct.pack('!4Q?', planned, len(seen), skipped, xfail, ok))
 os.close(fd)
 sys.exit(0 if ok else 1)
 """

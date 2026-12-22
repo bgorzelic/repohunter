@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 import threading
+import time
 import unittest
 
 from repohunter_explorer import execution
@@ -93,6 +94,48 @@ class Supervisor(unittest.TestCase):
                    '        for i in range(2):\n'
                    '            with self.subTest(i=i): self.assertEqual(i, 0)\n')
         self.assertEqual('failed', self.run_tests()['status'])
+
+    def test_shortfalls_are_incomplete_not_failed(self):
+        # Every test is green, but the source list cannot be confirmed: incomplete, never failed.
+        self.write('helpers.py', HEADER + 'class Base(unittest.TestCase):\n    def test_base(self): pass\n')
+        self.write('test_imported.py', 'import helpers\nclass Child(helpers.Base):\n'
+                   '    def test_own(self): pass\n')
+        # An imported base cannot be confirmed from source, so nothing is listed.
+        self.assertEqual('incomplete', self.run_tests()['status'])
+        (self.repo / 'test_imported.py').write_text('import helpers\nclass Child(helpers.Base): pass\n')
+        result = self.run_tests()
+        self.assertEqual(('incomplete', 1), (result['status'], result['tests']))
+        self.write('test_sample.py', HEADER + PAIR + 'del Sample.test_b\n')
+        self.assertEqual('incomplete', self.run_tests()['status'])
+
+    def test_deleted_abstract_base_and_package_load_tests_pass(self):
+        self.write('test_abstract.py', HEADER +
+                   'class Base(unittest.TestCase):\n    def test_shared(self): pass\n'
+                   'class One(Base): pass\nclass Two(Base):\n    def test_two(self): pass\n'
+                   'del Base\n')
+        self.write('suite/__init__.py', 'import os\n'
+                   'def load_tests(loader, standard_tests, pattern):\n'
+                   '    this_dir = os.path.dirname(__file__)\n'
+                   '    standard_tests.addTests(loader.discover(start_dir=this_dir, pattern=pattern))\n'
+                   '    return standard_tests\n')
+        self.write('suite/test_inner.py', HEADER + 'class Inner(unittest.TestCase):\n'
+                   '    def test_inner(self): pass\n')
+        result = self.run_tests()
+        self.assertEqual(('passed', 4), (result['status'], result['tests']))
+
+    def test_an_import_error_fails_without_counting_a_test(self):
+        self.write('test_broken.py', 'import not_a_module_anywhere\n')
+        self.write('test_sample.py', HEADER + 'class S(unittest.TestCase):\n    def test_a(self): pass\n')
+        result = self.run_tests()
+        self.assertEqual('failed', result['status'])
+
+    def test_a_leftover_background_process_does_not_hold_the_run(self):
+        self.write('test_sample.py', HEADER + 'import os\nclass S(unittest.TestCase):\n'
+                   '    def test_a(self): os.system("sleep 30 &")\n')
+        started = time.monotonic()
+        result = self.run_tests()
+        self.assertEqual('passed', result['status'])
+        self.assertLess(time.monotonic() - started, 10)
 
     # What the supervisor cannot stop: the worker runs repository code and can write events itself.
 
