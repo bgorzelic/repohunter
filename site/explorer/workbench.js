@@ -209,7 +209,7 @@ function initWorkbench(map, issues, locate, download, demo, choices) {
     get("save").textContent = "Preview handoff";
     get("input").hidden = true;
     get("privacy").textContent =
-      "Open a private local report to review your receipts. This public demo accepts no private files.";
+      "Open a private local report to review your receipts. This public demo does not import review receipts.";
   }
   get("approve").onchange = () => {
     if (!get("approve").checked) invalidate();

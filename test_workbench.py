@@ -169,8 +169,11 @@ class Workbench(unittest.TestCase):
                 raise KeyboardInterrupt
             calls.append(self.commit())
 
-        with patch.object(workbench.time, 'sleep', side_effect=advance):
+        # Mock only this module's clock. Git subprocess waits can also use time.sleep.
+        with patch.object(workbench, 'time') as clock:
+            clock.sleep.side_effect = advance
             message = self.invoke('--watch', ok=False)
         self.assertIn('pending', message)
         self.assertIn('observed', message)
         self.assertIn('Stopped', message)
+        self.assertEqual(clock.sleep.call_count, 2)
