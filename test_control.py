@@ -108,6 +108,13 @@ class Control(unittest.TestCase):
         self.assertFalse(marker.exists())
         self.assertEqual(self.panel.runs['task-1']['status'], 'error')
 
+    def test_test_results_reach_the_panel_marked_self_reported(self):
+        self.commit()
+        self.launch(self.preview(agent='Tests'))
+        self.panel.workers['task-1'][0].join(30)
+        run = self.panel.request({'action': 'state'})['tasks'][0]['run']
+        self.assertIs(True, json.loads(json.dumps(run))['self_reported'])
+
     def test_revision_change_during_tests(self):
         self.commit()
 

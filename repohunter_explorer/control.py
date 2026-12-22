@@ -40,23 +40,33 @@ def _gitlink_contents(child: Path) -> bool:
 
 
 @contextmanager
-def _panel_opener(url: str, *, no_open: bool):
+def _panel_opener(url: str, *, no_open: bool, ttl: float = 60):
     """Open the panel without putting its token in a process argument, which other local users can read.
-    The browser gets a file:// redirect page in a private temporary folder, removed on exit.
-    Yields True when the caller should print the URL itself (--no-open, or no browser)."""
+    The browser gets a file:// redirect page in a private temporary folder. Yields (print_url, discard):
+    print_url is True when the caller should print the URL itself (--no-open, or no browser);
+    call discard once the panel is in use. The page is also removed after ttl seconds and on exit."""
     if no_open:
-        yield True
+        yield True, lambda: None
         return
     folder = Path(tempfile.mkdtemp(prefix='repohunter-panel-'))  # mode 0700
+
+    def discard():
+        shutil.rmtree(folder, ignore_errors=True)
+
+    timer = threading.Timer(ttl, discard)
+    timer.daemon = True
     try:
         page = folder / 'open.html'
         target = html.escape(url, quote=True)
         bench._write(page, ('<!doctype html><meta name="referrer" content="no-referrer">'
                             '<meta http-equiv="refresh" content="0;url=%s">'
                             '<a href="%s">Open the RepoHunter control panel</a>\n' % (target, target)).encode())
-        yield not webbrowser.open(page.as_uri())
+        opened = webbrowser.open(page.as_uri())
+        timer.start()
+        yield not opened, discard
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        timer.cancel()
+        discard()
 
 
 def _agents(path, roots: tuple) -> dict:
@@ -97,6 +107,7 @@ class Panel:
         self.runs = {}
         self.workers = {}
         self.closed = False
+        self.on_first_use = None  # removes the browser redirect page once the panel is in use
         self._original()
 
     def _original(self):
@@ -268,6 +279,9 @@ class Panel:
                 or headers.get('Transfer-Encoding') or len(headers.get_all('Content-Length', [])) != 1
                 or not secrets.compare_digest(headers.get('X-RepoHunter', '').encode(), self.token.encode())):
             return handler.reply(403)
+        first_use, self.on_first_use = self.on_first_use, None
+        if first_use:
+            first_use()
         try:
             length = int(headers['Content-Length'])
             if not 0 < length <= 2048:
@@ -310,9 +324,13 @@ def serve(args, graph, root, common, jobs, pin):
             try:
                 url = f'http://127.0.0.1:{server.server_port}/#control={panel.token}'
                 print('Private local control panel. Keep this session private. Stop with Ctrl+C.', flush=True)
-                with _panel_opener(url, no_open=args.no_open) as show:
+                with _panel_opener(url, no_open=args.no_open) as (show, discard):
                     if show:
                         print(url, flush=True)
+                    else:
+                        panel.on_first_use = discard
+                        print('Opening the panel in your browser. If no tab opens within a minute, '
+                              'stop and rerun with --no-open to print its address.', flush=True)
                     server.serve_forever()
             finally:
                 signal.signal(signal.SIGTERM, previous)
