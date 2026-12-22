@@ -87,6 +87,16 @@ class ScoreExplanation(unittest.TestCase):
 
 
 class PublicExplorer(unittest.TestCase):
+    def test_workbench_is_a_synthetic_example(self) -> None:
+        demo = SITE_DIR / "explorer"
+        graph = json.loads((demo / "api" / "workbench.json").read_text())
+        self.assertEqual(graph["repository"], "storefront")
+        self.assertEqual(graph["snapshot"]["state"], "clean")
+        self.assertEqual({n["id"] for n in graph["nodes"] if n["decisions"]["untested_hotspot"]},
+                         {"checkout.py", "pricing.py", "shipping.py", "tax.py"})
+        self.assertIn("pricing.py", graph["agent_scopes"]["checkout.py"]["read_only_paths"])
+        self.assertIn("/explorer/?workbench=demo", (SITE_DIR / "index.html").read_text())
+
     def test_public_cycle_uses_only_the_checkout_fixture(self) -> None:
         demo = SITE_DIR / "explorer"
         graph = json.loads((demo / "api" / "cycle.json").read_text())
@@ -102,7 +112,7 @@ class PublicExplorer(unittest.TestCase):
     def test_public_demo_uses_native_assets(self) -> None:
         demo = SITE_DIR / "explorer"
         native = ROOT / "repohunter_explorer" / "static"
-        for name in ("app.js", "style.css", "cycle.js", "review.js", "recommend.js", "assignment.js", "metrics.js", "buyer.js", "diligence.js", "investigation.js"):
+        for name in ("app.js", "style.css", "cycle.js", "queue.js", "workbench.js", "review.js", "recommend.js", "assignment.js", "metrics.js", "buyer.js", "diligence.js", "investigation.js"):
             self.assertEqual((demo / name).read_bytes(), (native / name).read_bytes())
         graph = json.loads((demo / "api" / "map.json").read_text())
         self.assertEqual(graph["schema"], "repohunter.map.v1")

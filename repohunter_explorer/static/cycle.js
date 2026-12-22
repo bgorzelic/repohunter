@@ -2,10 +2,14 @@
 
 // A private plan is pinned independently of the editable assignment.
 // Its only authority is the exact scope the reviewer approved.
-function cyclePlan(map, issue) {
+function cyclePlan(map, issue, cache) {
   const scope = map.agent_scopes?.[issue.path],
     snapshot = map.snapshot;
-  const decision = map.nodes.find((n) => n.id === issue.path)?.decisions;
+  const decision = (
+    cache
+      ? cache.byId.get(issue.path)
+      : map.nodes.find((n) => n.id === issue.path)
+  )?.decisions;
   const info = map.scope;
   const digest = (x) => typeof x === "string" && /^[0-9a-f]{64}$/.test(x);
   if (
@@ -58,7 +62,7 @@ function cyclePlan(map, issue) {
       importers: decision.importers.length,
       direct_tests: decision.direct_tests.length,
     },
-    files: map.nodes.map((n) => n.id).sort(),
+    files: cache?.files ?? map.nodes.map((n) => n.id).sort(),
     unresolved: map.unresolved_imports.length,
     excluded: map.excluded.length,
   };

@@ -5,6 +5,13 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-22
+
+### Added
+- The improvement workbench ranks findings, flags overlapping edit and read paths and prepares up to four assignments for review.
+- `repohunter workbench` creates local task branches on request and can watch them for clean commits. Private offline reports preserve separate evidence per observed revision.
+- Review previous receipts locally and flag follow-up without treating reviewer claims as verified tests. [Explore a sample queue](https://repohunter.dev/explorer/?workbench=demo).
+
 ## [0.11.1] - 2026-12-21
 
 ### Fixed

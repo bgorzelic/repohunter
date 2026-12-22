@@ -37,6 +37,10 @@ def _load(path: Path, pin: str) -> tuple:
     if len(raw) > PLAN_LIMIT or hashlib.sha256(raw).hexdigest() != pin:
         raise Rejected('Plan exceeds 8 MiB or does not match the original pin.')
     plan = json.loads(raw.decode('utf-8'), object_pairs_hook=_unique)
+    return _validate(plan)
+
+
+def _validate(plan: dict) -> tuple:
     if (not isinstance(plan, dict) or set(plan) != PLAN_KEYS or plan['schema'] != 'repohunter.cycle.v1'
             or plan['kind'] not in ('untested-importers', 'highly-connected', 'inspect')):
         raise Rejected('Expected a RepoHunter cycle v1 plan.')

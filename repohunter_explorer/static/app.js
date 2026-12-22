@@ -1812,12 +1812,14 @@ function setupOrbit() {
 async function boot() {
   try {
     const embedded = $("embedded-map");
-    const cycleDemo = !preview && !embedded && $("cycle-demo") !== null &&
+    const workDemo = !preview && !embedded && $("cycle-demo") !== null &&
+      new URLSearchParams(location.search).get("workbench") === "demo";
+    const cycleDemo = !workDemo && !preview && !embedded && $("cycle-demo") !== null &&
       new URLSearchParams(location.search).get("cycle") === "demo";
     if (embedded) {
       graph = JSON.parse(embedded.textContent);
     } else {
-      const response = await fetch(preview ? "/explorer/api/map.json" : cycleDemo ? "./api/cycle.json" : "./api/map.json");
+      const response = await fetch(preview ? "/explorer/api/map.json" : workDemo ? "./api/workbench.json" : cycleDemo ? "./api/cycle.json" : "./api/map.json");
       if (!response.ok) throw Error("snapshot unavailable");
       graph = await response.json();
     }
@@ -1925,7 +1927,11 @@ async function boot() {
       graph.nodes.find((n) => n.role === "engine") ||
       graph.nodes[0];
     if (initial) selectFile(initial.id, false);
-    if (cycleDemo) {
+    if (workDemo) {
+      $("title").textContent = "Trace the proposed changes.";
+      $("subtitle").textContent = "Select a task to see the code that depends on it.";
+      $("improvements").removeAttribute("data-public-source");
+    } else if (cycleDemo) {
       $("title").textContent = "Explore the rescanned project.";
       $("subtitle").textContent = "Follow the test through checkout.py to pricing.py.";
       warning.textContent = warning.title = "All three sample files mapped. Static imports alone cannot show which code ran.";
@@ -1934,7 +1940,7 @@ async function boot() {
       $("improvements").removeAttribute("data-public-source");
     } else await loadReleaseDiff(!preview && (requested || lens === "authorship"));
     if (!preview) {
-      const report = initReview(graph, locateSuggestion, cycleDemo);
+      const report = initReview(graph, locateSuggestion, cycleDemo, workDemo);
       $("file-task").disabled = !initial;
       $("file-task").onclick = () => report.prepare(selected);
       const baseline = $("embedded-baseline");

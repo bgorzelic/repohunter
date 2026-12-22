@@ -1529,3 +1529,55 @@ button.diff-row:hover, button.diff-row:focus-visible { background: var(--well); 
 @media print {
   #cycle-plan, #cycle-result { display: none; }
 }
+
+/* Keep the ranked queue and approved batch visible together on wide screens. */
+#workbench {
+  margin-bottom: 28px;
+  padding: clamp(14px, 2vw, 30px);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--lime);
+  border-radius: 14px;
+  background: var(--well);
+  overflow-wrap: anywhere;
+  scroll-margin-top: 10px;
+}
+#workbench h2 { font-size: clamp(23px, 3vw, 36px); line-height: 1.14; margin: 6px 0; }
+#workbench h3 { font-size: 18px; margin: 0; }
+#workbench p { color: var(--soft); line-height: 1.45; margin: 9px 0 14px; }
+#workbench button:disabled { cursor: not-allowed; }
+#workbench button, #workbench summary { min-height: 40px; }
+#workbench summary { padding: 9px 0; color: var(--lime); cursor: pointer; }
+#workbench small { color: var(--cyan); display: block; }
+#workbench strong { display: block; font: 600 15px/1.5 "Geist Mono", monospace; margin: 5px 0; }
+.work-heading, #work-list article > div {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.work-heading { justify-content: space-between; }
+.work-layout {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px;
+  margin: 22px 0 12px;
+}
+#workbench article { padding: 14px; margin: 10px 0; background: var(--raised); border-radius: 9px; }
+#work-list { max-height: 560px; overflow: auto; padding: 0 5px; }
+#work-list [data-state="Queued"] { box-shadow: inset 3px 0 var(--lime); }
+#work-list [data-state="Queued"] small { color: var(--lime); }
+#work-list [data-state="Blocked"] small, #work-error { color: #ffda91; }
+#workbench select, #workbench input:not([type="checkbox"]) {
+  max-width: 100%; border: 1px solid var(--line); padding: 8px; color: var(--text);
+  background: var(--well); border-radius: 6px; margin: 4px 0;
+}
+#workbench pre {
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto;
+  padding: 12px; border-radius: 6px; background: var(--bg); user-select: text; font: 13px/1.55 monospace;
+}
+#workbench .work-consent { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px; }
+#work-approve { width: 19px; height: 19px; flex-shrink: 0; accent-color: var(--lime); }
+#work-history { border-top: 1px solid var(--line); padding-top: 8px; }
+#work-open[aria-expanded="true"] { color: var(--lime); border-color: var(--lime); }
+@media(max-width:1250px) { .masthead { flex-wrap: wrap; gap: 10px; } }
+@media(max-width:820px) {
+  .work-layout { grid-template-columns: minmax(0, 1fr); }
+  #work-list { max-height: 420px; }
+  #workbench button, #workbench summary { min-height: 44px; }
+}
+@media print { #workbench { display: none; } }
