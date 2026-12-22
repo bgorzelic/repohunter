@@ -5,6 +5,11 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-21
+
+### Fixed
+- Test suite: `Score.setUp` replaced the module config wholesale and leaked a config without an `llm` section into every later test, failing the LLM fallback contract test in full-suite runs only. The fixture now patches and restores. No runtime code changed (#87).
+
 ## [0.11.0] - 2026-12-21
 
 ### Added
