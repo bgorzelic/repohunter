@@ -17,6 +17,8 @@ from typing import Optional
 
 # Load the real unittest before putting the checkout on sys.path. Only a complete,
 # fixed-size result on the separate pipe counts. Output is never parsed as evidence.
+# The pipe is written by the same process that imports repository code, so that code can
+# forge the result. Every test result is therefore marked self_reported, never verified.
 _DISCOVER = """\
 import os, struct, sys, unittest
 fd = int(os.environ.pop('REPOHUNTER_RESULT_FD'))
@@ -144,6 +146,7 @@ def run(cwd: Path, argv: list[str], assignment: Optional[bytes],
             if assignment is None:
                 if tuple(argv) != _TEST:
                     return result
+                result['self_reported'] = True
                 reader, writer = os.pipe()
                 stack.callback(os.close, reader)
                 stack.callback(os.close, writer)

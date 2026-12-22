@@ -1,11 +1,15 @@
 """Per-launch authorization for a single, prepared local workbench."""
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
+import html
 import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import signal
+import tempfile
 import threading
 import time
 import webbrowser
@@ -22,6 +26,37 @@ def _digest(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b''):
             digest.update(block)
     return digest.hexdigest()
+
+
+def _gitlink_contents(child: Path) -> bool:
+    """True when a submodule (gitlink) directory has contents. `ls-files --others` does not look inside
+    gitlinks, so files there would reach test discovery unreviewed."""
+    for entry in _git(child, 'ls-files', '-s', '-z').split(b'\0'):
+        if entry.startswith(b'160000 '):
+            path = child / os.fsdecode(entry.split(b'\t', 1)[1])
+            if path.is_symlink() or (path.is_dir() and any(path.iterdir())) or path.is_file():
+                return True
+    return False
+
+
+@contextmanager
+def _panel_opener(url: str, *, no_open: bool):
+    """Open the panel without putting its token in a process argument, which other local users can read.
+    The browser gets a file:// redirect page in a private temporary folder, removed on exit.
+    Yields True when the caller should print the URL itself (--no-open, or no browser)."""
+    if no_open:
+        yield True
+        return
+    folder = Path(tempfile.mkdtemp(prefix='repohunter-panel-'))  # mode 0700
+    try:
+        page = folder / 'open.html'
+        target = html.escape(url, quote=True)
+        bench._write(page, ('<!doctype html><meta name="referrer" content="no-referrer">'
+                            '<meta http-equiv="refresh" content="0;url=%s">'
+                            '<a href="%s">Open the RepoHunter control panel</a>\n' % (target, target)).encode())
+        yield not webbrowser.open(page.as_uri())
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def _agents(path, roots: tuple) -> dict:
@@ -78,6 +113,8 @@ class Panel:
         # Ignored modules and cached bytecode could replace tracked tests during discovery.
         if _git(child, 'ls-files', '--others', '--ignored', '--exclude-standard', '-z'):
             raise Rejected('Inspect ignored files in the task checkout before running.')
+        if _gitlink_contents(child):
+            raise Rejected('Remove submodule contents from the task checkout before running.')
         after = None
         if head != self.base and rescan:
             raw = (json.dumps(plan, ensure_ascii=False, indent=2) + '\n').encode()
@@ -273,9 +310,10 @@ def serve(args, graph, root, common, jobs, pin):
             try:
                 url = f'http://127.0.0.1:{server.server_port}/#control={panel.token}'
                 print('Private local control panel. Keep this session private. Stop with Ctrl+C.', flush=True)
-                if args.no_open or not webbrowser.open(url):
-                    print(url, flush=True)
-                server.serve_forever()
+                with _panel_opener(url, no_open=args.no_open) as show:
+                    if show:
+                        print(url, flush=True)
+                    server.serve_forever()
             finally:
                 signal.signal(signal.SIGTERM, previous)
                 panel.close()

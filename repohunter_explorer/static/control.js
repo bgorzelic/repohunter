@@ -78,7 +78,8 @@
           if (row.run !== run || run.status !== "running") return;
           row.status = "ready";
           run.status = agent === "Tests" ? "passed" : "completed";
-          if (agent === "Tests") Object.assign(run, { tests: 3, skipped: 0 });
+          if (agent === "Tests")
+            Object.assign(run, { tests: 3, skipped: 0, self_reported: true });
         }, 4000);
       }
       return { ok: true };
@@ -257,6 +258,9 @@
             run.tests + (run.tests === 1 ? " test" : " tests"),
             run.skipped + " skipped",
           );
+        // The result comes from the process that ran the repo's own code, which could forge it.
+        if (run?.self_reported && !running)
+          parts.push("self-reported by the repo's test process");
         if (run?.exit_code != null) parts.push("exit " + run.exit_code);
         update(status, parts.join(" · "));
         update(
