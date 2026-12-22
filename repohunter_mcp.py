@@ -638,6 +638,24 @@ def _gitlab_releases(path):
     return _release_scan(GITLAB.releases(path), None, ["/projects/%s/releases?per_page=30" % pid])
 
 
+_WEIGHTS_TEXT = re.compile(r"\b(pre-?trained|(?:model|open)[- ]weights?|(?:model|diffusion)[- ]checkpoints?|"
+                           r"foundation models?|voice[- ]clon\w*|text[- ]to[- ](speech|image|video)|tts|"
+                           r"speech recognition|diffusion models?|model zoo)\b", re.I)
+_WEIGHTS_TOPICS = {"text-to-speech", "tts", "voice-cloning", "speech-synthesis", "speech-recognition", "asr",
+                   "pretrained-models", "model-weights", "stable-diffusion", "diffusion-models", "foundation-models"}
+
+
+def model_weights_signal(d):
+    """A repo that ships or points to model weights: its code license says nothing about the weights.
+    Frameworks (no weights of their own) are not matched; their descriptions rarely use these terms."""
+    topics = {str(t).lower() for t in (d.get("topics") or [])}
+    if not (_WEIGHTS_TEXT.search(d.get("description") or "") or topics & _WEIGHTS_TOPICS):
+        return None
+    return {"kind": "model-weights-license-unverified", "caps_verdict": True,
+            "excerpt": "This looks like a model repository. Its weights may carry a different license from its "
+                       "code (some restrict commercial use); read the model card before adopting."}
+
+
 def skill_evaluate_repo(args):
     gl_path = _gitlab_path(args.get("repo"))
     requested = gl_path or _repo_slug(args.get("repo"))
@@ -671,6 +689,9 @@ def skill_evaluate_repo(args):
         sig["flags"].append({"kind": "archived-status-unknown", "caps_verdict": True,
                              "excerpt": "The host did not say whether this project is archived; set %s to read it."
                              % provider.token_env})
+    weights_flag = model_weights_signal(d)
+    if weights_flag:
+        sig["flags"].append(weights_flag)
     capping = [f for group in (sig, adopt, card, maint) for f in group["flags"] if f.get("caps_verdict")]
     capped = bool(capping) and s["verdict"] == "GO"
     if capped:
@@ -698,6 +719,9 @@ def skill_evaluate_repo(args):
                         "(%d/%d days); a clean result is not a security review." % (INCIDENT_WINDOW_DAYS, ADVISORY_WINDOW_DAYS))
     ev["limits"].append("Adoption, Scorecard and maintainer signals come from third-party public data that can lag "
                         "or be missing; a missing record is reported as not checked or not published, never as clean.")
+    if weights_flag:
+        ev["limits"].append("The license reported is the repository's code license. Model weights are not read; "
+                            "their license is set by the model card or hosting page and can differ.")
     out = {"repo": d.get("full_name"), "url": d.get("html_url"), "description": _desc(d.get("description")),
            "stars": d.get("stargazers_count"), "language": d.get("language"),
            "license": (d.get("license") or {}).get("spdx_id"), "last_push": (d.get("pushed_at") or "")[:10],

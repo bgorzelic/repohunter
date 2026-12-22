@@ -5,6 +5,9 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- `evaluate_repo` flags model repositories (voice cloning, text-to-speech, speech recognition, pretrained checkpoints, diffusion models) with `model-weights-license-unverified`. The flag caps a GO at MAYBE, and the evidence says the reported license is the code's, not the weights'. Detection reads the description and topics only, with no network call, so wrapper libraries can be flagged too.
+
 ## [0.11.1] - 2026-12-21
 
 ### Fixed
