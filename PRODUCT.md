@@ -48,8 +48,7 @@ plugin, CLI.
 - Website: browser-only demo scoring repos from public GitHub data; `/r/<owner>/<repo>` shareable
   report page; README badge served by the badge worker (img.repohunter.dev).
 - Install today: `uv tool install git+https://github.com/<owner>/repohunter` or `uvx --from git+...`.
-  PyPI (`uvx repohunter`) is planned once the repo moves to Brian's GitHub account; until it is
-  published, the site must not show a PyPI install line.
+  PyPI distributes releases at https://pypi.org/project/repohunter/.
 
 ## Capabilities and Constraints
 
@@ -62,7 +61,7 @@ plugin, CLI.
   from git yet.
 - Audit and consulting inquiries go to the lead form at gorzelic.net/contact (owner's choice,
   2026-10-04), tagged by source.
-- Undecided: PyPI publish date; pricing (none exists; do not invent any).
+- Undecided: pricing (none exists; do not invent any).
 
 ## Brand Commitments
 

@@ -1,0 +1,163 @@
+#control,
+#control-dialog {
+  padding: clamp(14px, 2vw, 26px);
+  color: var(--text);
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--cyan);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+#control {
+  margin-bottom: 24px;
+  scroll-margin-top: 10px;
+}
+:is(#control, #control-dialog) h2 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.2;
+}
+:is(#control, #control-dialog) p {
+  margin: 10px 0 14px;
+  line-height: 1.45;
+  color: var(--soft);
+}
+:is(#control, #control-dialog) .control-bar,
+#control article {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+#control article {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+#control article:last-child {
+  padding-bottom: 0;
+}
+#control article > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+#control .control-bar {
+  min-width: 0;
+}
+#control select {
+  min-width: 0;
+  max-width: 100%;
+}
+#control button:disabled {
+  cursor: not-allowed;
+}
+#control .control-map {
+  text-align: left;
+  font:
+    600 16px/1.45 "Geist Mono",
+    monospace;
+  color: var(--cyan);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  border: none;
+  padding: 6px 0;
+  background: transparent;
+  max-width: 100%;
+}
+#control .control-map:hover {
+  color: var(--lime);
+}
+:is(#control, #control-dialog) code {
+  display: block;
+  color: var(--muted);
+}
+#control .control-advice,
+#control .control-message {
+  color: #ffda91;
+  font-size: 14px;
+}
+#control .control-status {
+  font-weight: 600;
+  margin-top: 4px;
+}
+#control .control-status::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+#control [data-state="running"] .control-status,
+#control .control-bar span {
+  color: var(--cyan);
+}
+#control [data-state="passed"] .control-status {
+  color: var(--lime);
+}
+#control summary {
+  cursor: pointer;
+  color: var(--soft);
+  padding-top: 6px;
+  font-size: 14px;
+}
+#control-dialog {
+  width: min(660px, 94vw);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+#control-dialog::backdrop {
+  background: rgb(9 11 15 / 80%);
+}
+#control-dialog h2 {
+  margin-bottom: 12px;
+}
+#control-dialog h3 {
+  font-size: 16px;
+  margin: 16px 0 6px;
+}
+:is(#control, #control-dialog) pre {
+  background: var(--bg);
+  font:
+    13px/1.5 "Geist Mono",
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 28dvh;
+  padding: 12px;
+  margin: 6px 0;
+}
+#control-dialog pre:focus-visible {
+  outline: 2px solid var(--lime);
+}
+#control-approve,
+#control .control-preview {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #22252b;
+  font-weight: 600;
+}
+#control-approve:hover,
+#control .control-preview:hover {
+  background: #d3ff83;
+}
+@media (max-width: 600px) {
+  #control article .control-bar {
+    width: 100%;
+  }
+  #control select {
+    flex: 1 1 100px;
+  }
+  :is(#control, #control-dialog) :is(button, select) {
+    min-height: 44px;
+  }
+}
+@media print {
+  #control,
+  #control-dialog {
+    display: none;
+  }
+}

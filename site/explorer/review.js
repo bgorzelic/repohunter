@@ -1,7 +1,8 @@
 "use strict";
 
 // No model requests. All suggestions, decisions and assignments stay in the browser.
-function initReview(map, locate) {
+function initReview(map, locate, demo = false, workDemo = false) {
+  const selectCycle = initCycle(map, download, locate, demo);
   const get = (id) => document.getElementById(id);
   const issues = recommendImprovements(map);
   const byPath = new Map(issues.map((issue) => [issue.path, issue]));
@@ -176,6 +177,7 @@ function initReview(map, locate) {
     } catch {
       storageWarning();
     }
+    syncWorkbench?.();
     const label = choices.get(active.path) || "Undecided";
     const row = rows.get(active.path);
     if (row) row.lastElementChild.textContent = label;
@@ -214,6 +216,7 @@ function initReview(map, locate) {
     rows.get(active?.path)?.setAttribute("aria-pressed", "false");
     if (active?.path !== issue.path) get("task-goal").value = "";
     active = issue;
+    selectCycle(issue);
     rows.get(active.path)?.setAttribute("aria-pressed", "true");
     get("review-detail").hidden = false;
     for (const [id, value] of Object.entries({
@@ -352,5 +355,13 @@ function initReview(map, locate) {
   if (active) show(active, false);
   else get("review-detail").hidden = true;
   get("improvements").hidden = false;
+  const syncWorkbench = initWorkbench(
+    map,
+    issues,
+    locate,
+    download,
+    workDemo,
+    choices,
+  );
   return { open, prepare, issues, choices };
 }

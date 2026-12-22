@@ -5,6 +5,58 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-22
+
+### Added
+- Launch a configured agent in a prepared worktree. Review the assignment, command and revision before approving each run. Up to four separate task branches can run in parallel.
+- Cancel a run, inspect the checkout and reassign work with fresh approval. RepoHunter preserves partial work.
+- Run Python unittest discovery separately on a clean, changed commit. Inspect the revision, counts, exit status, output digest and before/after import evidence. Skips, empty suites and stale results cannot earn a pass.
+
+## [0.12.0] - 2026-12-22
+
+### Added
+- The improvement workbench ranks findings, flags overlapping edit and read paths and prepares up to four assignments for review.
+- `repohunter workbench` creates local task branches on request and can watch them for clean commits. Private offline reports preserve separate evidence per observed revision.
+- Review previous receipts locally and flag follow-up without treating reviewer claims as verified tests. [Explore a sample queue](https://repohunter.dev/explorer/?workbench=demo).
+
+## [0.11.1] - 2026-12-21
+
+### Fixed
+- Test suite: `Score.setUp` replaced the module config wholesale and leaked a config without an `llm` section into every later test, failing the LLM fallback contract test in full-suite runs only. The fixture now patches and restores. No runtime code changed (#87).
+
+## [0.11.0] - 2026-12-21
+
+### Added
+- Approve a private plan in Improvements and keep its SHA-256 pin separately. Hand off a scoped task, commit a change and run `repohunter recheck` locally.
+- Compare the original finding with the rescan, open the selected file in the map and save a reviewer receipt. Test results require a manual observation and reference.
+- Try the cycle with a synthetic checkout example at [repohunter.dev](https://repohunter.dev/explorer/?cycle=demo).
+
+## [0.10.0] - 2026-12-21
+
+### Added
+- Preview a seller-selected buyer brief in Due diligence and approve a script-free local copy with grouped counts and visible omissions. The existing full export is labeled Private HTML.
+- Follow a possible indirect test through a caller in Improvements. Direct test counts and agent permissions stay unchanged.
+
+## [0.9.2] - 2026-12-21
+
+### Fixed
+- Print scan results without a traceback for public, local and GitHub App scans. The 0.9.1 text formatter referenced a missing variable after listing findings. JSON output was unaffected. Upgrade to 0.9.2 for terminal output.
+
+## [0.9.1] - 2026-12-21
+
+### Added
+- Scan eligible tracked files in a working tree with `scan --repo .`. No repository host or model is contacted.
+- Scan a GitHub repository with `scan --github-app OWNER/REPO` using the read-only RepoHunter Scanner app. Sign in on GitHub for each run.
+- Both modes omit source snippets from JSON. The scanner keeps the token and file contents in memory and writes no content cache. Incomplete scans return status 1.
+
+## [0.9.0] - 2026-12-21
+
+### Added
+- Run `repohunter investigate --repo . -o review.html` for a cited handover assessment. Open the review offline or add `--live` to watch progress in the local 3D explorer.
+- Review static dependencies, direct test imports, grouped scanner signals, license evidence, AI declarations and identical files. A separate check rejects unsupported ranked findings.
+- Optionally prioritize one question with local Ollama or explicitly enable a remote provider. Remote review is off by default.
+- Includes the package guard, doctor, comparison and trending pages from #79 and the comparison input fix from #81.
+
 ## [0.8.2] - 2026-12-21
 
 ### Fixed

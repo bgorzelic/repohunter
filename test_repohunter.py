@@ -30,7 +30,12 @@ class ResourceFit(unittest.TestCase):
 
 class Score(unittest.TestCase):
     def setUp(self):
-        rh.CFG = {"project": {"relevance_keywords": ["agent", "rag"]}}
+        # patch, don't assign: a wholesale `rh.CFG = {...}` leaked out of this class and
+        # starved every later test of CFG["llm"] (KeyError in LlmFailureVisibility).
+        from unittest.mock import patch
+        patcher = patch.object(rh, "CFG", {"project": {"relevance_keywords": ["agent", "rag"]}})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_scores_are_bounded_ints(self):
         s = rh.score({"desc": "an agent rag tool", "stars": 5000, "name": "x", "topics": [],

@@ -50,6 +50,9 @@ class OfflineReport(unittest.TestCase):
         parser.feed(report_html(graph))
         template = (STATIC / 'index.html').read_text(encoding='utf-8')
         names = re.findall(r'<script src="\./([^"]+)" defer></script>', template)
+        # Offline HTML omits the live control interface and retains all other scripts.
+        names.remove('control.js')
+        self.assertNotIn('control.css', report_html(graph))
         self.assertTrue(names)
         scripts = []
         data = {}

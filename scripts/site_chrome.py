@@ -142,6 +142,8 @@ def render(path, html):
         html = html[: old.start()] + footer(path, page_note(attrs, inner), full) + html[old.end():]
     else:
         html = html.replace("</body>", footer(path, "", True) + "\n</body>", 1)
+    if path == "/connect":
+        html = html.replace('  <script defer src="/track.js"></script>\n', "")
     return html
 
 

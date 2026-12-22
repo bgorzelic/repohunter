@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; worker-src 'self'; connect-src https://repohunter.dev/api/github-device; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Connect GitHub or scan a folder · RepoHunter</title>
+  <meta name="description" content="Preview and scan repository instructions and setup files in your browser. Choose a local folder or a public or private GitHub repository.">
+  <link rel="canonical" href="https://repohunter.dev/connect">
+  <link rel="icon" href="/favicon-32.png">
+  <link rel="stylesheet" href="/rh.css">
+  <link rel="stylesheet" href="/brand.css">
+  <link rel="stylesheet" href="/connect.css">
+  <script defer src="/connect.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <nav class="rh-nav" aria-label="Main">
+    <a class="brand" href="/"><img src="/logo-mark.svg" alt="" width="34" height="34">RepoHunter</a>
+    <div class="rh-links">
+      <a href="/explorer/">3-D Explorer</a>
+      <a href="/learn">Learn</a>
+      <a href="/field-notes/01-token-optimization">Field notes</a>
+      <a class="rh-opt" href="/scoring">Scoring</a>
+      <a class="rh-opt" href="/teams">Teams</a>
+    </div>
+    <div class="rh-acts">
+      <a class="rh-gh" href="https://github.com/bgorzelic/repohunter" data-track="nav:github" aria-label="RepoHunter on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+      <a class="rh-cta" href="/install" data-track="nav:install">Install</a>
+    </div>
+  </nav>
+  <main>
+    <header>
+      <p class="eyebrow">RepoHunter / Browser scan</p>
+      <h1>Check a repo <em>before you run it.</em></h1>
+      <p>Look for risky setup commands, hidden instructions and possible credentials. Your browser runs the checks. RepoHunter servers receive no source files.</p>
+    </header>
+    <noscript>This scanner needs JavaScript. You can also use the <a href="/install#private">offline scanner</a>.</noscript>
+    <p role="status" id="status" tabindex="-1"></p>
+    <section id="chooser" aria-label="Choose your source">
+      <div class="choices" role="group" aria-label="Scan source">
+        <button id="local" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V5q0-1 1-1h6l3 3h9q1 0 1 1v10q0 2-2 2H4q-2 0-2-2V7h10"/></svg>Local folder<small>Works offline</small></button>
+        <button id="public" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>Public GitHub<small>No sign-in</small></button>
+        <button id="private" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 5v2"/></svg>Private GitHub<small>Read-only access</small></button>
+      </div>
+      <div class="source">
+        <div id="folder">
+          <h2>Keep everything on this device</h2>
+          <p>Disconnect from the internet now if you like. Choose just your project folder. Your browser may say “Upload” when it shares the file list with this tab. Nothing is sent over the network.</p>
+          <button class="btn primary" id="choose">Choose folder</button>
+          <button class="btn ghost" id="individual">Choose files</button>
+          <input type="file" id="directory" webkitdirectory multiple hidden>
+          <input type="file" id="files" multiple hidden>
+        </div>
+        <div id="remote" hidden>
+          <h2 id="remote-title">Scan a public repository</h2>
+          <p id="remote-note">Your browser asks GitHub for the file list at the latest commit. Review the selection before reading file contents.</p>
+          <label for="repo">GitHub repository</label>
+          <input id="repo" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/repository or GitHub URL" maxlength="180">
+          <div id="access" hidden>
+            <p>First time? <a href="https://github.com/apps/repohunter-scanner/installations/new" target="_blank" rel="noopener noreferrer">Install RepoHunter Scanner</a> on <strong>Only select repositories</strong>. Choose just this one. The app can read Contents and Metadata on repositories you allow.</p>
+            <p>RepoHunter’s sign-in service briefly handles the access token in memory. It doesn’t save it. Your repository name and files go directly between GitHub and your browser.</p>
+            <button id="signin" class="btn primary">Connect GitHub</button>
+            <p>Clearing this tab ends the scan. The grant can outlast it. <a href="https://github.com/settings/installations" target="_blank" rel="noopener noreferrer">Manage installations</a> or <a href="https://github.com/settings/apps/authorizations" target="_blank" rel="noopener noreferrer">revoke authorization</a> on GitHub.</p>
+            <details id="direct"><summary>Keep the token off RepoHunter’s servers</summary>
+            <p>Use a <a href="https://github.com/settings/personal-access-tokens/new?name=RepoHunter+scan&amp;contents=read&amp;expires_in=1" target="_blank" rel="noopener noreferrer">fine-grained GitHub token</a> with a one-day expiry. Choose <strong>Only select repositories</strong>, select this one and give <strong>Contents</strong> read-only access. GitHub includes Metadata. Your browser sends the token directly to GitHub.</p>
+            <label for="token">Read-only token for this scan</label>
+            <input id="token" type="password" autocomplete="off" spellcheck="false" maxlength="300" placeholder="Fine-grained token">
+            <button id="direct-preview" class="btn ghost">Preview with token</button>
+            </details>
+            <p>To skip tokens, download a ZIP from GitHub, unzip it and <a href="#local">choose the folder</a>. You can also <a href="/install#github-app">use the GitHub App in the terminal</a>.</p>
+          </div>
+          <button id="preview" class="btn primary">Preview files</button>
+        </div>
+        <aside>
+          <h3>Where your code goes</h3>
+          <div class="flow"><span id="origin">Folder</span><svg viewBox="0 0 64 20" aria-hidden="true"><path d="M0 10h60m-8-8 8 8-8 8"/></svg><span>This tab</span></div>
+          <p id="privacy">The picker exposes file names, including untracked files. Review the list before any file is read.</p>
+          <p>No code execution, AI calls or analytics on this page.</p>
+        </aside>
+      </div>
+    </section>
+    <section id="work" hidden>
+      <h2 id="stage" tabindex="-1"></h2>
+      <div id="approval" hidden>
+        <p>Enter this code only at <strong>github.com/login/device</strong>. Approve RepoHunter Scanner only if you started this scan. Never share the code.</p>
+        <code id="device"></code>
+        <a class="btn primary" href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">Continue on GitHub</a>
+        <p>Return here after approval. This tab will show your file list automatically.</p>
+      </div>
+      <p id="coverage"></p>
+      <p id="warning"></p>
+      <details id="selection" hidden><summary id="names"></summary><ul id="paths"></ul></details>
+      <div id="findings"></div>
+      <button class="btn primary" id="scan" hidden>Scan listed files</button>
+      <button class="btn ghost" id="cancel">Cancel and clear</button>
+    </section>
+    <details class="scope">
+      <summary>What does this scan cover?</summary>
+      <p>This quick check reads selected UTF-8 setup files, top-level Markdown, shell scripts and text, READMEs and AI instruction files. It skips common dependency folders, .git and .env files. Individually selected files are treated as top-level files. A local folder can include untracked and ignored files.</p>
+      <p>Up to 300 KB per file, 40 files on GitHub or 200 locally. The preview lists the files in scope. This is a subset of the <a href="/install#private">command-line scanner</a>. Matches can be examples or warnings. A scan can miss risks and cannot establish safety.</p>
+      <p>Results stay in the tab until you clear them or leave. GitHub sees its own API requests. The scanner asks the browser not to cache those responses and saves no credentials. <a href="https://github.com/bgorzelic/repohunter/blob/main/site/scan-worker.js">Inspect the scanner code</a>.</p>
+    </details>
+  </main>
+</div>
+<footer class="rh-foot rh-foot-full">
+  <div class="rh-foot-in">
+    <div class="rh-foot-grid">
+      <div class="rh-foot-brand"><a class="rh-foot-name" href="/"><img src="/logo-mark.svg" alt="" width="28" height="28">RepoHunter</a><p class="rh-foot-about">Checks what already exists before your AI builds or installs it. Runs on your machine.</p></div>
+      <div><h2>Product</h2><ul><li><a href="/start">Start here</a></li><li><a href="/install">Install</a></li><li><a href="/compare">Compare repos</a></li><li><a href="/trending">What's active</a></li><li><a href="/scoring">How scoring works</a></li><li><a href="/badge">README badge</a></li><li><a href="/free">Free alternatives</a></li><li><a href="/teams">Team audit</a></li></ul></div>
+      <div><h2>Learn</h2><ul><li><a href="/learn">The reuse-first path</a></li><li><a href="/field-notes/01-token-optimization">Field notes 01</a></li><li><a href="/is-this-repo-good">Is this repo any good?</a></li><li><a href="/what-is-mcp">What is MCP?</a></li><li><a href="/supply-chain-basics">Supply-chain basics</a></li></ul></div>
+      <div><h2>Project</h2><ul><li><a href="https://github.com/bgorzelic/repohunter">GitHub</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/bgorzelic/repohunter/blob/main/SECURITY.md">Security</a></li><li><a href="/about">About</a></li><li><a href="/brand">Brand</a></li><li><a href="/terms">Terms</a></li></ul></div>
+    </div>
+    <p class="rh-foot-legal"><span>MIT licensed. Built by Brian Gorzelic, AI-assisted.</span><span>A heuristic read of public data, not a security audit.</span></p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.8.2, 2026-12-21. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.13.0, 2026-12-22. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Code due diligence
 
@@ -18,7 +18,15 @@ Use one source and a new .html path. The public option downloads a temporary sha
 - **License evidence** checks included tracked source files for comment-style SPDX identifiers in the first 40 lines. Complex or unknown identifiers stay unresolved. Text cues in a root LICENSE or LICENSE.md can suggest MIT, Apache-2.0 or BSD-3-Clause. Read the complete terms, dependencies and notices independently. Modified terms and unconventional headers can be missed.
 - **Origin** summarizes declarations from scanned commits. Markers cannot establish who wrote a line. Load another map in Compare before opening the report to see identical nonempty files. Use --reuse on both maps for candidate partial matches. Shared templates can match, and direction is unknown.
 - **Developer evidence** counts unique directed file pairs separately from resolved source-to-target references. One statement can create several references. Unresolved import records cover JS/TS. Python separately records the first top-level name for import statements with no local match, including standard library imports. Self and mock edges are excluded. Each cyclic group is a strongly connected component with at least two files. The test review lists parsed engine, tooling and interface files over 100 lines with known analysis and no direct test imports. Indirect tests can exist. Run the tests to determine actual coverage.
-- **Export** saves a script-free HTML brief including comparison paths and current decisions. Print to PDF from the browser. Review all exports before sharing. The interactive file also contains the map, including paths, hashes and identifiers. No source bodies are embedded.
+- **Private HTML** saves a script-free HTML brief including comparison paths and current decisions. Print to PDF from the browser. Review all exports before sharing. The interactive file also contains the map, including paths, hashes and identifiers. No source bodies are embedded.
+
+### Prepare a buyer brief
+
+Open **Due diligence → Buyer brief** in a current viewer. Select at least one category. Read the complete preview, including the disclosure limits, approve it and choose **Download buyer brief**. Changing a selection clears approval. Cancel or press Escape to leave without downloading. Open the downloaded file separately to print it. The interactive map, private HTML and original print view contain private evidence.
+
+The script-free file describes only the current map. It always includes preparation and scan dates in UTC, the reported scanner version and working tree state, known gaps, withheld categories and evidence limits. Missing or unmatched version metadata is shown as unknown. Dates and status come from the snapshot and cannot verify its freshness. A stale or unsigned file can be altered. Ask the seller to show a current scan and demonstrate the behavior.
+
+Optional categories are mapped files, cyclic groups and the test review count defined above. Counts are grouped into under 5 (including zero), 5–19, 20–99, 100–499 and 500+. Unknown means insufficient evidence. No repository identifiers, file paths, source, comparison data, custom labels, individual results, raw graphs or interactive scripts are included. Even ranges can be identifying. The download stays local until you share it and any recipient can keep a copy.
 
 ## Private workflows
 
@@ -497,10 +505,80 @@ to share; review it before exposing it even to another local agent.
 For the first recorded demonstration, show the snapshot identity, select the MCP module, follow an
 observed incoming import, inspect a test file without claiming coverage, and end at the explicit limits.
 
+## Improvement workbench
+
+[Open the interactive example](https://repohunter.dev/explorer/?workbench=demo). The sample store has four findings. Checkout reads pricing, so the proposed batch puts only one of them on an edit branch. Remove checkout to make pricing available. Use **Show on map** to trace a dependency.
+
+### Prepare local work
+
+1. Install RepoHunter 0.13.0 and use an authorized clean Git checkout with full history. Run `repohunter diligence --repo . -o ../baseline.html`. Open the file, choose **Back to map**, then **Workbench**. You can also open Workbench from `repohunter explore --repo .`.
+2. Review the ranked findings, defer unsuitable tasks and inspect the permitted paths. **Suggest batch** picks up to four compatible tasks. Shared read-only paths are allowed. Overlapping edits and writes to another task’s read-only evidence are blocked. This checks declared paths only. Interactions through runtime behavior, generated files or unresolved imports can still conflict.
+3. Choose a recipient label and read each assignment. Changing the batch clears approval. Approve preparation and save the private batch one directory above the original checkout. Save the displayed commands separately. Their SHA-256 pin checks the exact batch bytes. It does not establish who approved them. Keep the JSON, which contains paths, hashes and assignment text, under your control.
+4. Run the two commands displayed by the browser from the original checkout. Replace PIN below with the original value. Use a new output directory outside the repository.
+
+```sh
+repohunter workbench --repo . --batch ../repohunter-batch.json --pin PIN --out ../workbench --prepare
+repohunter workbench --repo . --batch ../repohunter-batch.json --pin PIN --out ../workbench --watch
+```
+
+Preparation rechecks the baseline, creates local branches and writes a private `task-N/assignment.md` beside each `task-N/checkout`. It never starts an agent. Review the assignment before sharing, grant edit access separately, and direct each contributor to the correct checkout. Worktrees share Git metadata, user permissions and the full tracked repository. They provide separate working directories, **no access control**. Use only trusted contributors. If setup fails partway, inspect any retained worktrees before retrying. RepoHunter does not delete branches or overwrite previous reports.
+
+### Local agent control
+
+On macOS or Linux, prepare the worktrees above. Keep the original checkout at the approved revision. Use a trusted clean project. After preparation, start the panel from the original checkout with the same PIN.
+
+```sh
+repohunter workbench --repo . --batch ../repohunter-batch.json --pin PIN --out ../workbench --control --agents ../agents.json
+```
+
+Omit `--agents ../agents.json` for tests only. The panel opens in your browser on 127.0.0.1. Use `--no-open` to print a private session link instead. Keep that link out of logs and chat. Refreshing clears access. Reopen the original private link or stop with Ctrl+C and start a new session. Closing the tab alone leaves the local process running.
+
+**Connect an agent.** Create your own JSON file outside the repository and workbench. Replace the example paths with trusted executables you installed. Review the executable, any scripts and their settings before use. An example with two locally configured adapters follows.
+
+```json
+{
+  "Claude": ["/opt/my-tools/claude-adapter"],
+  "Local": ["/opt/my-tools/local-agent", "--read-stdin"]
+}
+```
+
+Supported labels are Claude, Gemini, ChatGPT, Viktor, Codex and Local. Each is a user-supplied command, with arguments passed literally. A label supplies no account, integration or authentication. The executable must be an absolute path outside the checkout and workbench, free of symlinks. It receives the exact assignment on standard input and runs in the task checkout. It should read to EOF, restrict edits to the approved paths, leave a local commit for review and exit. An agent can also leave edits for you to inspect and commit manually. Keep credentials out of arguments and JSON. The agent inherits a minimal environment including HOME, a system PATH plus the executable directory and disabled Git terminal prompts. Configure any authorized account separately.
+
+**Review access before each run.** A worktree shares the Git repository. Programs run as you and can read other files, use saved credentials, contact providers, incur costs or perform writes beyond the requested scope. RepoHunter does not upload your source. A connected provider may receive it. Review the project, hooks, agent settings and tests first. Use an isolated machine with restricted permissions for unfamiliar code. The panel itself has no merge or publish action.
+
+1. Choose an agent in **Local runs**. Select **Review run**, check the assignment, working directory, command and commit, then **Approve and run**. The approval expires after two minutes and works once. Each task accepts one run at a time. Different tasks can run concurrently. Select the file to see it on the baseline map.
+2. **Cancel run** stops the local process group. Runs time out after five minutes. Detached processes or remote jobs may continue. Inspect the checkout and provider before retrying. Preserve partial edits and commit or set them aside yourself. Select another runner and review again to reassign. No retry happens automatically.
+3. Check the diff yourself. **Completed** indicates an agent exited successfully and a changed commit passed static checks. Choose **Tests** and approve a second launch for Python unittest discovery from the task root. A clean changed commit in scope is required. Untracked or ignored files, lost direct test links and incomplete rescans block verification.
+4. **Passed** requires a nonempty suite with no skipped tests, expected failures, failures or errors and the same clean revision before and after. Test counts come from the runner separately from console output. This assumes trustworthy tests and tooling. A passing suite cannot establish coverage, correctness or improvement. The map stays at the baseline. Later checkout drift makes the displayed result stale.
+
+Each run produces a private `task-N/run-ID.json` with timestamps, starting and resulting revision evidence, exit status, counts, command and executable digests, and a SHA-256 digest of up to the first MiB of combined output. The truncation flag reports the limit. Raw output, arguments and assignment text are omitted from this record. These editable records are separate from review receipts. The panel shows the latest attempt per task for this session. Review each commit and run combined integration tests before deciding whether to merge.
+
+The [hosted example](https://repohunter.dev/explorer/?workbench=demo) uses fixed sample data. Choose **Try a simulated run**. No local execution service is contacted.
+
+### Watch and review
+
+Keep the original checkout clean and unchanged, with the same parser and scanner. The watcher samples each task branch about every five seconds. It checks visible clean commits against the approved base and writes a private HTML report in the task folder for an accepted revision. A rejected branch can be corrected independently. Stop with Ctrl+C. Omit both mode flags for a single observation. This compares the net diff and can miss intermediate or reverted changes. Existing HTML files are preserved without verifying their contents.
+
+Run your own tests on the exact changed revision. In its report, save a private review receipt. **Workbench → Review history** opens up to 100 distinct local receipt files, 64 KiB each. Reloading clears the list. Current means the reported revision, analyzer and selected metrics match the map. Historical means the path exists at a different reported revision. Neither establishes ancestry, authenticates a test run or proves the code is fixed. Missing results, lost test links and persistent findings need follow-up. Review the combined diff and run integration tests before separately approving any merge or release.
+
+## Run an improvement cycle
+
+[Try the synthetic checkout](https://repohunter.dev/explorer/?cycle=demo). The discount test failed at exactly $100. A one-file change fixed that case. The test still reaches pricing through checkout, so the direct test count stays at zero.
+
+1. Install RepoHunter 0.13.0. In a clean, authorized Git checkout run `repohunter diligence --repo . -o ../baseline.html`. Keep the same scanner and TypeScript parser throughout.
+2. Open the offline report. Choose **Back to map** → **Improvements**, select a finding and open **Start an improvement cycle**. For another file use **AI task** in the inspector. Inspect the allowed paths before approving. The plan contains mapped filenames and evidence hashes. Keep it private one directory above the checkout. Save the displayed command separately, before editing. Its SHA-256 pin detects edits to those exact bytes. It cannot authenticate the author or protect a replaced command.
+3. Make a change yourself or use **Prepare AI task** for a manual handoff. Review anything you share. The selected file and its original direct test files are the only editable paths. No code or task is sent automatically.
+4. Commit, run relevant tests yourself on that commit, then run the saved command, for example `repohunter recheck --repo . --plan ../repohunter-cycle.json --pin ORIGINAL_SHA256 -o ../recheck.html`. Use a new output name. The scope check compares the net difference between the two commits. It cannot detect an intermediate edit that was reverted. The rescan needs history back to the baseline and a clean descendant. Renames, changes to the mapped file set, missing evidence, parser failures and increased exclusions or unresolved imports require investigation and a fresh plan. Existing unresolved imports can hide links.
+5. Open the new HTML. Check the committed change boundary, original static signal and actual behavior separately. A disappearing link may mean a lost test. Record a pass or failure only with a test name or run ID you checked at the displayed commit. The optional private receipt records your observation. RepoHunter does not run tests, verify the reference or certify a fix. Treat editable reports as trusted only when you control their origin. Start again from the new map when ready.
+
 ## Improvements and AI assignments
 
 1. Open **Improvements** in the header. Search by file or topic. Each suggestion explains a
    possible impact, the evidence behind it, a next step and an acceptance check.
+   For a file with no direct test import, a possible indirect test can appear as test → caller → file.
+   This is one deterministic lead from two observed value imports. The viewer ignores mock overrides,
+   type-only links and loops within the chain. Follow the assertions and run the test to check behavior.
+   The suggestion changes neither direct test counts nor allowed editing paths.
 2. **Show on map** clears filters and focuses the file and its direct neighbors. **AI task** in
    the inspector also works for files with no automatic suggestion.
 3. Choose **Plan fix** or **Defer**. Decisions use session storage per repository, commit and map
@@ -523,3 +601,23 @@ code with importers and no observed direct test import, then files that import l
 dependencies, then files with at least five distinct importers. Five is a display heuristic.
 Within a group, more importers sort first, followed by path. Static references do not establish
 actual coverage, user impact, bugs or runtime behavior. A blank list can reflect incomplete analysis.
+
+## Investigate a handover
+
+Run `repohunter investigate --repo . -o investigation.html` from an authorized Git checkout. Choose a new output name. Open **Review findings**, filter by reviewer, then select a file to inspect its direct neighborhood in 3D. The offline report includes paths, identifiers and metadata. Inspect it before sharing.
+
+Add `--live` to serve this snapshot on 127.0.0.1 until Ctrl-C. Other local processes may read the map while the viewer runs. Use `--no-open` to open the printed address yourself. The browser shows the latest actual reviewer states. Short reviews can finish before the first refresh. The saved HTML and public example show recorded results only.
+
+- Architecture ranks up to eight files by distinct direct importing files and highlights the first three. Test evidence selects up to three with no direct test imports. Neither measures runtime use or test coverage.
+- Security applies scan rules to tracked top-level scan candidates and agent instructions within the map's text scope and an 8 MB aggregate budget. Excluded files stay excluded. It groups literal installer examples and omits excerpts. No script runs. Use `scan --full` separately for broader remote checks.
+- Provenance surfaces declared license signals, commit markers and matching nonempty source file hashes within this checkout. Markers can be missing or misleading. Matching bytes cannot establish copying, authorship or rights.
+- Challenge rechecks citations, counts and allowed statements for ranked findings. It reports excluded paths and unresolved imports. Verify the underlying snapshot and conclusions independently.
+- Reviewer failures produce a partial report and exit code 1. A completed review offers questions for people to investigate, never a safety or investment verdict.
+
+### Optional question selection
+
+Without a model all reviewers use local rules. Add `--model <installed-model>` for local Ollama on 127.0.0.1:11434. Use a trusted local installation and local weights. No model download is initiated by RepoHunter.
+
+To authorize a remote request, include **all three** options `--provider NAME --model MODEL_ID --allow-remote`. Choose a compatible model from your account and set its key in your environment. The choices are `claude` (ANTHROPIC_API_KEY), `gemini` (GEMINI_API_KEY) and `openai` (OPENAI_API_KEY). Provider charges and retention policies may apply. Each invocation selects one provider with no fallback.
+
+The model receives a fixed instruction, generated IDs and two import counts per ranked file. RepoHunter sends no source, filenames, repository identifiers or scanner excerpts. It accepts only a known ID and a predefined topic. The displayed question comes from a fixed list. Verify the chosen priority before acting.

@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from importlib import resources
+from importlib import metadata, resources
 import json
 import os
 from pathlib import Path
@@ -57,11 +57,23 @@ BLAME_HEADER = re.compile(r'^([0-9a-f]{40}) \d+ \d+ (\d+)$')
 DIGEST_VERSION = 2  # 1 hashed (path, sha256) pairs only, so a parser change kept the same digest.
 
 
+def _scanner_version():
+    """An unrelated installed package may shadow the source checkout."""
+    try:
+        dist = metadata.distribution("repohunter")
+    except metadata.PackageNotFoundError:
+        return None
+    if Path(dist.locate_file("repohunter_explorer/__init__.py")).resolve() == Path(__file__).resolve():
+        return dist.version
+    return None
+
+
 def _analyzer_id():
     """Identity of the extraction code: editing the parser changes evidence without changing file bytes."""
     files = resources.files(__package__)
     return hashlib.sha256(b'\0'.join(files.joinpath(name).read_bytes()
-                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py', 'provenance.py', 'fingerprints.py', 'license_evidence.py'))).hexdigest()
+                                      for name in ('__init__.py', 'typescript.cjs', 'tsconfig.py', 'provenance.py', 'fingerprints.py', 'license_evidence.py',
+                                                   'decisions.py', 'static/recommend.js', 'static/cycle.js'))).hexdigest()
 
 
 def map_digest(nodes, edges, analyzer, typescript_version):
@@ -404,7 +416,7 @@ def _alias_resolver(root, tracked):
     return AliasResolver(names, read)
 
 
-def build_map(root, *, reuse=False):
+def build_map(root, *, reuse=False, review_inputs=None):
     """Map current working files, recording hashes rather than exporting file contents."""
     root = Path(root).resolve()
     refuse_repo_filters(root)
@@ -453,6 +465,8 @@ def build_map(root, *, reuse=False):
                 'sha256': hashlib.sha256(raw).hexdigest(), 'symbols': [],
                 'modified': path in changed or path not in tracked,
                 'analysis': 'structure-only'}
+        if review_inputs is not None and path in tracked:
+            review_inputs(path, text)
         if path in tracked and (p.suffix in SOURCE_EXTENSIONS or path in ROOT_LICENSE_FILES):
             checked_sources += int(p.suffix in SOURCE_EXTENSIONS)
             signal = license_signal(path, text)
@@ -561,6 +575,7 @@ def build_map(root, *, reuse=False):
     graph = {'schema': 'repohunter.map.v1', 'repository': root.name,
             'snapshot': {'head': head, 'digest': fingerprint,
                          'digest_version': DIGEST_VERSION, 'analyzer': analyzer,
+                         'scanner_version': _scanner_version(),
                          'state': 'modified' if changed - {''} or any(n['modified'] for n in nodes) else 'clean',
                          'observed_at': datetime.now(timezone.utc).isoformat()},
             'nodes': nodes, 'edges': edges, 'excluded': excluded,
@@ -610,7 +625,7 @@ SECURITY_POLICY = ("default-src 'self'; connect-src 'self'; script-src 'self'; s
                    "base-uri 'none'; form-action 'none'")
 
 
-VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'review.js', 'metrics.js', 'diligence.js')
+VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'cycle.js', 'queue.js', 'workbench.js', 'control.js', 'review.js', 'metrics.js', 'buyer.js', 'diligence.js', 'investigation.js')
 
 
 def export_map(graph, destination):
@@ -618,7 +633,7 @@ def export_map(graph, destination):
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=False)
     assets = resources.files(__package__).joinpath('static')
-    for name in ('index.html', 'style.css', *VIEWER_SCRIPTS):
+    for name in ('index.html', 'style.css', 'control.css', *VIEWER_SCRIPTS):
         (destination / name).write_bytes(assets.joinpath(name).read_bytes())
     (destination / 'api').mkdir()
     (destination / 'api/map').write_text(json.dumps(graph, ensure_ascii=True), encoding='utf-8')
@@ -629,11 +644,12 @@ def export_map(graph, destination):
         '/api/map\n  Content-Type: application/json; charset=utf-8\n', encoding='utf-8')
 
 
-def make_server(graph, port=0):
-    """Loopback only, fixed assets only, no file reader or mutation API."""
+def make_server(graph, port=0, *, activity=None, control=None):
+    """Fixed loopback assets. Only the explicit workbench panel accepts actions."""
     payload = json.dumps(graph, ensure_ascii=True).encode()
     assets = {'/': ('index.html', 'text/html'),
-              '/style.css': ('style.css', 'text/css')}
+              '/style.css': ('style.css', 'text/css'),
+              '/control.css': ('control.css', 'text/css')}
 
     assets.update({'/' + name: (name, 'text/javascript') for name in VIEWER_SCRIPTS})
 
@@ -658,6 +674,8 @@ def make_server(graph, port=0):
                        'localhost:%d' % self.server.server_port}
             if self.headers.get('Host', '').lower() not in allowed:
                 return self.reply(403)
+            if activity and self.path == '/api/activity.json':
+                return self.reply(200, activity(), 'application/json')
             if self.path in ('/api/map', '/api/map.json'):
                 return self.reply(200, payload, 'application/json')
             # A selection is interpreted by the browser against the map only.
@@ -674,6 +692,9 @@ def make_server(graph, port=0):
             self.reply(405)
 
         do_PUT = do_DELETE = do_PATCH = do_POST
+        if control is not None:
+            def do_POST(self):
+                control.handle(self)
 
     return ThreadingHTTPServer(('127.0.0.1', port), Handler)
 

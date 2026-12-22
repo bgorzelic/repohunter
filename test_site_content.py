@@ -46,7 +46,7 @@ class PagesWorkUnderTheirOwnPolicy(unittest.TestCase):
 
     def test_every_page_has_one_beacon_with_the_site_token(self) -> None:
         for page in sorted(SITE_DIR.rglob("*.html")):
-            if page.name == "r.html":
+            if page.name in ("r.html", "connect.html"):
                 self.assertNotIn("cloudflareinsights", page.read_text())
                 continue
             if page.name == "404.html":
@@ -87,10 +87,32 @@ class ScoreExplanation(unittest.TestCase):
 
 
 class PublicExplorer(unittest.TestCase):
+    def test_workbench_is_a_synthetic_example(self) -> None:
+        demo = SITE_DIR / "explorer"
+        graph = json.loads((demo / "api" / "workbench.json").read_text())
+        self.assertEqual(graph["repository"], "storefront")
+        self.assertEqual(graph["snapshot"]["state"], "clean")
+        self.assertEqual({n["id"] for n in graph["nodes"] if n["decisions"]["untested_hotspot"]},
+                         {"checkout.py", "pricing.py", "shipping.py", "tax.py"})
+        self.assertIn("pricing.py", graph["agent_scopes"]["checkout.py"]["read_only_paths"])
+        self.assertIn("/explorer/?workbench=demo", (SITE_DIR / "index.html").read_text())
+
+    def test_public_cycle_uses_only_the_checkout_fixture(self) -> None:
+        demo = SITE_DIR / "explorer"
+        graph = json.loads((demo / "api" / "cycle.json").read_text())
+        self.assertEqual({n["id"] for n in graph["nodes"]}, {"pricing.py", "checkout.py", "test_checkout.py"})
+        result = graph["recheck"]
+        self.assertEqual(result["selected"], "pricing.py")
+        self.assertEqual(result["head"], graph["snapshot"]["head"])
+        self.assertEqual(result["changed_count"], 1)
+        self.assertEqual(result["before"], result["after"])
+        self.assertEqual(result["after"], {"importers": 1, "direct_tests": 0})
+        self.assertIn("/explorer/?cycle=demo", (SITE_DIR / "index.html").read_text())
+
     def test_public_demo_uses_native_assets(self) -> None:
         demo = SITE_DIR / "explorer"
         native = ROOT / "repohunter_explorer" / "static"
-        for name in ("app.js", "style.css", "review.js", "recommend.js", "assignment.js", "metrics.js", "diligence.js"):
+        for name in ("app.js", "style.css", "cycle.js", "queue.js", "workbench.js", "control.js", "control.css", "review.js", "recommend.js", "assignment.js", "metrics.js", "buyer.js", "diligence.js", "investigation.js"):
             self.assertEqual((demo / name).read_bytes(), (native / name).read_bytes())
         graph = json.loads((demo / "api" / "map.json").read_text())
         self.assertEqual(graph["schema"], "repohunter.map.v1")
@@ -162,9 +184,29 @@ class InnerPages(unittest.TestCase):
                     self.assertNotIn(banned, html)
 
 
+class ConnectPrivacy(unittest.TestCase):
+    def test_scanner_entry_points_and_data_boundary(self):
+        for name in ("index", "install", "r"):
+            self.assertIn('href="/connect', (SITE_DIR / f"{name}.html").read_text())
+        page = (SITE_DIR / "connect.html").read_text()
+        self.assertIn("connect-src https://repohunter.dev/api/github-device;", page)
+        self.assertIn('name="referrer" content="no-referrer"', page)
+        self.assertEqual(re.findall(r'<script[^>]+src="([^"]+)"', page), ["/connect.js"])
+        self.assertIn("/scan-worker.js\n  Content-Security-Policy: default-src 'none'; connect-src https://api.github.com",
+                      (SITE_DIR / "_headers").read_text())
+        worker = (SITE_DIR / "scan-worker.js").read_text()
+        for setting in ('cache: "no-store"', 'credentials: "omit"', 'redirect: "error"', 'referrerPolicy: "no-referrer"'):
+            self.assertIn(setting, worker)
+        for forbidden in ("localStorage", "sessionStorage", "indexedDB", "console.", "innerHTML", "sendBeacon"):
+            self.assertNotIn(forbidden, worker + (SITE_DIR / "connect.js").read_text())
+
+
 class LaunchCounts(unittest.TestCase):
     def test_every_page_loads_the_counter_and_it_identifies_nobody(self):
         for page in sorted(SITE_DIR.rglob("*.html")):
+            if page.name == "connect.html":
+                self.assertNotIn("/track.js", page.read_text())
+                continue
             if "explorer" in page.relative_to(SITE_DIR).parts:
                 continue
             with self.subTest(page=str(page.relative_to(SITE_DIR))):

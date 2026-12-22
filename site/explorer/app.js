@@ -1812,10 +1812,14 @@ function setupOrbit() {
 async function boot() {
   try {
     const embedded = $("embedded-map");
+    const workDemo = !preview && !embedded && $("cycle-demo") !== null &&
+      new URLSearchParams(location.search).get("workbench") === "demo";
+    const cycleDemo = !workDemo && !preview && !embedded && $("cycle-demo") !== null &&
+      new URLSearchParams(location.search).get("cycle") === "demo";
     if (embedded) {
       graph = JSON.parse(embedded.textContent);
     } else {
-      const response = await fetch(preview ? "/explorer/api/map.json" : "./api/map.json");
+      const response = await fetch(preview ? "/explorer/api/map.json" : workDemo ? "./api/workbench.json" : cycleDemo ? "./api/cycle.json" : "./api/map.json");
       if (!response.ok) throw Error("snapshot unavailable");
       graph = await response.json();
     }
@@ -1923,9 +1927,21 @@ async function boot() {
       graph.nodes.find((n) => n.role === "engine") ||
       graph.nodes[0];
     if (initial) selectFile(initial.id, false);
-    await loadReleaseDiff(!preview && (requested || lens === "authorship"));
+    if (workDemo) {
+      $("title").textContent = "Trace the proposed changes.";
+      $("subtitle").textContent = "Select a task to see the code that depends on it.";
+      $("improvements").removeAttribute("data-public-source");
+    } else if (cycleDemo) {
+      $("title").textContent = "Explore the rescanned project.";
+      $("subtitle").textContent = "Follow the test through checkout.py to pricing.py.";
+      warning.textContent = warning.title = "All three sample files mapped. Static imports alone cannot show which code ran.";
+      $("cycle-demo").textContent = "Back to public map";
+      $("cycle-demo").href = "./";
+      $("improvements").removeAttribute("data-public-source");
+    } else await loadReleaseDiff(!preview && (requested || lens === "authorship"));
     if (!preview) {
-      const report = initReview(graph, locateSuggestion);
+      const report = initReview(graph, locateSuggestion, cycleDemo, workDemo);
+      if (!embedded && typeof initControl === "function") initControl(locateSuggestion);
       $("file-task").disabled = !initial;
       $("file-task").onclick = () => report.prepare(selected);
       const baseline = $("embedded-baseline");
@@ -1938,6 +1954,24 @@ async function boot() {
         }
       }
       initDiligence(graph, report, locateSuggestion, () => reuse);
+      const review = graph.investigation;
+      if (graph.live_review && !embedded && location.hostname === "127.0.0.1") {
+        watchInvestigation($("investigation"), graph, locateSuggestion);
+      } else if (review) {
+        const panel = $("investigation");
+        try {
+          if (!review.digest || review.digest !== graph.snapshot?.digest) throw new Error();
+          renderInvestigation(panel, review, locateSuggestion, graph.nodes);
+          const jump = document.createElement("button");
+          jump.textContent = "Review findings";
+          jump.onclick = () => panel.scrollIntoView({ block: "start" });
+          document.querySelector(".intro").firstElementChild.append(jump);
+          if (location.hash === "#investigation") requestAnimationFrame(jump.onclick);
+        } catch {
+          panel.textContent = "Could not display investigation evidence for this snapshot.";
+          panel.hidden = false;
+        }
+      }
       if (location.hash === "#improvements") report.open();
     }
     if (preview && ctx) {

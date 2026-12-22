@@ -12,9 +12,16 @@
     <link rel="stylesheet" href="./style.css" />
     <script src="./recommend.js" defer></script>
     <script src="./assignment.js" defer></script>
+    <script src="./cycle.js" defer></script>
+    <script src="./queue.js" defer></script>
+    <script src="./workbench.js" defer></script>
+    <link rel="stylesheet" href="./control.css" />
+    <script src="./control.js" defer></script>
     <script src="./review.js" defer></script>
     <script src="./metrics.js" defer></script>
+    <script src="./buyer.js" defer></script>
     <script src="./diligence.js" defer></script>
+    <script src="./investigation.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -22,17 +29,41 @@
     <header class="masthead">
       <a class="brand" href="/"><img src="/logo.svg" alt="" width="30" height="30">RepoHunter</a>
       <span class="product-name">Repository anatomy</span>
-      <span class="local">Public demo · read-only</span>
+      <a class="local" href="?cycle=demo" id="cycle-demo">Try a rescan</a>
       <button id="diligence-open" class="review-primary" disabled>Due diligence</button>
+      <button id="work-open" disabled aria-controls="workbench" aria-expanded="false">Workbench</button>
       <button id="review-open" disabled>Improvements</button>
       <button id="download" disabled>Export evidence</button>
     </header>
+    <dialog id="buyer-dialog" aria-labelledby="buyer-title">
+      <div class="buyer-layout">
+        <div class="buyer-choices">
+          <strong>LOCAL EXPORT</strong>
+          <h2 id="buyer-title">Buyer brief</h2>
+          <p>Select what to include from the current map. Only the preview goes into the file. Anyone with a copy can keep or forward it.</p>
+          <fieldset>
+            <legend id="buyer-count" aria-live="polite">Select categories</legend>
+            <label><input type="checkbox" data-section="size"> Mapped files</label>
+            <label><input type="checkbox" data-section="cycles"> Circular dependencies</label>
+            <label><input type="checkbox" data-section="tests"> Test review</label>
+          </fieldset>
+          <p>Dates, scanner version, working tree status and limitations always appear. Even broad ranges can reveal information.</p>
+        </div>
+        <div id="buyer-preview" role="region" aria-label="Buyer file preview" tabindex="0"></div>
+        <div class="buyer-actions">
+          <label><input id="buyer-approve" type="checkbox" disabled> I reviewed this preview and approve this local copy.</label>
+          <button id="buyer-cancel">Cancel</button>
+          <button id="buyer-save" class="review-primary" disabled>Download buyer brief</button>
+        </div>
+      </div>
+    </dialog>
     <section id="diligence" aria-labelledby="dd-title" hidden>
       <div class="dd-controls">
         <button id="dd-back">Back to map</button>
         <button id="dd-compare">Compare map</button>
         <button id="dd-brand">Customize</button>
-        <button id="dd-save" class="review-primary">Download HTML</button>
+        <button id="dd-save">Private HTML</button>
+        <button id="dd-buyer" aria-haspopup="dialog" class="review-primary">Buyer brief</button>
         <button id="dd-print">Print / PDF</button>
       </div>
       <div id="dd-custom" hidden>
@@ -44,6 +75,88 @@
       <article id="dd-report"></article>
     </section>
     <main>
+      <section id="cycle-result" aria-labelledby="cycle-file" hidden>
+        <div class="cycle-head">
+          <div>
+            <span class="review-kicker" id="cycle-type"></span>
+            <h2 id="cycle-file"></h2>
+            <code id="cycle-revisions"></code>
+          </div>
+          <button id="cycle-map" class="review-primary">Show on map</button>
+        </div>
+        <p id="cycle-story" hidden>At exactly $100 the checkout skipped a $10 discount. A one-file fix made the sample test pass. It still reaches pricing through checkout, so the map shows zero direct test files. Record the test separately below.</p>
+        <div class="cycle-grid">
+          <div><small>01 · Change boundary</small><strong id="cycle-changed"></strong></div>
+          <div><small>02 · Original finding</small><strong id="cycle-signal"></strong></div>
+          <div><small>03 · Behavior</small><strong id="cycle-test" role="status"></strong></div>
+        </div>
+        <div class="cycle-counts">
+          <span>Direct importers <b id="cycle-importers"></b></span>
+          <span>Direct test files <b id="cycle-direct_tests"></b></span>
+        </div>
+        <p id="cycle-note"></p>
+        <details>
+          <summary>Record a test result and save a private receipt</summary>
+          <p>Only record a result you checked on the new revision. RepoHunter does not run tests. Keep credentials and logs out of the reference.</p>
+          <div class="cycle-fields">
+            <label>Reviewer observation
+              <select id="cycle-behavior" autocomplete="off">
+                <option value="unknown">Unverified</option>
+                <option value="passed">Observed a pass</option>
+                <option value="failed">Observed a failure</option>
+              </select>
+            </label>
+            <label>Test reference for a pass or failure
+              <input id="cycle-ref" type="text" autocomplete="off" maxlength="140" placeholder="Test name or run ID">
+            </label>
+            <button id="cycle-export">Save receipt</button>
+          </div>
+          <p>Compare these values with your own records. This file can be edited. A pin checks content and cannot identify who approved it.</p>
+          <code id="cycle-record"></code>
+        </details>
+      </section>
+      <section id="workbench" hidden aria-labelledby="work-title">
+        <div class="work-heading">
+          <div>
+            <span id="work-label" class="review-kicker"></span>
+            <h2 id="work-title" tabindex="-1">Improvement workbench</h2>
+          </div>
+          <button id="work-close">Back to map</button>
+        </div>
+        <p id="work-context"></p>
+        <div class="work-layout">
+          <div class="work-queue">
+            <div class="work-heading">
+              <h3>01 · Review the queue</h3>
+              <button id="work-suggest">Suggest batch</button>
+            </div>
+            <p>Ranked by finding priority and impact. Shared reads are fine. If a task edits another task’s evidence, run it later.</p>
+            <label>Find a file <input id="work-filter" type="search" autocomplete="off" placeholder="Filter findings"></label>
+            <div id="work-list" aria-label="Ranked findings"></div>
+          </div>
+          <div class="work-batch">
+            <h3>02 · Assign parallel tasks</h3>
+            <p id="work-summary" role="status"></p>
+            <div id="work-tasks"></div>
+            <p>One local branch per task. Names label handoffs. No model is contacted. Review each assignment before sharing it.</p>
+            <label class="work-consent"><input id="work-approve" type="checkbox" autocomplete="off"> <span id="work-consent"></span></label>
+            <button class="review-primary" id="work-save" disabled>Save approved batch</button>
+            <p id="work-message" role="status"></p>
+          </div>
+        </div>
+        <section id="work-next" hidden aria-labelledby="work-step">
+          <h3 id="work-step" tabindex="-1">03 · Prepare and watch</h3>
+          <p id="work-instructions"></p>
+          <pre id="work-commands"></pre>
+        </section>
+        <details id="work-history">
+          <summary>Review history · <span id="work-count">0 receipts</span></summary>
+          <p id="work-privacy">Open private review receipt JSON files from your own rescans. Kept in this tab only. Results are reviewer observations. A matching revision alone cannot prove that tests ran.</p>
+          <label id="work-input">Open receipts <input id="work-files" type="file" multiple accept=".json,application/json"></label>
+          <p id="work-error" role="status"></p>
+          <div id="work-records"></div>
+        </details>
+      </section>
       <section class="intro" aria-labelledby="title">
         <div>
           <h1 id="title">Explore the visual diff.</h1>
@@ -202,11 +315,13 @@
           </div>
         </aside>
       </div>
+      <section id="investigation" class="review" aria-label="Investigation report" hidden></section>
       <section id="improvements" data-public-source="bgorzelic/repohunter" class="review" aria-labelledby="review-title" hidden>
         <div class="review-bar">
           <div>
             <span class="review-kicker">Improvement report</span>
             <h2 id="review-title" tabindex="-1">What needs attention?</h2>
+            <p>Public example. For your own change, start from a fresh local <a href="/install">RepoHunter scan</a>.</p>
             <p id="review-count"></p>
           </div>
           <div class="review-buttons">
@@ -237,6 +352,22 @@
             </details>
             <h4>Suggested change</h4><p id="review-fix"></p>
             <h4>How to check it</h4><p id="review-check"></p>
+            <details id="cycle-plan">
+              <summary>Start an improvement cycle</summary>
+              <p id="cycle-status" role="status"></p>
+              <div id="cycle-form" hidden>
+                <p>1. Review the edit scope at <code id="cycle-base"></code>. Other files stay outside the edit scope.</p>
+                <ul id="cycle-paths"></ul>
+                <p id="cycle-limits"></p>
+                <label><input type="checkbox" id="cycle-approve" autocomplete="off"> I reviewed these files. Save the private plan with mapped paths and evidence hashes.</label>
+                <button id="cycle-save" disabled>Save pinned plan</button>
+                <div id="cycle-next" hidden>
+                  <p>2. Keep the plan one folder above the checkout. Save the command separately before editing. Use <strong>Prepare AI task</strong> below for a manual handoff. Nothing is sent automatically.</p>
+                  <p>3. Commit the change, run the relevant tests, then run this command from the clean checkout. Use the same scanner and parser. Open the new recheck.html locally.</p>
+                  <code id="cycle-command" tabindex="0"></code>
+                </div>
+              </div>
+            </details>
             <div class="review-buttons">
               <button class="review-primary" id="plan-fix" aria-pressed="false">Plan fix</button>
               <button id="plan-defer" aria-pressed="false">Defer</button>
