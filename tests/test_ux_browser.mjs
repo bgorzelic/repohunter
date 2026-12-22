@@ -242,7 +242,9 @@ test('the homepage and public explorer start with a usable release diff',
       for (const path of ['/', '/explorer/']) {
         await page.goto(origin + path);
         await page.locator('#map[data-lens="changes"]').waitFor({timeout: 8000});
-        assert.ok((await page.locator('#map').boundingBox()).y < 700);
+        // The homepage leads with the repo check, so its box is what must sit above the fold there;
+        // the map follows it. The explorer page still opens on the map.
+        assert.ok((await page.locator(path === '/' ? '#q' : '#map').boundingBox()).y < 700);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         const file = page.locator(path === '/' ? '#selection' : '#detail code').first();
         const before = await file.innerText();
