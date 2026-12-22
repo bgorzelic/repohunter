@@ -210,10 +210,31 @@ def accelerator_fit(readme):
     for state, rx in (("mac-supported", _MAC_RE), ("cpu-fallback", _CPU_RE), ("cuda-required", _CUDA_RE)):
         found = hits(rx)
         if found:
-            return {"checked": True, "apple_silicon": state,
-                    "evidence": [re.sub(r"\s+", " ", text[max(0, m.start() - 40):m.end() + 40]).strip()
-                                 for m in found[:2]]}
+            # Evidence is the matched term only (fixed vocabulary), never surrounding README text, which the
+            # repo's author controls and agents read.
+            terms = list(dict.fromkeys(re.sub(r"\s+", " ", m.group(0)) for m in found))
+            return {"checked": True, "apple_silicon": state, "evidence": terms[:2]}
     return {"checked": True, "apple_silicon": "unstated", "evidence": []}
+
+
+_API_KEY_ENV = re.compile(r"\b[A-Z][A-Z0-9]*_(?:API_KEY|API_TOKEN|SECRET_KEY|ACCESS_TOKEN)\b")
+_API_KEY_PHRASE = re.compile(r"\b(?:an?|your)\s+api[ -]?key\b", re.I)
+_HOSTED_API = re.compile(r"\bapi\.(?:openai|anthropic|elevenlabs|replicate|cohere|mistral|groq|together)"
+                         r"\.(?:com|ai|io|xyz)\b", re.I)
+_OPTIONAL_USE = re.compile(r"\b(?:optional(?:ly)?|if you (?:want|prefer)|alternatively)\b", re.I)
+
+
+def external_api_signal(readme):
+    """README asks for a hosted-API key or names a hosted endpoint on a line that does not call it optional.
+    Informational: a local-first adopter should know before installing. Never caps a verdict."""
+    for line in (readme or "").splitlines():
+        m = _API_KEY_ENV.search(line) or _API_KEY_PHRASE.search(line) or _HOSTED_API.search(line)
+        if not m or _OPTIONAL_USE.search(line):
+            continue
+        # Name the matched term only: the rest of the line is author-written and may hold a key value.
+        return {"kind": "external-api-default", "caps_verdict": False,
+                "excerpt": "README asks for a hosted API by default (%s)." % m.group(0)}
+    return None
 
 
 _STOP = {"the", "and", "for", "with", "from", "into", "that", "this", "tool", "tools", "library", "app", "using", "based", "open", "source"}
@@ -754,6 +775,9 @@ def skill_evaluate_repo(args):
             else:
                 hw_readme = gh_text(endpoint + "/readme", limit=20000)
         fit["accelerator"] = accelerator_fit(hw_readme)
+        api_flag = external_api_signal(hw_readme)
+        if api_flag:
+            sig["flags"].append(api_flag)
     capping = [f for group in (sig, adopt, card, maint) for f in group["flags"] if f.get("caps_verdict")]
     capped = bool(capping) and s["verdict"] == "GO"
     if capped:
