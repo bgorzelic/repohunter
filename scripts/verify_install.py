@@ -178,6 +178,31 @@ def m_vscode(src, tmp):
     return handshake(s["command"], s.get("args", []))
 
 
+
+def m_gemini(src, tmp):
+    """Install the Gemini CLI extension into an isolated GEMINI_CLI_HOME, then handshake
+    the server command the extension saved. --consent answers the security prompt, which
+    otherwise blocks forever without a TTY."""
+    e = env_with(GEMINI_CLI_HOME=os.path.join(tmp, "gemini"))
+    if os.path.isdir(src):
+        cmd = ["gemini", "extensions", "install", src, "--consent"]
+        note = ""
+    else:
+        url, _, ref = src.removeprefix("git+").partition("@")
+        cmd = ["gemini", "extensions", "install", url, "--consent"] + (["--ref", ref] if ref else [])
+        note = "; the extension pins %s, not --source" % ref if ref else ""
+    r = run(cmd, env=e, cwd=tmp)
+    if r.returncode != 0:
+        return False, "install failed: " + (r.stderr or r.stdout).strip()[-200:]
+    manifest = os.path.join(e["GEMINI_CLI_HOME"], ".gemini", "extensions", "repohunter", "gemini-extension.json")
+    if not os.path.exists(manifest):
+        return False, "install wrote no extension manifest under GEMINI_CLI_HOME"
+    with open(manifest) as f:
+        saved = json.load(f)["mcpServers"]["repohunter"]
+    ok, detail = handshake(saved["command"], saved.get("args", []))
+    return ok, detail + " (saved command handshaken%s)" % note
+
+
 METHODS = [
     ("cli", "Terminal: uvx … repohunter scan", m_cli, None),
     ("uv-tool", "uv tool install (CLI + server)", m_uv_tool, None),
@@ -185,6 +210,7 @@ METHODS = [
     ("claude", "Claude Code: claude mcp add", m_claude_mcp_add, "claude"),
     ("plugin", "Claude Code plugin", m_claude_plugin, "claude"),
     ("codex", "Codex: codex mcp add", m_codex, "codex"),
+    ("gemini", "Gemini CLI extension", m_gemini, "gemini"),
     ("cursor", "Cursor install link", m_cursor, None),
     ("vscode", "VS Code: --add-mcp", m_vscode, "code"),
 ]
