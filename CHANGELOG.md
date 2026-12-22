@@ -6,6 +6,7 @@ All notable changes to RepoHunter are documented here. Format follows
 ## [Unreleased]
 
 ### Security
+- Test runs are split into a supervisor and a worker. The supervisor never imports the checkout: it reads the committed test files to list the tests unittest must run, and a run passes only if every listed test reports ok. Hiding a failing test through `load_tests`, deleting it at import or patching the loader no longer yields a pass, and neither does writing a fake count to the result pipe. Results remain self-reported: the worker runs the repo's code, which can still write the expected per-test results itself.
 - The control panel opens through a private redirect file, so its access token no longer appears in the browser's command line, where other local users could read it. The file is deleted on the panel's first authenticated request, or after a minute if that never comes. With `--no-open`, or when no browser opens, the URL is still printed to the terminal.
 - A run is refused while a submodule folder in the task checkout has contents. Git's ignored-file check does not look inside submodules, so their files could reach test discovery unreviewed.
 - Test results carry `self_reported: true`, and the control panel labels them as self-reported by the repo's test process. The process that reports the count also runs the repo's code, which can forge a pass. Separating the two is not done yet.
