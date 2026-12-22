@@ -18,7 +18,7 @@ import { z } from "zod";
 import { score, apiJSON } from "./score.js";
 import { checkEverywhere, registryFetch } from "./guard.js";
 
-export const VERSION = "0.11.1";
+export const VERSION = "0.12.0";
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/[a-z0-9._-]{1,100}$/i;
 const MAX_BODY = 64 * 1024;
 const CORS = {

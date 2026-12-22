@@ -317,6 +317,7 @@ class Explorer(unittest.TestCase):
                                    ('/style.css', 'text/css'), ('/?file=engine.py', 'text/html'),
                                    ('/recommend.js','text/javascript'), ('/assignment.js','text/javascript'),
                                    ('/metrics.js','text/javascript'), ('/diligence.js','text/javascript'),
+                                   ('/queue.js','text/javascript'), ('/workbench.js','text/javascript'),
                                    ('/cycle.js','text/javascript'), ('/buyer.js','text/javascript'), ('/review.js','text/javascript')):
             with urllib.request.urlopen('http://127.0.0.1:%d%s' % (server.server_port, path)) as response:
                 self.assertTrue(response.headers['Content-Type'].startswith(content_type))

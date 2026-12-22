@@ -71,6 +71,8 @@ Something not working:               repohunter doctor
 .fi
 .SH KEEP AN AGENT IN SCOPE
 .nf
+  repohunter workbench \-\-repo PATH \-\-batch FILE \-\-pin SHA256 \-\-out DIR [\-\-prepare | \-\-watch]
+                                         isolate approved tasks and recheck committed changes
   repohunter recheck \-\-repo PATH \-\-plan FILE \-\-pin SHA256 \-o recheck.html
                                          verify and rescan a committed change against a pinned plan
   repohunter verify\-scope \-\-scope FILE [\-\-base REF] [\-\-head REF] [\-\-scope\-at\-base] [\-\-json]

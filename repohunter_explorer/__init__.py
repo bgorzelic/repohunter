@@ -625,7 +625,7 @@ SECURITY_POLICY = ("default-src 'self'; connect-src 'self'; script-src 'self'; s
                    "base-uri 'none'; form-action 'none'")
 
 
-VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'cycle.js', 'review.js', 'metrics.js', 'buyer.js', 'diligence.js', 'investigation.js')
+VIEWER_SCRIPTS = ('app.js', 'recommend.js', 'assignment.js', 'cycle.js', 'queue.js', 'workbench.js', 'review.js', 'metrics.js', 'buyer.js', 'diligence.js', 'investigation.js')
 
 
 def export_map(graph, destination):
