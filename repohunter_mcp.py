@@ -12,7 +12,7 @@ Skills:
 
 MIT (c) 2026 Brian Gorzelic.
 """
-__version__ = "0.12.0"  # keep in step with pyproject.toml (test_versions_match)
+__version__ = "0.13.0"  # keep in step with pyproject.toml (test_versions_match)
 
 import json
 import math

@@ -223,7 +223,7 @@ function initWorkbench(map, issues, locate, download, demo, choices) {
     try {
       if (demo) {
         get("instructions").textContent =
-          "Example only. Start your own queue with RepoHunter 0.12.0 in a clean local checkout. Open baseline.html, choose Back to map, then Workbench.";
+          "Example only. Start your own queue with RepoHunter 0.13.0 in a clean local checkout. Open baseline.html, choose Back to map, then Workbench.";
         get("commands").textContent =
           selected
             .map(
@@ -252,8 +252,14 @@ function initWorkbench(map, issues, locate, download, demo, choices) {
           pin +
           " --out ../workbench";
         get("instructions").textContent =
-          "Keep repohunter-batch.json one folder above the original checkout. Save these commands separately. Run the first once to create branches. Review task-N/assignment.md before giving an agent access to its task-N/checkout. Run the second to watch new commits and open the HTML reports in each task folder. Run tests separately. Stop with Ctrl+C.";
-        get("commands").textContent = cmd + " --prepare\n\n" + cmd + " --watch";
+          "Keep repohunter-batch.json one folder above the original checkout. Save these commands separately. Run the first once to create branches. Review task-N/assignment.md before giving an agent access to its task-N/checkout. The second command watches commits and writes offline reports. For one-time approvals on macOS or Linux, use the last command instead. Omit --agents and its path for tests only. Stop with Ctrl+C.";
+        get("commands").textContent =
+          cmd +
+          " --prepare\n\n" +
+          cmd +
+          " --watch\n\n" +
+          cmd +
+          " --control --agents ../agents.json";
       }
       get("next").hidden = false;
       get("step").focus();

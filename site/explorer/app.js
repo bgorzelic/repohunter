@@ -1941,6 +1941,7 @@ async function boot() {
     } else await loadReleaseDiff(!preview && (requested || lens === "authorship"));
     if (!preview) {
       const report = initReview(graph, locateSuggestion, cycleDemo, workDemo);
+      if (!embedded && typeof initControl === "function") initControl(locateSuggestion);
       $("file-task").disabled = !initial;
       $("file-task").onclick = () => report.prepare(selected);
       const baseline = $("embedded-baseline");

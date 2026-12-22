@@ -48,6 +48,9 @@ def report_html(graph: dict, *, baseline: Optional[dict] = None) -> str:
         maps += _embed(baseline, 'embedded-baseline', True)
     assets = resources.files(__package__).joinpath('static')
     template = assets.joinpath('index.html').read_text(encoding='utf-8')
+    # The offline report has neither a launch endpoint nor an execution interface.
+    template = template.replace('<link rel="stylesheet" href="./control.css" />', '').replace(
+        '<script src="./control.js" defer></script>', '')
     style = assets.joinpath('style.css').read_text(encoding='utf-8')
     # Maintain classic script order from the bundled template, never from the input.
     tags = re.compile(r'<script src="\./([a-zA-Z0-9_-]+\.js)" defer></script>')
