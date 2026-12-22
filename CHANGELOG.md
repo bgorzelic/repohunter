@@ -7,6 +7,7 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ### Added
 - `evaluate_repo` flags model repositories (voice cloning, text-to-speech, speech recognition, pretrained checkpoints, diffusion models) with `model-weights-license-unverified`. The flag caps a GO at MAYBE, and the evidence says the reported license is the code's, not the weights'. Detection reads the description and topics only, with no network call, so wrapper libraries can be flagged too.
+- `evaluate_repo` flags voice- and face-cloning repositories (voice cloning or conversion, face swap, deepfake, lip sync) with `likeness-consent-required`. The flag is informational and never caps a verdict: using such a tool on a real person needs their recorded consent. It reads the description and topics only, so a cloning repo whose metadata doesn't say so is missed.
 
 ## [0.11.1] - 2026-12-21
 

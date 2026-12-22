@@ -656,6 +656,23 @@ def model_weights_signal(d):
                        "code (some restrict commercial use); read the model card before adopting."}
 
 
+_LIKENESS_TEXT = re.compile(r"\b(voice[- ]clon\w*|voice conversion|face[- ]?swap\w*|deep[- ]?fakes?|"
+                            r"face reenactment|lip[- ]?sync\w*)\b", re.I)
+_LIKENESS_TOPICS = {"voice-cloning", "voice-conversion", "face-swap", "faceswap", "deepfake", "deepfakes",
+                    "lip-sync"}
+
+
+def consent_signal(d):
+    """A repo that clones a real person's voice or face. Says nothing about quality, so it never caps a verdict;
+    it tells the adopter that use needs the cloned person's recorded consent."""
+    topics = {str(t).lower() for t in (d.get("topics") or [])}
+    if not (_LIKENESS_TEXT.search(d.get("description") or "") or topics & _LIKENESS_TOPICS):
+        return None
+    return {"kind": "likeness-consent-required", "caps_verdict": False,
+            "excerpt": "This clones a person's voice or face. Using it on a real person needs their recorded "
+                       "consent; laws on voice and likeness vary by jurisdiction."}
+
+
 def skill_evaluate_repo(args):
     gl_path = _gitlab_path(args.get("repo"))
     requested = gl_path or _repo_slug(args.get("repo"))
@@ -692,6 +709,9 @@ def skill_evaluate_repo(args):
     weights_flag = model_weights_signal(d)
     if weights_flag:
         sig["flags"].append(weights_flag)
+    consent_flag = consent_signal(d)
+    if consent_flag:
+        sig["flags"].append(consent_flag)
     capping = [f for group in (sig, adopt, card, maint) for f in group["flags"] if f.get("caps_verdict")]
     capped = bool(capping) and s["verdict"] == "GO"
     if capped:
