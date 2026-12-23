@@ -5,6 +5,17 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- `repohunter --version` (also `-V` and `version`) prints the installed version.
+- `repohunter <command> --help` now works on every command.
+- The help and the man page list the remaining `explore`, `diligence`, `investigate` and `verify-scope` options. The man page shows the version.
+- The MCP server answers `ping`.
+
+### Fixed
+- `repohunter refresh` with an empty seed erased every repo already in the store, including plans and approvals. It now keeps them and says so.
+- `repohunter decide <repo> reject` printed `-> evaluated`. It now says the repo was rejected.
+- `--help` after `serve`, `refresh`, `evaluate`, `plan`, `decide` or `ingest-video` ran the command with `--help` as its argument. `serve --help` started the server.
+
 ## [0.13.0] - 2026-12-22
 
 ### Added

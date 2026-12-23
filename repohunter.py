@@ -1324,7 +1324,15 @@ def refresh():
     with store_txn(specs) as store:
         for r in repos:
             _carry_over(_find(store, r["id"]), r)
-        store["repos"] = repos
+        kept = len(store.get("repos") or []) if not repos else 0
+        if repos:
+            store["repos"] = repos
+    if kept:
+        # An empty seed gives refresh nothing to rebuild. Writing that result used to erase
+        # every repo the user had checked by hand, with their plans and approvals.
+        print("\nNothing to refresh: config.json 'seed' is empty. Kept the %d repo(s) already in %s."
+              % (kept, OUT))
+        return
     if not repos:
         print("\n⚠  Your store is EMPTY — config.json 'seed' is missing or still the placeholder.")
         print("   Add real repos and re-run, e.g.:  \"seed\": [{\"slug\": \"owner/name\"}]")
@@ -1553,7 +1561,8 @@ def decide_mode(slug, decision):
                                "plan": ig.get("plan"), "updated": int(time.time()),
                                "evidence_fingerprint": ig.get("evidence_fingerprint")}
         status = repo["integration"]["status"]
-    print("%s -> %s" % (rid, status)); return 0
+    print("%s -> %s" % (rid, status if decision == "approve" else "rejected (back to evaluated, plan kept)"))
+    return 0
 
 
 # ── YouTube ingest (optional; needs yt-dlp) ───────────────────────────────────
@@ -1907,10 +1916,14 @@ CHECK A PACKAGE NAME
 SEE THE CODE
   repohunter explore [--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT] [--no-open] [--port N] [--trust-repo-typescript]
                                          local 3-D map of file and import evidence
-  repohunter investigate --repo PATH [--live] [--model MODEL] -o investigation.html
+                                         --json prints the evidence instead of serving
+                                         --export DIR writes a static copy, --reuse adds code hashes
+  repohunter investigate --repo PATH [--live [--no-open]] [--model MODEL] -o investigation.html
                                          cited review, optional --provider NAME --allow-remote
   repohunter diligence (--repo PATH | --github OWNER/REPO | --gitlab GROUP/PROJECT) -o review.html
                                          offline code due diligence
+                                         optional --reuse, --compare MAP.json, --audit AUDIT.json,
+                                         --prepared-by NAME, --prepared-for NAME
   repohunter report <file|->             generate report from JSON (stdin or file) in md/json/html
   repohunter badge --repo PATH -o badge.svg   static badge for a private README
 
@@ -1924,7 +1937,7 @@ KEEP AN AGENT IN SCOPE
                                          isolate approved tasks and recheck committed changes
   repohunter recheck --repo PATH --plan FILE --pin SHA256 -o recheck.html
                                          verify and rescan a committed change against a pinned plan
-  repohunter verify-scope --scope FILE [--base REF] [--head REF] [--scope-at-base] [--json]
+  repohunter verify-scope --scope FILE [--repo PATH] [--base REF] [--head REF] [--scope-at-base] [--json]
                                          check a change stayed inside a saved agent scope
 
 YOUR OWN LIST
@@ -1935,12 +1948,14 @@ YOUR OWN LIST
 HELP
   repohunter doctor                      check this machine is set up, and say how to fix what is not
   repohunter help                        this list
+  repohunter <command> --help            the options of one command
+  repohunter --version                   the installed version
   repohunter man [--install | --roff]    the manual; --install makes `man repohunter` work
   hunt ...                               short name for repohunter
 
 Trending options:
   --topic, -t <name>   GitHub topic (e.g., machine-learning, llm, rag, agents)
-  --language <lang>    Programming language (e.g., python, rust, typescript)
+  --language, -l <lang>  Programming language (e.g., python, rust, typescript)
   --since <period>     daily, weekly, monthly, yearly (default: monthly)
   --limit <n>          Number of results (default: 20)
   --format <fmt>       markdown, json, html (default: markdown)
@@ -1959,6 +1974,38 @@ Global:
 
 COMMANDS = ("evaluate", "scan", "plan", "decide", "explore", "diligence", "investigate", "report", "badge",
             "trending", "ingest-video", "verify-scope", "recheck", "workbench", "refresh", "serve", "profiles", "help", "man", "guard", "doctor")
+
+
+_PLAIN_COMMANDS = ("evaluate", "plan", "decide", "ingest-video", "refresh", "serve", "profiles", "doctor", "man")
+
+
+def _version():
+    """The version in pyproject.toml when run from a checkout, else the installed one."""
+    try:
+        with open(os.path.join(HERE, "pyproject.toml")) as f:
+            found = re.search(r'^version\s*=\s*"([^"]+)"', f.read(), re.M)
+        if found:
+            return found.group(1)
+    except OSError:
+        pass
+    try:
+        from importlib import metadata
+        return metadata.version("repohunter")
+    except Exception:
+        return "unknown"
+
+
+def _usage_for(cmd):
+    """The lines of USAGE that describe one command, with their indented notes."""
+    keep, on = [], False
+    for line in USAGE.splitlines():
+        if line.startswith("  repohunter "):
+            on = line.split()[1] == cmd
+        elif not line.startswith("    "):
+            on = False
+        if on:
+            keep.append(line)
+    return "\n".join(keep) or USAGE
 
 
 def _shorthand(argv):
@@ -2029,7 +2076,7 @@ def doctor_mode():
 def man_page():
     """The help text as a roff man page. One source: USAGE, so the two cannot drift."""
     esc = lambda t: t.replace("\\", "\\e").replace("-", "\\-")
-    out = ['.TH REPOHUNTER 1 "" "RepoHunter" "User Commands"', ".SH NAME",
+    out = ['.TH REPOHUNTER 1 "" "RepoHunter %s" "User Commands"' % _version(), ".SH NAME",
            "repohunter \\- check a repo before you reuse it, and see its code as a map",
            ".SH SYNOPSIS", ".B repohunter", "[\\fIcommand\\fR] [\\fIarguments\\fR]", ".br",
            ".B hunt", "[\\fIcommand\\fR] [\\fIarguments\\fR]", ".SH QUICK START", ".nf"]
@@ -2086,6 +2133,14 @@ def main(argv=None):
     argv = _shorthand(argv)
     cmd = argv[0]
     a = argv[1:]
+    if cmd in ("version", "--version", "-V"):
+        print("repohunter %s" % _version())
+        return 0
+    if cmd in _PLAIN_COMMANDS and ("--help" in a or "-h" in a):
+        # These take no parser of their own. Without this, `serve --help` started the server
+        # and `evaluate --help` went looking for a repo called --help.
+        print(_usage_for(cmd))
+        return 0
     if cmd == "badge":
         from repohunter_explorer.badge import badge_mode
         return badge_mode(a)

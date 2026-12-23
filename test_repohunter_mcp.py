@@ -1,5 +1,8 @@
 """Contract tests for RepoHunter's agent-facing evidence output (no network)."""
 import io
+import json
+import os
+import sys
 import time
 import unittest
 from unittest.mock import MagicMock, patch
@@ -755,3 +758,32 @@ class ResearchTools(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class StdioProtocol(unittest.TestCase):
+    """The server answers the calls every MCP client makes before it uses a tool."""
+
+    def _talk(self, *messages):
+        import subprocess
+        here = os.path.dirname(os.path.abspath(__file__))
+        env = dict(os.environ, GITHUB_TOKEN="")
+        env.pop("REPOHUNTER_REPO", None)
+        env.pop("REPOHUNTER_SNAPSHOT", None)
+        done = subprocess.run([sys.executable, os.path.join(here, "repohunter_mcp.py")],
+                              input="".join(json.dumps(m) + "\n" for m in messages),
+                              capture_output=True, text=True, env=env, timeout=60)
+        return [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
+
+    def test_initialize_list_and_ping(self):
+        replies = self._talk(
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            {"jsonrpc": "2.0", "id": 3, "method": "ping"},
+            {"jsonrpc": "2.0", "id": 4, "method": "no/such"})
+        by_id = {r["id"]: r for r in replies}
+        self.assertEqual(by_id[1]["result"]["serverInfo"]["version"], mcp.__version__)
+        names = {t["name"] for t in by_id[2]["result"]["tools"]}
+        self.assertLessEqual({"evaluate_repo", "find_repos", "check_package", "portfolio_scan"}, names)
+        self.assertEqual(by_id[3]["result"], {})
+        self.assertEqual(by_id[4]["error"]["code"], -32601)

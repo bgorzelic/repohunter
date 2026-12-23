@@ -102,8 +102,12 @@
       <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.0 repohunter scan rtk-ai/rtk</pre></div></div>
     <div class="way"><div><h3>Investigate a checkout</h3><p>Run inside an authorized Git repository. Open the saved report offline or add <code>--live</code> for a local 3D review. <a href="/explorer/#investigation">See a recorded review</a>.</p></div>
       <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.13.0 repohunter investigate --repo . -o investigation.html</pre></div></div>
+    <div class="way"><div><h3>Check a package name</h3><p>Paste the install line. RepoHunter reads the registry first: does the package exist, is the name a near-copy of a popular one, is it days old, does installing it run code. Exit code 0, 1 or 2 for GO, MAYBE or SKIP.</p></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.13.0 repohunter guard pip install requests</pre></div></div>
     <div class="way"><div><h3>Keep the command</h3><p>Installs <code>repohunter</code> and <code>repohunter-mcp</code> on your PATH.</p></div>
       <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uv tool install git+https://github.com/bgorzelic/repohunter@v0.13.0&#10;repohunter evaluate rtk-ai/rtk</pre></div></div>
+    <div class="way"><div><h3>Once it is installed</h3><p><code>hunt</code> is the short name. <code>repohunter doctor</code> checks Python, Git, your GitHub token and the network, and says how to fix what is missing. <code>repohunter man --install</code> makes <code>man repohunter</code> work.</p></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>repohunter doctor&#10;repohunter help&#10;hunt fastapi/fastapi</pre></div></div>
     <p class="note">Check every install path yourself: <code>python3 scripts/verify_install.py</code> in a clone runs each one in a throwaway sandbox.</p>
   </section>
 <footer class="rh-foot">
