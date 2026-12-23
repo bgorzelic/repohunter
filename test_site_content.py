@@ -348,7 +348,7 @@ console.log(await response.text());
 
 
 class PinnedInstallCommandsSurviveCloudflare(unittest.TestCase):
-    """Cloudflare's email obfuscation reads `repohunter@v0.13.0` as an address and replaces it
+    """Cloudflare's email obfuscation reads `repohunter@v0.13.1` as an address and replaces it
     with a link that only JavaScript restores. Agents, crawlers and curl then see a broken
     install command. Markup between <!--email_off--> and <!--/email_off--> is left alone."""
 
