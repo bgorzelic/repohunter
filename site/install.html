@@ -60,7 +60,7 @@
         </select></span><span class="spacer"></span>
         <button class="copy primary" type="button" data-copy="installCmd">Copy</button></div>
       <div class="openrow" hidden><a class="btn ghost sm" data-track="open:cursor" href="#">Open in Cursor</a><span>One click; your client asks you to confirm. Or paste the config below.</span></div>
-<pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.0 repohunter-mcp</pre>
+<!--email_off--><pre id="installCmd">claude mcp add repohunter -- uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.0 repohunter-mcp</pre><!--/email_off-->
       <div class="caption" data-next>Your agent can now check what exists before it builds or installs.</div>
     </div>
   </div>
@@ -70,14 +70,14 @@
       <div class="codeblock"><div class="cb-bar"><span>Claude Code</span><button class="copy" type="button">Copy</button></div><pre>/plugin marketplace add bgorzelic/repohunter&#10;/plugin install repohunter</pre></div></div>
     <div class="way"><div><h3>Any MCP client</h3><p>Claude Desktop, Windsurf, Zed, Cline and others: add this to the client's MCP config.</p>
       <a class="more" href="https://github.com/bgorzelic/repohunter/blob/main/MCP-INSTALL.md">Where each client keeps its config</a></div>
-      <div class="codeblock"><div class="cb-bar"><span>mcp.json</span><button class="copy" type="button">Copy</button></div><pre>{
+      <div class="codeblock"><div class="cb-bar"><span>mcp.json</span><button class="copy" type="button">Copy</button></div><!--email_off--><pre>{
   "mcpServers": {
     "repohunter": {
       "command": "uvx",
       "args": ["--from", "git+https://github.com/bgorzelic/repohunter@v0.13.0", "repohunter-mcp"]
     }
   }
-}</pre></div></div>
+}</pre><!--/email_off--></div></div>
     <div class="way" id="checkout"><div><h3>Check one local repository</h3>
       <p>See which files import the one you plan to change. Save the allowed paths, then check for edits outside them.</p>
       <a class="more" href="https://github.com/bgorzelic/repohunter/blob/v0.13.0/MCP-INSTALL.md#optional-single-checkout-mode">Checkout mode and limits</a></div>
@@ -99,13 +99,13 @@
       <p>For a private improvement cycle, start with a clean Git checkout. Open baseline.html, choose Back to map, then Improvements. Pick a file and start a cycle. Keep the downloaded plan outside the checkout and save its command separately. After committing your change, run your tests and the saved command with RepoHunter 0.13.0 installed. <a href="/explorer/?cycle=demo">See an example rescan</a>.</p></div>
     <div class="way"><div><h3>CLI</h3><p>Check a GitHub or GitLab project at one commit. Add <code>--full</code> for every eligible file and <code>--json</code> for the grouped findings and omitted paths.</p>
       <a class="more" href="https://github.com/bgorzelic/repohunter#readme">README</a></div>
-      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.0 repohunter scan rtk-ai/rtk</pre></div></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><!--email_off--><pre>uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.0 repohunter scan rtk-ai/rtk</pre><!--/email_off--></div></div>
     <div class="way"><div><h3>Investigate a checkout</h3><p>Run inside an authorized Git repository. Open the saved report offline or add <code>--live</code> for a local 3D review. <a href="/explorer/#investigation">See a recorded review</a>.</p></div>
       <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.13.0 repohunter investigate --repo . -o investigation.html</pre></div></div>
     <div class="way"><div><h3>Check a package name</h3><p>Paste the install line. RepoHunter reads the registry first: does the package exist, is the name a near-copy of a popular one, is it days old, does installing it run code. Exit code 0, 1 or 2 for GO, MAYBE or SKIP.</p></div>
       <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uvx --from repohunter==0.13.0 repohunter guard pip install requests</pre></div></div>
     <div class="way"><div><h3>Keep the command</h3><p>Installs <code>repohunter</code> and <code>repohunter-mcp</code> on your PATH.</p></div>
-      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>uv tool install git+https://github.com/bgorzelic/repohunter@v0.13.0&#10;repohunter evaluate rtk-ai/rtk</pre></div></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><!--email_off--><pre>uv tool install git+https://github.com/bgorzelic/repohunter@v0.13.0&#10;repohunter evaluate rtk-ai/rtk</pre><!--/email_off--></div></div>
     <div class="way"><div><h3>Once it is installed</h3><p><code>hunt</code> is the short name. <code>repohunter doctor</code> checks Python, Git, your GitHub token and the network, and says how to fix what is missing. <code>repohunter man --install</code> makes <code>man repohunter</code> work.</p></div>
       <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>repohunter doctor&#10;repohunter help&#10;hunt fastapi/fastapi</pre></div></div>
     <p class="note">Check every install path yourself: <code>python3 scripts/verify_install.py</code> in a clone runs each one in a throwaway sandbox.</p>

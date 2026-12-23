@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -344,6 +345,26 @@ console.log(await response.text());
         report = json.loads(completed.stdout)
         self.assertEqual(report["scores"]["overall"], int(published[1]), "Published score drifted")
         self.assertEqual(report["verdict"], published[2], "Published verdict drifted")
+
+
+class PinnedInstallCommandsSurviveCloudflare(unittest.TestCase):
+    """Cloudflare's email obfuscation reads `repohunter@v0.13.0` as an address and replaces it
+    with a link that only JavaScript restores. Agents, crawlers and curl then see a broken
+    install command. Markup between <!--email_off--> and <!--/email_off--> is left alone."""
+
+    def test_every_pinned_ref_in_markup_is_inside_email_off(self):
+        import glob, re
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
+        pages = glob.glob(os.path.join(root, "**", "*.html"), recursive=True)
+        self.assertTrue(pages)
+        for page in pages:
+            with open(page, encoding="utf-8") as f:
+                text = f.read()
+            markup = re.sub(r"<script\b.*?</script>", "", text, flags=re.S)
+            exposed = re.sub(r"<!--email_off-->.*?<!--/email_off-->", "", markup, flags=re.S)
+            self.assertIsNone(re.search(r"[\w.-]+@v\d", exposed),
+                              "%s has a pinned ref outside <!--email_off-->" % os.path.relpath(page, root))
+
 
 
 if __name__ == "__main__":
