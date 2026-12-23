@@ -229,8 +229,19 @@ repohunter profiles                   list the project lenses in your config
 repohunter refresh                    re-evaluate everything in your seed list
 repohunter serve                      UI + API on http://127.0.0.1:8130
 repohunter explore                    local 3-D map of the repo you are in (files, imports, authorship)
+repohunter diligence --repo . -o review.html      offline code due diligence report
+repohunter investigate --repo . -o investigation.html   cited review of a checkout
+repohunter badge --repo . -o badge.svg            static badge for a private README
+repohunter guard pip install <name>   check a package name before it installs
+repohunter trending [topic]           recently pushed public repos, by stars
 repohunter verify-scope --scope FILE  check a change stayed inside a saved agent scope
+repohunter doctor                     check this machine is set up
+repohunter man                        the manual
 ```
+
+Private code: `repohunter scan --repo .` reads a checkout offline, and
+`repohunter scan --github-app OWNER/REPO` signs in to GitHub for one run. See
+[Private repositories](#private-repositories).
 
 Add `--profile <name>` to any command to evaluate against a different configured project —
 `config.example.json` ships a few real ones. One install, several lenses, no re-editing

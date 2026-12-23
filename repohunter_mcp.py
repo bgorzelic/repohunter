@@ -985,6 +985,10 @@ def main():
                         "capabilities": {"tools": {}}})
         elif method == "notifications/initialized":
             continue
+        elif method == "ping":
+            # Clients ping to check the server is alive; the spec's answer is an empty result.
+            if mid is not None:
+                _send(mid, {})
         elif method == "tools/list":
             _send(mid, {"tools": [{"name": n, "description": d, "inputSchema": s} for n, (f, d, s) in skills.items()]})
         elif method == "tools/call":
