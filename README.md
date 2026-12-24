@@ -187,11 +187,18 @@ The scanner counts one finding per rule and severity per file. High adds 40 poin
 curl -fsSL https://repohunter.dev/install.sh | sh
 ```
 
+**One line, Windows PowerShell:**
+
+```powershell
+irm https://repohunter.dev/install.ps1 | iex
+```
+
 It looks at what you already have and installs with `uv`, `pipx` or `pip`; with none of them it
 installs [uv](https://docs.astral.sh/uv/) first. Then it finds Claude Code, Codex, Gemini CLI,
 Cursor and VS Code, offers to connect the ones it found, and offers to run a first check on the
 checkout you are in or a repo you name. No sudo. It asks before each choice and connects nothing
-unless you say yes. Read it first: [`site/install.sh`](site/install.sh).
+unless you say yes. Read them first: [`site/install.sh`](site/install.sh) and
+[`site/install.ps1`](site/install.ps1).
 
 The same script straight from this repo, and with every choice made up front:
 
@@ -205,6 +212,9 @@ curl -fsSL https://repohunter.dev/install.sh | sh -s -- --yes --method uv --conn
 
 `--method uv|pipx|pip`, `--version X.Y.Z`, `--connect claude,codex,gemini` (or `all`),
 `--try owner/repo` (or `.`), `--yes` to ask nothing, `--dry-run` to print the commands and run none.
+On Windows the same choices are environment variables set before the command:
+`$env:REPOHUNTER_METHOD`, `REPOHUNTER_VERSION`, `REPOHUNTER_CONNECT`, `REPOHUNTER_TRY`,
+`REPOHUNTER_YES` and `REPOHUNTER_DRY_RUN`.
 
 **To keep using it — install it properly:**
 
