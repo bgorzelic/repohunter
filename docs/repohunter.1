@@ -1,4 +1,4 @@
-.TH REPOHUNTER 1 "" "RepoHunter" "User Commands"
+.TH REPOHUNTER 1 "" "RepoHunter 0.13.1" "User Commands"
 .SH NAME
 repohunter \- check a repo before you reuse it, and see its code as a map
 .SH SYNOPSIS
@@ -54,10 +54,14 @@ Something not working:               repohunter doctor
 .nf
   repohunter explore [\-\-repo PATH | \-\-github OWNER/REPO | \-\-gitlab GROUP/PROJECT] [\-\-no\-open] [\-\-port N] [\-\-trust\-repo\-typescript]
                                          local 3\-D map of file and import evidence
-  repohunter investigate \-\-repo PATH [\-\-live] [\-\-model MODEL] \-o investigation.html
+                                         \-\-json prints the evidence instead of serving
+                                         \-\-export DIR writes a static copy, \-\-reuse adds code hashes
+  repohunter investigate \-\-repo PATH [\-\-live [\-\-no\-open]] [\-\-model MODEL] \-o investigation.html
                                          cited review, optional \-\-provider NAME \-\-allow\-remote
   repohunter diligence (\-\-repo PATH | \-\-github OWNER/REPO | \-\-gitlab GROUP/PROJECT) \-o review.html
                                          offline code due diligence
+                                         optional \-\-reuse, \-\-compare MAP.json, \-\-audit AUDIT.json,
+                                         \-\-prepared\-by NAME, \-\-prepared\-for NAME
   repohunter report <file|\->             generate report from JSON (stdin or file) in md/json/html
   repohunter badge \-\-repo PATH \-o badge.svg   static badge for a private README
 
@@ -75,7 +79,7 @@ Something not working:               repohunter doctor
                                          isolate approved tasks and recheck committed changes
   repohunter recheck \-\-repo PATH \-\-plan FILE \-\-pin SHA256 \-o recheck.html
                                          verify and rescan a committed change against a pinned plan
-  repohunter verify\-scope \-\-scope FILE [\-\-base REF] [\-\-head REF] [\-\-scope\-at\-base] [\-\-json]
+  repohunter verify\-scope \-\-scope FILE [\-\-repo PATH] [\-\-base REF] [\-\-head REF] [\-\-scope\-at\-base] [\-\-json]
                                          check a change stayed inside a saved agent scope
 
 .fi
@@ -90,6 +94,8 @@ Something not working:               repohunter doctor
 .nf
   repohunter doctor                      check this machine is set up, and say how to fix what is not
   repohunter help                        this list
+  repohunter <command> \-\-help            the options of one command
+  repohunter \-\-version                   the installed version
   repohunter man [\-\-install | \-\-roff]    the manual; \-\-install makes `man repohunter` work
   hunt ...                               short name for repohunter
 
@@ -97,7 +103,7 @@ Something not working:               repohunter doctor
 .SH TRENDING OPTIONS
 .nf
   \-\-topic, \-t <name>   GitHub topic (e.g., machine\-learning, llm, rag, agents)
-  \-\-language <lang>    Programming language (e.g., python, rust, typescript)
+  \-\-language, \-l <lang>  Programming language (e.g., python, rust, typescript)
   \-\-since <period>     daily, weekly, monthly, yearly (default: monthly)
   \-\-limit <n>          Number of results (default: 20)
   \-\-format <fmt>       markdown, json, html (default: markdown)
