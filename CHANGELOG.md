@@ -5,6 +5,9 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- One-line install for macOS and Linux: `curl -fsSL https://repohunter.dev/install.sh | sh`. It installs with uv, pipx or pip, whichever you have, and installs uv when you have none. It finds Claude Code, Codex, Gemini CLI, Cursor and VS Code, connects the ones you say yes to, runs `repohunter doctor`, and offers a first check on your checkout or a repo you name. `--yes`, `--method`, `--connect`, `--try` and `--dry-run` make it scriptable.
+
 ## [0.13.1] - 2026-12-23
 
 ### Added

@@ -12,3 +12,6 @@
   Cache-Control: no-store, no-transform
 /scan-worker.js
   Content-Security-Policy: default-src 'none'; connect-src https://api.github.com
+/install.sh
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=300, no-transform

@@ -66,6 +66,11 @@
   </div>
   <section>
     <h2>Every way to install</h2>
+    <div class="way" id="one-line"><div><h3>One line</h3><p>macOS and Linux. It looks at what you already have and installs with <code>uv</code>, <code>pipx</code> or <code>pip</code>; with none of them it installs <a href="https://docs.astral.sh/uv/">uv</a> first. Then it finds Claude Code, Codex, Gemini CLI, Cursor and VS Code, offers to connect the ones it found, and offers to run a first check on the checkout you are in or a repo you name. No sudo. It asks before each choice and connects nothing unless you say yes. On Windows, use <code>uv tool install repohunter</code>.</p>
+      <a class="more" href="/install.sh">Read the script first</a></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>curl -fsSL https://repohunter.dev/install.sh | sh</pre></div></div>
+    <div class="way"><div><h3>One line, no questions</h3><p>For scripts and CI. Pick the installer, name the agents to connect, and run a first check, all up front. <code>--dry-run</code> prints the commands and runs none.</p></div>
+      <div class="codeblock"><div class="cb-bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>curl -fsSL https://repohunter.dev/install.sh | sh -s -- --yes --method uv --connect claude --try .</pre></div></div>
     <div class="way"><div><h3>Claude Code plugin</h3><p>The MCP server plus the skill that tells your agent when to use it. Paste into Claude Code.</p></div>
       <div class="codeblock"><div class="cb-bar"><span>Claude Code</span><button class="copy" type="button">Copy</button></div><pre>/plugin marketplace add bgorzelic/repohunter&#10;/plugin install repohunter</pre></div></div>
     <div class="way"><div><h3>Any MCP client</h3><p>Claude Desktop, Windsurf, Zed, Cline and others: add this to the client's MCP config.</p>

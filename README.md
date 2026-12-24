@@ -181,6 +181,31 @@ Add `--full` to read every eligible top-level document, script, manifest, README
 
 The scanner counts one finding per rule and severity per file. High adds 40 points, medium 15 and low 5. Both totals stop at 100. The original `risk` counts every finding. The grouped `distinct_risk` counts each group once. Four matching medium installation examples score 60 raw and 15 grouped. Severity still follows the highest finding. Grouping compares simple standalone HTTPS installer commands in documentation and shell usage comments, treating GitHub raw branch spellings with and without `refs/heads/` alike. It neither fetches nor executes the referenced installer and cannot establish identical content or safety.
 
+**One line, macOS and Linux:**
+
+```bash
+curl -fsSL https://repohunter.dev/install.sh | sh
+```
+
+It looks at what you already have and installs with `uv`, `pipx` or `pip`; with none of them it
+installs [uv](https://docs.astral.sh/uv/) first. Then it finds Claude Code, Codex, Gemini CLI,
+Cursor and VS Code, offers to connect the ones it found, and offers to run a first check on the
+checkout you are in or a repo you name. No sudo. It asks before each choice and connects nothing
+unless you say yes. Read it first: [`site/install.sh`](site/install.sh).
+
+The same script straight from this repo, and with every choice made up front:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bgorzelic/repohunter/main/site/install.sh | sh
+```
+
+```bash
+curl -fsSL https://repohunter.dev/install.sh | sh -s -- --yes --method uv --connect claude --try .
+```
+
+`--method uv|pipx|pip`, `--version X.Y.Z`, `--connect claude,codex,gemini` (or `all`),
+`--try owner/repo` (or `.`), `--yes` to ask nothing, `--dry-run` to print the commands and run none.
+
 **To keep using it — install it properly:**
 
 ```bash

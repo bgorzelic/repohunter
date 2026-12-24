@@ -347,6 +347,77 @@ console.log(await response.text());
         self.assertEqual(report["verdict"], published[2], "Published verdict drifted")
 
 
+class OneLineInstaller(unittest.TestCase):
+    """site/install.sh is piped into a shell by strangers, so it stays small and predictable."""
+
+    def setUp(self):
+        self.root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
+        with open(os.path.join(self.root, "install.sh"), encoding="utf-8") as f:
+            self.script = f.read()
+
+    def test_parses_as_posix_sh(self):
+        done = subprocess.run(["sh", "-n", os.path.join(self.root, "install.sh")], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_runs_nothing_until_the_whole_file_arrived(self):
+        self.assertTrue(self.script.rstrip().endswith('main "$@"'))
+
+    def _run(self, *args, **env):
+        base = {k: v for k, v in os.environ.items() if not k.startswith("REPOHUNTER_")}
+        return subprocess.run(["sh", os.path.join(self.root, "install.sh"), *args], capture_output=True,
+                              text=True, stdin=subprocess.DEVNULL, env=dict(base, **env))
+
+    def test_reaches_only_known_hosts_and_asks_for_no_privileges(self):
+        hosts = set(re.findall(r"https?://([^/\s\"')]+)", self.script))
+        self.assertEqual(hosts, {"repohunter.dev", "docs.astral.sh", "astral.sh", "github.com",
+                                 "raw.githubusercontent.com"})
+        self.assertNotIn("sudo ", self.script.replace("no sudo", ""))
+        self.assertNotRegex(self.script, r"\brm\s+-")
+        self.assertNotIn("eval ", self.script)
+
+    def test_pins_no_release_so_it_never_goes_stale(self):
+        self.assertNotRegex(self.script, r"repohunter==\d")
+
+    def test_dry_run_prints_the_commands_and_runs_none(self):
+        done = self._run("--dry-run", "--method", "uv", "--version", "0.13.1")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("$ uv tool install --upgrade repohunter==0.13.1", done.stdout)
+        self.assertIn("First things to try", done.stdout)
+
+    def test_with_no_terminal_it_connects_no_agent_unless_told(self):
+        done = self._run("--dry-run", "--method", "uv")
+        self.assertNotIn("Connecting", done.stdout)
+        told = self._run("--dry-run", "--method", "uv", REPOHUNTER_CONNECT="all")
+        self.assertEqual(told.returncode, 0, told.stderr)
+
+    def test_bad_input_stops_before_anything_runs(self):
+        for args in (["--method", "brew"], ["--frob"], ["--version", "latest; rm"], ["--method"]):
+            done = self._run(*args)
+            self.assertEqual(done.returncode, 1, args)
+            self.assertNotIn("$ ", done.stdout)
+
+    def test_a_first_run_target_that_is_not_a_repo_is_skipped(self):
+        done = self._run("--dry-run", "--method", "uv", "--try", "x; touch /tmp/pwned")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("is not owner/repo", done.stdout)
+        good = self._run("--dry-run", "--method", "uv", "--try", "fastapi/fastapi")
+        self.assertRegex(good.stdout, r"\$ \S*repohunter fastapi/fastapi")
+
+    def test_help_lists_every_option_the_script_reads(self):
+        text = self._run("--help").stdout
+        for flag in set(re.findall(r"^\s+(--[a-z-]+)[)|=]", self.script, re.M)) - {"--help"}:
+            self.assertIn(flag, text)
+
+    def test_install_page_and_readme_show_the_same_command(self):
+        command = "curl -fsSL https://repohunter.dev/install.sh | sh"
+        with open(os.path.join(self.root, "install.html"), encoding="utf-8") as f:
+            self.assertIn(command, f.read())
+        with open(os.path.join(self.root, "..", "README.md"), encoding="utf-8") as f:
+            self.assertIn(command, f.read())
+        with open(os.path.join(self.root, "_headers"), encoding="utf-8") as f:
+            self.assertIn("/install.sh\n  Content-Type: text/plain", f.read())
+
+
 class PinnedInstallCommandsSurviveCloudflare(unittest.TestCase):
     """Cloudflare's email obfuscation reads `repohunter@v0.13.1` as an address and replaces it
     with a link that only JavaScript restores. Agents, crawlers and curl then see a broken
