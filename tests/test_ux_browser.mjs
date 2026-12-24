@@ -46,6 +46,7 @@ test('the map starts above the fold on a laptop screen and the header stays comp
       assert.equal(layout.sideScroll, false);
       assert.ok((await page.locator('#scope-warning').innerText()).length > 20, 'warning text stays readable');
       // Option help is one line that follows focus, and the descriptions stay wired for assistive tech.
+      await page.click('#map-options > summary'); // file and colour settings start closed
       await page.locator('#role').focus();
       assert.equal(await page.locator('#control-hint').innerText(),
         await page.locator('#role-help').evaluate(el => el.textContent));
@@ -139,6 +140,7 @@ test('improvement decisions and AI tasks follow the selected file and snapshot',
         await page.click(selector);
         return readFile(await (await pending).path(), 'utf8');
       };
+      await page.click('#more-menu > summary'); // Improvements sits in the header's More menu
       await page.click('#review-open');
       const first = await page.innerText('#review-path');
       assert.ok(first);
@@ -161,6 +163,7 @@ test('improvement decisions and AI tasks follow the selected file and snapshot',
       await page.locator('.dd-item button').first().click();
       assert.equal(await selectedId(page), first);
       await page.reload();
+      await page.click('#more-menu > summary'); // Improvements sits in the header's More menu
       await page.click('#review-open');
       assert.match(await page.innerText('#review-count'), /1 planned/);
       await page.click('#plan-defer');
@@ -273,7 +276,7 @@ test('the homepage and public explorer start with a usable release diff',
       await page.locator('#compare-file').setInputFiles(resolve('site/explorer/api/map.json'));
       await page.getByText('0 differences', {exact: true}).waitFor();
       resume();
-      await page.locator('#review-open:enabled').waitFor();
+      await page.locator('#review-open:enabled').waitFor({state: 'attached'}); // inside the closed More menu
       assert.equal(await page.locator('#compare-count').innerText(), '0 differences');
       assert.ok(await page.locator('#release-diff').isHidden());
       assert.deepEqual(errors, []);

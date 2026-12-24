@@ -23,6 +23,10 @@ All notable changes to RepoHunter are documented here. Format follows
 - Test results carry `self_reported: true`, and the control panel labels them as self-reported by the repo's test process. The process that reports the count also runs the repo's code, which can forge a pass. Separating the two is not done yet.
 - Test runs are split into a supervisor and a worker. The supervisor never imports the checkout: it reads the committed test files to list the tests unittest must run, and a run passes only if every listed test reports ok. Listed tests that never report, or a suite with no test classes it can confirm from source (for example, classes built on a base imported from another module), leave the run incomplete rather than failed. Hiding a failing test through `load_tests`, deleting it at import or patching the loader no longer yields a pass, and neither does writing a fake count to the result pipe. Results remain self-reported: the worker runs the repo's code, which can still write the expected per-test results itself.
 
+### Changed
+- Explorer: the map comes first. Workbench, Improvements and Export evidence move into a **More** menu, file and color settings start closed, and snapshot notes sit below the map.
+- Explorer: **Orbit** turns the map steadily until stopped, a released drag glides to a stop, and reduced motion gets a single **Turn** step.
+
 ## [0.13.1] - 2026-12-23
 
 ### Added

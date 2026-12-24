@@ -88,6 +88,7 @@ test(
       console.log("Fixture", dir);
       await page.goto(pathToFileURL(join(dir, "before.html")).href);
       await page.click("#dd-back");
+      await page.click("#more-menu > summary");
       await page.click("#review-open");
       await page.fill("#review-filter", "pricing.py");
       await page.click("#suggestions button");

@@ -31,9 +31,14 @@
       <span class="product-name">Repository anatomy</span>
       <a class="local" href="?cycle=demo" id="cycle-demo">Try a rescan</a>
       <button id="diligence-open" class="review-primary" disabled>Due diligence</button>
-      <button id="work-open" disabled aria-controls="workbench" aria-expanded="false">Workbench</button>
-      <button id="review-open" disabled>Improvements</button>
-      <button id="download" disabled>Export evidence</button>
+      <details id="more-menu" class="more-menu">
+        <summary>More</summary>
+        <div class="more-list">
+          <button id="work-open" disabled aria-controls="workbench" aria-expanded="false">Workbench</button>
+          <button id="review-open" disabled>Improvements</button>
+          <button id="download" disabled>Export evidence</button>
+        </div>
+      </details>
     </header>
     <dialog id="buyer-dialog" aria-labelledby="buyer-title">
       <div class="buyer-layout">
@@ -159,41 +164,12 @@
       </section>
       <section class="intro" aria-labelledby="title">
         <div>
-          <h1 id="title">Explore the visual diff.</h1>
+          <h1 id="title">A map of RepoHunter's own code.</h1>
           <p id="subtitle">
-            Select a file to trace its connections, or step through the changes.
+            Each building is a file. Taller means more code. Coloured buildings changed between two releases.
           </p>
         </div>
-        <div class="snapshot">
-          <span id="repo-name">Loading repository…</span
-          ><code id="revision">Reading Git snapshot</code
-          ><span id="snapshot-state"></span>
-        </div>
       </section>
-      <section id="release-diff" aria-label="Release comparison" hidden>
-        <strong>v0.7.0 → v0.8.0</strong>
-        <span class="release-counts">
-          <span id="added-count"></span>
-          <span id="changed-count"></span>
-          <span id="removed-count"></span>
-        </span>
-        <button type="button" id="next-change">Next change →</button>
-      </section>
-      <div class="status-bar">
-        <p id="scope-warning" class="scope-warning" role="status">
-          Checking language support and analysis limits…
-        </p>
-        <details id="gaps" class="gaps">
-          <summary id="gap-summary">Inspect gaps</summary>
-          <p>
-            Reasons describe indexed scope rules, not a security scan.
-            Gitignored files are not enumerated. This drawer cannot broaden
-            access or include files automatically.
-          </p>
-          <div id="gap-list"></div>
-        </details>
-      </div>
-      <div id="role-summary" class="role-summary" aria-label="Files by role"></div>
       <div class="toolbar" aria-label="Explorer controls">
         <label class="search"
           >Find a file
@@ -210,7 +186,7 @@
         <button id="tour" aria-controls="tour-panel" aria-expanded="false" disabled>
           Explain this map
         </button>
-        <details id="map-options" class="toolbar-more" open>
+        <details id="map-options" class="toolbar-more">
           <summary>More options · files, colors and lines</summary>
           <div class="secondary-controls">
             <label
@@ -254,6 +230,7 @@
           </div>
         </details>
       </div>
+      <div id="role-summary" class="role-summary" aria-label="Files by role"></div>
       <section id="tour-panel" class="tour-panel" hidden aria-label="Map explanation">
         <div>
           <h2 id="tour-title" tabindex="-1"></h2>
@@ -263,10 +240,6 @@
         <button id="tour-next">Next</button>
         <button id="tour-close">Close guide</button>
       </section>
-      <p id="lens-status" class="lens-status" role="status">
-        Colors show groups of files, not a code-quality rating.
-      </p>
-      <a id="diff-link" href="#compare-results" hidden>Review file and test changes ↓</a>
       <div class="workspace">
         <section class="viewport" aria-label="Interactive repository map">
           <div class="map-caption">
@@ -281,7 +254,8 @@
           ></canvas>
           <div class="map-tools" aria-label="Camera controls">
             <button id="zoom-in" aria-label="Zoom in">+</button
-            ><button id="zoom-out" aria-label="Zoom out">−</button>
+            ><button id="zoom-out" aria-label="Zoom out">−</button
+            ><button id="orbit-toggle" type="button" aria-pressed="false">Orbit</button>
           </div>
           <div class="map-bottom">
             <span>Drag to orbit · scroll to zoom · [ ] step through files · double-click for blast radius</span
@@ -314,6 +288,38 @@
             ></textarea>
           </div>
         </aside>
+      </div>
+      <p id="lens-status" class="lens-status" role="status">
+        Colors show groups of files, not a code-quality rating.
+      </p>
+      <section id="release-diff" aria-label="Release comparison" hidden>
+        <strong>v0.7.0 → v0.8.0</strong>
+        <span class="release-counts">
+          <span id="added-count"></span>
+          <span id="changed-count"></span>
+          <span id="removed-count"></span>
+        </span>
+        <button type="button" id="next-change">Next change →</button>
+      </section>
+      <a id="diff-link" href="#compare-results" hidden>Review file and test changes ↓</a>
+      <div class="status-bar">
+        <p id="scope-warning" class="scope-warning" role="status">
+          Checking language support and analysis limits…
+        </p>
+        <details id="gaps" class="gaps">
+          <summary id="gap-summary">Inspect gaps</summary>
+          <p>
+            Reasons describe indexed scope rules, not a security scan.
+            Gitignored files are not enumerated. This drawer cannot broaden
+            access or include files automatically.
+          </p>
+          <div id="gap-list"></div>
+        </details>
+      </div>
+      <div class="snapshot">
+        <span id="repo-name">Loading repository…</span
+        ><code id="revision">Reading Git snapshot</code
+        ><span id="snapshot-state"></span>
       </div>
       <section id="investigation" class="review" aria-label="Investigation report" hidden></section>
       <section id="improvements" data-public-source="bgorzelic/repohunter" class="review" aria-labelledby="review-title" hidden>

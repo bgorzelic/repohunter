@@ -67,7 +67,7 @@ compilers are unavailable in this mode. Use a full local checkout for history an
 
 ## Compare snapshots
 
-Choose **Export evidence** in the full explorer. After a change, restart the explorer and choose
+Choose **More** → **Export evidence** in the full explorer. After a change, restart the explorer and choose
 the earlier JSON under **Compare snapshots or repositories**. The comparison runs in the browser
 and accepts map v1 exports up to 50 MB. Select an added or changed path to inspect the open file.
 Paths match by name and bytes by SHA-256. A rename can appear as a removal and an addition.
@@ -190,12 +190,16 @@ analysis display “Not analyzed” in the import-based sorts.
   and a **Focus 1-hop neighborhood** toggle that shows only the selection and its direct neighbors.
   Filters still apply on top; following a connection out of the neighborhood re-centers it.
   Git XY and the source fingerprint sit below the connections, and the Agent Scope / Worktree Brief
-  buttons sit under the inspector. The header is one compact bar with the partial-map warning and
-  **Inspect gaps**; option explanations appear on hover or focus.
+  buttons sit under the inspector. The map comes first on the page: the header holds
+  **Due diligence** and a **More** menu (Workbench, Improvements, Export evidence), and the
+  partial-map warning, **Inspect gaps** and snapshot details sit below the map. File, color and
+  line settings start closed under **More options**; option explanations appear on hover or focus.
 - The MCP module contains its own scoring functions; the graph does not invent an import from it
   to the CLI. The walkthrough describes source inspection, not a recorded execution of RepoHunter.
 
-Drag to orbit, scroll or use the buttons to zoom, and reset the camera at any time. Keyboard arrows
+Drag to orbit, scroll or use the buttons to zoom, and reset the camera at any time. A released drag
+glides to a stop. **Orbit** turns the map steadily until you choose **Stop** or touch the map; with
+reduced motion it becomes **Turn** and makes one step. Keyboard arrows
 orbit, plus/minus zoom, and Home resets when the canvas is focused. `[` and `]` step through the visible files (wrapping), and `B`
 or a double-click on a building toggles the Blast radius view for it. Flat map is an axis-aligned x/z
 orthographic projection, ignores height and cannot be rotated. Districts grow with their file counts;
@@ -273,8 +277,8 @@ The brief does not create a branch/worktree or execute anything. Revalidate HEAD
 file hashes before acting; review aliases, dynamic imports and unsupported wiring separately. Clipboard
 failure leaves a visible textarea for manual copying. Paths and identifiers can themselves be sensitive.
 
-On mobile, Search and the 3-D / Flat switch stay outside the collapsible **Map options · lenses and
-connections** section. Open that section for role filters, lenses, connections and additional controls.
+Search and the 3-D / Flat switch stay outside the collapsible **More options · files, colors and
+lines** section. Open that section for role filters, lenses, connections and additional controls.
 The language/evidence warning remains visible. Zoom controls use at least 44px targets and sit below
 the caption. Scope and brief buttons sit side-by-side in the inspector.
 
@@ -574,21 +578,21 @@ The [hosted example](https://repohunter.dev/explorer/?workbench=demo) uses fixed
 
 Keep the original checkout clean and unchanged, with the same parser and scanner. The watcher samples each task branch about every five seconds. It checks visible clean commits against the approved base and writes a private HTML report in the task folder for an accepted revision. A rejected branch can be corrected independently. Stop with Ctrl+C. Omit both mode flags for a single observation. This compares the net diff and can miss intermediate or reverted changes. Existing HTML files are preserved without verifying their contents.
 
-Run your own tests on the exact changed revision. In its report, save a private review receipt. **Workbench → Review history** opens up to 100 distinct local receipt files, 64 KiB each. Reloading clears the list. Current means the reported revision, analyzer and selected metrics match the map. Historical means the path exists at a different reported revision. Neither establishes ancestry, authenticates a test run or proves the code is fixed. Missing results, lost test links and persistent findings need follow-up. Review the combined diff and run integration tests before separately approving any merge or release.
+Run your own tests on the exact changed revision. In its report, save a private review receipt. **More → Workbench → Review history** opens up to 100 distinct local receipt files, 64 KiB each. Reloading clears the list. Current means the reported revision, analyzer and selected metrics match the map. Historical means the path exists at a different reported revision. Neither establishes ancestry, authenticates a test run or proves the code is fixed. Missing results, lost test links and persistent findings need follow-up. Review the combined diff and run integration tests before separately approving any merge or release.
 
 ## Run an improvement cycle
 
 [Try the synthetic checkout](https://repohunter.dev/explorer/?cycle=demo). The discount test failed at exactly $100. A one-file change fixed that case. The test still reaches pricing through checkout, so the direct test count stays at zero.
 
 1. Install RepoHunter 0.13.1. In a clean, authorized Git checkout run `repohunter diligence --repo . -o ../baseline.html`. Keep the same scanner and TypeScript parser throughout.
-2. Open the offline report. Choose **Back to map** → **Improvements**, select a finding and open **Start an improvement cycle**. For another file use **AI task** in the inspector. Inspect the allowed paths before approving. The plan contains mapped filenames and evidence hashes. Keep it private one directory above the checkout. Save the displayed command separately, before editing. Its SHA-256 pin detects edits to those exact bytes. It cannot authenticate the author or protect a replaced command.
+2. Open the offline report. Choose **Back to map** → **More** → **Improvements**, select a finding and open **Start an improvement cycle**. For another file use **AI task** in the inspector. Inspect the allowed paths before approving. The plan contains mapped filenames and evidence hashes. Keep it private one directory above the checkout. Save the displayed command separately, before editing. Its SHA-256 pin detects edits to those exact bytes. It cannot authenticate the author or protect a replaced command.
 3. Make a change yourself or use **Prepare AI task** for a manual handoff. Review anything you share. The selected file and its original direct test files are the only editable paths. No code or task is sent automatically.
 4. Commit, run relevant tests yourself on that commit, then run the saved command, for example `repohunter recheck --repo . --plan ../repohunter-cycle.json --pin ORIGINAL_SHA256 -o ../recheck.html`. Use a new output name. The scope check compares the net difference between the two commits. It cannot detect an intermediate edit that was reverted. The rescan needs history back to the baseline and a clean descendant. Renames, changes to the mapped file set, missing evidence, parser failures and increased exclusions or unresolved imports require investigation and a fresh plan. Existing unresolved imports can hide links.
 5. Open the new HTML. Check the committed change boundary, original static signal and actual behavior separately. A disappearing link may mean a lost test. Record a pass or failure only with a test name or run ID you checked at the displayed commit. The optional private receipt records your observation. RepoHunter does not run tests, verify the reference or certify a fix. Treat editable reports as trusted only when you control their origin. Start again from the new map when ready.
 
 ## Improvements and AI assignments
 
-1. Open **Improvements** in the header. Search by file or topic. Each suggestion explains a
+1. Open **More** → **Improvements** in the header. Search by file or topic. Each suggestion explains a
    possible impact, the evidence behind it, a next step and an acceptance check.
    For a file with no direct test import, a possible indirect test can appear as test → caller → file.
    This is one deterministic lead from two observed value imports. The viewer ignores mock overrides,

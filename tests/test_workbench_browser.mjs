@@ -88,6 +88,7 @@ test(
       console.log("Fixture", dir);
       await p.goto(pathToFileURL(join(dir, "before.html")).href);
       await p.click("#dd-back");
+      await p.click("#more-menu > summary");
       await el("#work-open").press("Enter");
       assert.equal(
         await el("#work-title").evaluate((e) => e === document.activeElement),
@@ -170,6 +171,7 @@ test(
       await p.goto(pathToFileURL(report).href);
       await p.click("#cycle-result summary");
       const receipt = await save("#cycle-export");
+      await p.click("#more-menu > summary");
       await p.click("#work-open");
       await p.click("#work-history summary");
       await p.setInputFiles("#work-files", receipt);

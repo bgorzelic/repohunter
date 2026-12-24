@@ -43,6 +43,7 @@ test('guide explains the loaded repo, stays visible and restores the user contex
       assert.equal(await page.locator('#tour-panel').isVisible(), false, 'guide must finish');
       assert.deepEqual(await page.evaluate(() => ({selected, filter, role, lens})), before);
       assert.equal(await page.locator('#tour').evaluate(el => el === document.activeElement), true);
+      await page.click('#map-options > summary'); // file and colour settings start closed
       for (const id of ['role', 'lens', 'connections', 'large-untested']) {
         const help = await page.locator('#' + id).getAttribute('aria-describedby');
         assert.ok(help, id + ' needs a linked explanation');
@@ -53,8 +54,8 @@ test('guide explains the loaded repo, stays visible and restores the user contex
       assert.ok(Math.max(...controls) - Math.min(...controls) < 4,
         'desktop controls must share a row, not leave a large blank column');
       assert.equal(await page.locator('#technical-evidence').getAttribute('open'), null);
+      await page.click('#map-options > summary');
       await page.setViewportSize({width: 390, height: 844});
-      await page.waitForFunction(() => !document.querySelector('#map-options').open); // media-query handler is async
       assert.equal(await page.locator('#map-options').getAttribute('open'), null);
       assert.ok(await page.locator('#tour').isVisible(), 'guide must be available outside collapsed options');
       await page.locator('#tour').click();

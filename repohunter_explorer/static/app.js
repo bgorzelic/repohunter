@@ -1175,7 +1175,30 @@ function tour(direction = 1) {
   $("tour-panel").scrollIntoView({block: "nearest", behavior: "instant"});
 }
 
+// A released drag keeps turning and slows to a stop. Off under reduced motion.
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let glide = null,
+  turnRate = 0,
+  lastDrag = 0;
+function stopGlide() {
+  cancelAnimationFrame(glide);
+  glide = null;
+  turnRate = 0;
+}
+function startGlide() {
+  let last = performance.now();
+  function step(time) {
+    const dt = Math.min(64, time - last);
+    last = time;
+    yaw += turnRate * dt;
+    turnRate *= Math.exp(-dt / 320);
+    draw();
+    glide = Math.abs(turnRate) > 0.00005 ? requestAnimationFrame(step) : null;
+  }
+  glide = requestAnimationFrame(step);
+}
 canvas.addEventListener("pointerdown", (e) => {
+  stopGlide();
   pointer = { x: e.clientX, y: e.clientY };
   dragged = false;
   canvas.setPointerCapture(e.pointerId);
@@ -1183,10 +1206,13 @@ canvas.addEventListener("pointerdown", (e) => {
 canvas.addEventListener("pointermove", (e) => {
   if (!pointer) return;
   const dx = e.clientX - pointer.x,
-    dy = e.clientY - pointer.y;
+    dy = e.clientY - pointer.y,
+    now = performance.now();
   if (Math.abs(dx) + Math.abs(dy) > 2) dragged = true;
   if (!flat) yaw += dx * 0.007;
   if (!flat) pitch = Math.max(0.3, Math.min(1.45, pitch + dy * 0.005));
+  turnRate = Math.max(-0.012, Math.min(0.012, (dx * 0.007) / Math.max(8, now - lastDrag)));
+  lastDrag = now;
   pointer = { x: e.clientX, y: e.clientY };
   draw();
 });
@@ -1200,7 +1226,11 @@ function hitAt(e) {
 }
 canvas.addEventListener("pointerup", (e) => {
   pointer = null;
-  if (dragged) return;
+  if (dragged) {
+    const coasting = performance.now() - lastDrag < 80 && Math.abs(turnRate) > 0.0004;
+    if (coasting && !flat && !reducedMotion.matches) startGlide();
+    return;
+  }
   const hit = hitAt(e);
   if (hit) selectFile(hit.node.id);
 });
@@ -1295,12 +1325,21 @@ root.querySelectorAll(".secondary-controls label").forEach((label) => {
   label.addEventListener("mouseenter", show);
   label.addEventListener("mouseleave", () => (controlHint.textContent = defaultHint));
 });
-const mobileControls = window.matchMedia("(max-width: 700px)");
-function adaptControls() {
-  $("map-options").open = !mobileControls.matches;
+// The header menu closes after a choice, on Escape and on a click elsewhere.
+const moreMenu = $("more-menu");
+if (moreMenu) {
+  moreMenu.addEventListener("click", (e) => {
+    if (e.target.closest("button")) moreMenu.open = false;
+  });
+  moreMenu.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !moreMenu.open) return;
+    moreMenu.open = false;
+    moreMenu.querySelector("summary").focus();
+  });
+  document.addEventListener("click", (e) => {
+    if (!moreMenu.contains(e.target)) moreMenu.open = false;
+  });
 }
-mobileControls.addEventListener("change", adaptControls);
-adaptControls();
 async function copyScope(brief = false) {
   const scope = graph.agent_scopes?.[selected];
   if (!scope) return;
@@ -1775,38 +1814,56 @@ async function readComparison(file) {
 }
 $("compare-clear").onclick = () => clearComparison();
 
-// A short, user-initiated orbit of the same file geometry used by the full viewer.
+// A user-started orbit of the same file geometry used by the full viewer. It turns at a steady
+// rate until stopped, and stops when the map is touched. Under reduced motion it turns one step.
 function setupOrbit() {
-  const button = $("orbit");
-  if (!button) return;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let frame;
+  if (preview) $("orbit-toggle")?.remove(); // the landing preview has its own button
+  const buttons = [$("orbit"), $("orbit-toggle")].filter(Boolean);
+  if (!buttons.length) return;
+  const rate = (2 * Math.PI) / 45000; // one turn in 45 seconds
+  let frame = null,
+    last = 0,
+    onScreen = true;
+  function label(on) {
+    for (const button of buttons) {
+      const long = button.id === "orbit";
+      button.textContent = on ? (long ? "Stop orbit" : "Stop")
+        : reducedMotion.matches ? (long ? "Turn map" : "Turn") : long ? "Orbit map" : "Orbit";
+      button.setAttribute("aria-pressed", String(on));
+    }
+  }
   function stop() {
     cancelAnimationFrame(frame);
     frame = null;
-    button.textContent = reduced.matches ? "Turn map" : "Orbit map";
+    label(false);
   }
-  stop();
-  reduced.addEventListener("change", stop);
-  for (const event of ["pointerdown", "wheel", "keydown"]) canvas.addEventListener(event, stop);
-  button.onclick = () => {
-    if (frame != null) return stop();
-    if (reduced.matches) {
-      yaw += Math.PI / 6;
+  function turn(time) {
+    const dt = Math.min(64, time - last);
+    last = time;
+    if (onScreen && !document.hidden && !flat) {
+      yaw += rate * dt;
       draw();
-      return;
-    }
-    const start = performance.now(), from = yaw;
-    button.textContent = "Stop orbit";
-    function turn(time) {
-      const t = Math.min(1, Math.max(0, (time - start) / 8000));
-      yaw = from + Math.PI * (1 - Math.cos(Math.PI * t));
-      draw();
-      if (t < 1) frame = requestAnimationFrame(turn);
-      else stop();
     }
     frame = requestAnimationFrame(turn);
-  };
+  }
+  stop();
+  reducedMotion.addEventListener("change", stop);
+  for (const event of ["pointerdown", "wheel", "keydown"]) canvas.addEventListener(event, stop);
+  new IntersectionObserver(([entry]) => (onScreen = entry.isIntersecting)).observe(canvas);
+  for (const button of buttons)
+    button.onclick = () => {
+      if (frame != null) return stop();
+      if (flat) return;
+      stopGlide();
+      if (reducedMotion.matches) {
+        yaw += Math.PI / 6;
+        draw();
+        return;
+      }
+      last = performance.now();
+      label(true);
+      frame = requestAnimationFrame(turn);
+    };
 }
 
 async function boot() {
@@ -1974,10 +2031,8 @@ async function boot() {
       }
       if (location.hash === "#improvements") report.open();
     }
-    if (preview && ctx) {
-      setupOrbit();
-      preview.host.dispatchEvent(new Event("map-ready"));
-    }
+    if (ctx) setupOrbit();
+    if (preview && ctx) preview.host.dispatchEvent(new Event("map-ready"));
     new ResizeObserver(resize).observe(canvas);
     resize();
     if (!ctx) {
