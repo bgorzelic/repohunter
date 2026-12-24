@@ -1,7 +1,7 @@
 # Repository anatomy: the local 3-D explorer
 
 Owner: Brian Gorzelic / bgorzelic. [Public demo](https://repohunter.dev/explorer/).
-Release guide for v0.13.0, 2026-12-22. Requires Python 3.9+, Git, and a browser with Canvas 2D.
+Release guide for v0.13.1, 2026-12-22. Requires Python 3.9+, Git, and a browser with Canvas 2D.
 
 ## Code due diligence
 
@@ -515,7 +515,7 @@ observed incoming import, inspect a test file without claiming coverage, and end
 
 ### Prepare local work
 
-1. Install RepoHunter 0.13.0 and use an authorized clean Git checkout with full history. Run `repohunter diligence --repo . -o ../baseline.html`. Open the file, choose **Back to map**, then **Workbench**. You can also open Workbench from `repohunter explore --repo .`.
+1. Install RepoHunter 0.13.1 and use an authorized clean Git checkout with full history. Run `repohunter diligence --repo . -o ../baseline.html`. Open the file, choose **Back to map**, then **Workbench**. You can also open Workbench from `repohunter explore --repo .`.
 2. Review the ranked findings, defer unsuitable tasks and inspect the permitted paths. **Suggest batch** picks up to four compatible tasks. Shared read-only paths are allowed. Overlapping edits and writes to another task’s read-only evidence are blocked. This checks declared paths only. Interactions through runtime behavior, generated files or unresolved imports can still conflict.
 3. Choose a recipient label and read each assignment. Changing the batch clears approval. Approve preparation and save the private batch one directory above the original checkout. Save the displayed commands separately. Their SHA-256 pin checks the exact batch bytes. It does not establish who approved them. Keep the JSON, which contains paths, hashes and assignment text, under your control.
 4. Run the two commands displayed by the browser from the original checkout. Replace PIN below with the original value. Use a new output directory outside the repository.
@@ -569,7 +569,7 @@ Run your own tests on the exact changed revision. In its report, save a private 
 
 [Try the synthetic checkout](https://repohunter.dev/explorer/?cycle=demo). The discount test failed at exactly $100. A one-file change fixed that case. The test still reaches pricing through checkout, so the direct test count stays at zero.
 
-1. Install RepoHunter 0.13.0. In a clean, authorized Git checkout run `repohunter diligence --repo . -o ../baseline.html`. Keep the same scanner and TypeScript parser throughout.
+1. Install RepoHunter 0.13.1. In a clean, authorized Git checkout run `repohunter diligence --repo . -o ../baseline.html`. Keep the same scanner and TypeScript parser throughout.
 2. Open the offline report. Choose **Back to map** → **More** → **Improvements**, select a finding and open **Start an improvement cycle**. For another file use **AI task** in the inspector. Inspect the allowed paths before approving. The plan contains mapped filenames and evidence hashes. Keep it private one directory above the checkout. Save the displayed command separately, before editing. Its SHA-256 pin detects edits to those exact bytes. It cannot authenticate the author or protect a replaced command.
 3. Make a change yourself or use **Prepare AI task** for a manual handoff. Review anything you share. The selected file and its original direct test files are the only editable paths. No code or task is sent automatically.
 4. Commit, run relevant tests yourself on that commit, then run the saved command, for example `repohunter recheck --repo . --plan ../repohunter-cycle.json --pin ORIGINAL_SHA256 -o ../recheck.html`. Use a new output name. The scope check compares the net difference between the two commits. It cannot detect an intermediate edit that was reverted. The rescan needs history back to the baseline and a clean descendant. Renames, changes to the mapped file set, missing evidence, parser failures and increased exclusions or unresolved imports require investigation and a fresh plan. Existing unresolved imports can hide links.

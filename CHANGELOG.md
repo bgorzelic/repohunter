@@ -5,9 +5,29 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- One-line install for macOS and Linux: `curl -fsSL https://repohunter.dev/install.sh | sh`. It installs with uv, pipx or pip, whichever you have, and installs uv when you have none. It finds Claude Code, Codex, Gemini CLI, Cursor and VS Code, connects the ones you say yes to, runs `repohunter doctor`, and offers a first check on your checkout or a repo you name. `--yes`, `--method`, `--connect`, `--try` and `--dry-run` make it scriptable.
+- The same installer for Windows PowerShell: `irm https://repohunter.dev/install.ps1 | iex`.
+- The site deploys from `main` again: a workflow publishes `site/` to Cloudflare Pages when it changes and after each PyPI release. It refuses to deploy while the pinned version is not on PyPI, then checks the live pages and both installers.
+
 ### Changed
 - Explorer: the map comes first. Workbench, Improvements and Export evidence move into a **More** menu, file and color settings start closed, and snapshot notes sit below the map.
 - Explorer: **Orbit** turns the map steadily until stopped, a released drag glides to a stop, and reduced motion gets a single **Turn** step.
+
+## [0.13.1] - 2026-12-23
+
+### Added
+- `repohunter --version` (also `-V` and `version`) prints the installed version.
+- `repohunter <command> --help` now works on every command.
+- The help and the man page list the remaining `explore`, `diligence`, `investigate` and `verify-scope` options. The man page shows the version.
+- The MCP server answers `ping`.
+
+### Fixed
+- `repohunter refresh` with an empty seed erased every repo already in the store, including plans and approvals. It now keeps them and says so.
+- `repohunter decide <repo> reject` printed `-> evaluated`. It now says the repo was rejected.
+- Site: Cloudflare's email obfuscation replaced the pinned release in the install commands with a protected-email link, so agents, crawlers and anyone without JavaScript saw a broken command. The pinned commands are now marked so Cloudflare leaves them alone.
+- Site: the homepage title now matches its headline.
+- `--help` after `serve`, `refresh`, `evaluate`, `plan`, `decide` or `ingest-video` ran the command with `--help` as its argument. `serve --help` started the server.
 
 ## [0.13.0] - 2026-12-22
 

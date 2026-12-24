@@ -39,7 +39,7 @@ The [comparison guide](docs/explorer.md#visual-differences-between-two-maps) exp
 [Explore a recorded review in 3D](https://repohunter.dev/explorer/#investigation). In an authorized checkout, run
 
 ```sh
-uvx --from repohunter==0.13.0 repohunter investigate --repo . --live -o investigation.html
+uvx --from repohunter==0.13.1 repohunter investigate --repo . --live -o investigation.html
 ```
 
 **[Try the improvement workbench](https://repohunter.dev/explorer/?workbench=demo)** · [Prepare parallel local branches](docs/explorer.md#improvement-workbench)
@@ -57,7 +57,7 @@ Choose **Review findings** and follow a citation to its neighbors. Buyers can in
 [Open the sample report](https://repohunter.dev/explorer/#diligence) or make one for your own Git checkout.
 
 ```sh
-uvx --from repohunter==0.13.0 repohunter diligence --repo . -o review.html
+uvx --from repohunter==0.13.1 repohunter diligence --repo . -o review.html
 ```
 
 Open the file locally. Read the executive brief, jump from an import hotspot into the 3-D map, and prepare a scoped task for a developer. Choose **Buyer brief** to preview selected count ranges, omissions and limitations, then approve a local, script-free download. Open that copy separately to print it. Keep **Private HTML**, the interactive report and its **Print / PDF** view internal because they include identifiers and paths. See [what the report measures](docs/explorer.md#code-due-diligence).
@@ -69,13 +69,13 @@ Open the file locally. Read the executive brief, jump from an import hotspot int
 **Already cloned?** From the root of an authorized checkout run
 
 ```sh
-uvx --from repohunter==0.13.0 repohunter scan --repo . --full
+uvx --from repohunter==0.13.1 repohunter scan --repo . --full
 ```
 
 **Only on GitHub?** [Install RepoHunter Scanner](https://github.com/apps/repohunter-scanner/installations/new) with **Only select repositories**. Replace OWNER/REPO and run in a terminal
 
 ```sh
-uvx --from repohunter==0.13.0 repohunter scan --github-app OWNER/REPO --full
+uvx --from repohunter==0.13.1 repohunter scan --github-app OWNER/REPO --full
 ```
 
 Enter the code from your own terminal at [GitHub device sign-in](https://github.com/login/device). The CLI reads eligible files directly from GitHub. It writes no token or content cache. [See scope, privacy and removal instructions](docs/private-scans.md).
@@ -174,17 +174,52 @@ _(An automated builder that runs the plan and opens the PR for you is on the roa
 **Fastest — no clone, one command:**
 
 ```bash
-uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.0 repohunter scan <owner/repo>
+uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.1 repohunter scan <owner/repo>
 ```
 
 Add `--full` to read every eligible top-level document, script, manifest, README and agent instruction file in the returned tree. Add `--json` for machine-readable evidence. Both modes pin downloads to one commit. Quick mode selects up to eight documents and forty instruction files, reading at most 200,000 characters each. Both modes skip files over 300,000 bytes. Check `complete`, `gaps` and `omitted` for provider limits, unreadable files and missing paths. Full scans can take longer and use additional API quota.
 
 The scanner counts one finding per rule and severity per file. High adds 40 points, medium 15 and low 5. Both totals stop at 100. The original `risk` counts every finding. The grouped `distinct_risk` counts each group once. Four matching medium installation examples score 60 raw and 15 grouped. Severity still follows the highest finding. Grouping compares simple standalone HTTPS installer commands in documentation and shell usage comments, treating GitHub raw branch spellings with and without `refs/heads/` alike. It neither fetches nor executes the referenced installer and cannot establish identical content or safety.
 
+**One line, macOS and Linux:**
+
+```bash
+curl -fsSL https://repohunter.dev/install.sh | sh
+```
+
+**One line, Windows PowerShell:**
+
+```powershell
+irm https://repohunter.dev/install.ps1 | iex
+```
+
+It looks at what you already have and installs with `uv`, `pipx` or `pip`; with none of them it
+installs [uv](https://docs.astral.sh/uv/) first. Then it finds Claude Code, Codex, Gemini CLI,
+Cursor and VS Code, offers to connect the ones it found, and offers to run a first check on the
+checkout you are in or a repo you name. No sudo. It asks before each choice and connects nothing
+unless you say yes. Read them first: [`site/install.sh`](site/install.sh) and
+[`site/install.ps1`](site/install.ps1).
+
+The same script straight from this repo, and with every choice made up front:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bgorzelic/repohunter/main/site/install.sh | sh
+```
+
+```bash
+curl -fsSL https://repohunter.dev/install.sh | sh -s -- --yes --method uv --connect claude --try .
+```
+
+`--method uv|pipx|pip`, `--version X.Y.Z`, `--connect claude,codex,gemini` (or `all`),
+`--try owner/repo` (or `.`), `--yes` to ask nothing, `--dry-run` to print the commands and run none.
+On Windows the same choices are environment variables set before the command:
+`$env:REPOHUNTER_METHOD`, `REPOHUNTER_VERSION`, `REPOHUNTER_CONNECT`, `REPOHUNTER_TRY`,
+`REPOHUNTER_YES` and `REPOHUNTER_DRY_RUN`.
+
 **To keep using it — install it properly:**
 
 ```bash
-uv tool install git+https://github.com/bgorzelic/repohunter@v0.13.0   # or: pipx install git+https://...
+uv tool install git+https://github.com/bgorzelic/repohunter@v0.13.1   # or: pipx install git+https://...
 repohunter profiles                                            # confirm it's on your PATH
 ```
 
@@ -229,15 +264,26 @@ repohunter profiles                   list the project lenses in your config
 repohunter refresh                    re-evaluate everything in your seed list
 repohunter serve                      UI + API on http://127.0.0.1:8130
 repohunter explore                    local 3-D map of the repo you are in (files, imports, authorship)
+repohunter diligence --repo . -o review.html      offline code due diligence report
+repohunter investigate --repo . -o investigation.html   cited review of a checkout
+repohunter badge --repo . -o badge.svg            static badge for a private README
+repohunter guard pip install <name>   check a package name before it installs
+repohunter trending [topic]           recently pushed public repos, by stars
 repohunter verify-scope --scope FILE  check a change stayed inside a saved agent scope
+repohunter doctor                     check this machine is set up
+repohunter man                        the manual
 ```
+
+Private code: `repohunter scan --repo .` reads a checkout offline, and
+`repohunter scan --github-app OWNER/REPO` signs in to GitHub for one run. See
+[Private repositories](#private-repositories).
 
 Add `--profile <name>` to any command to evaluate against a different configured project —
 `config.example.json` ships a few real ones. One install, several lenses, no re-editing
 `config.json` to switch between what you're juggling.
 
 **As an MCP server or Claude Code plugin, instead of the CLI:** see
-[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.0 repohunter-mcp`, or `/plugin install repohunter` in
+[`MCP-INSTALL.md`](MCP-INSTALL.md) — `uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.1 repohunter-mcp`, or `/plugin install repohunter` in
 Claude Code. Same engine, wired into your agent instead of your terminal.
 
 ## Explore any local repository in 3-D
@@ -256,7 +302,7 @@ repohunter explore
 ```
 
 One command: it maps the Git checkout you are in, picks a free local port, and opens your browser.
-Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.0 repohunter explore`.
+Without installing: `uvx --from git+https://github.com/bgorzelic/repohunter@v0.13.1 repohunter explore`.
 Use `--repo PATH` for another checkout and `--no-open` to skip the browser. It serves on loopback only.
 
 For a public repository, run `repohunter explore --github https://github.com/bgorzelic/repohunter`
