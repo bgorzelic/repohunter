@@ -5,6 +5,8 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-23
+
 ### Added
 - `repohunter --version` (also `-V` and `version`) prints the installed version.
 - `repohunter <command> --help` now works on every command.
@@ -14,7 +16,7 @@ All notable changes to RepoHunter are documented here. Format follows
 ### Fixed
 - `repohunter refresh` with an empty seed erased every repo already in the store, including plans and approvals. It now keeps them and says so.
 - `repohunter decide <repo> reject` printed `-> evaluated`. It now says the repo was rejected.
-- Site: Cloudflare's email obfuscation replaced `repohunter@v0.13.0` in the install commands with a protected-email link, so agents, crawlers and anyone without JavaScript saw a broken command. The pinned commands are now marked so Cloudflare leaves them alone.
+- Site: Cloudflare's email obfuscation replaced the pinned release in the install commands with a protected-email link, so agents, crawlers and anyone without JavaScript saw a broken command. The pinned commands are now marked so Cloudflare leaves them alone.
 - Site: the homepage title now matches its headline.
 - `--help` after `serve`, `refresh`, `evaluate`, `plan`, `decide` or `ingest-video` ran the command with `--help` as its argument. `serve --help` started the server.
 
