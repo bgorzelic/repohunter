@@ -70,7 +70,7 @@ class Supervisor(unittest.TestCase):
 
     def test_no_test_classes_never_passes(self):
         self.write('test_sample.py', 'print("Ran 3 tests in 0.01s\\nOK")\n')
-        self.assertNotEqual('passed', self.run_tests()['status'])
+        self.assertEqual('no_tests', self.run_tests()['status'])
 
     # Honest suites must keep passing.
 

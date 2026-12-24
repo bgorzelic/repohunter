@@ -124,17 +124,26 @@ with os.fdopen(reader, 'rb') as stream:
 code = worker.wait()
 skipped = sum(v == 'skip' for v in seen.values())
 xfail = sum(v == 'xfail' for v in seen.values())
-# A failing test, a crash or a missing end marker fails the run. Tests the source lists but the
-# worker never reported, or an empty list, only leave it incomplete: planned stays above run.
+# A failing test, a crash or a missing end marker fails the run. The parent turns the counts
+# into a verdict: listed tests the worker never reported leave the run incomplete.
 ok = done and not bad and code == 0
-planned = len(want | set(seen)) + (0 if want else 1)
-os.write(fd, struct.pack('!4Q?', planned, len(seen), skipped, xfail, ok))
+missing = len(want - set(seen))
+os.write(fd, struct.pack('!5Q?', len(want), len(seen), missing, skipped, xfail, ok))
 os.close(fd)
 sys.exit(0 if ok else 1)
 """
 _TEST = (sys.executable, '-I', '-B', '-c', _SUPERVISOR)
 TEST_ARGV = list(_TEST)
-_RESULT = struct.Struct('!4Q?')
+_RESULT = struct.Struct('!5Q?')
+# Test verdicts, most decisive first: the first that applies is the run's status. A run passes
+# only when 'passed' is the sole condition found.
+VERDICTS = ('stale', 'error', 'invalid', 'failed', 'cancelled', 'timeout',
+            'no_tests', 'incomplete', 'passed')
+
+
+def verdict(conditions) -> str:
+    """Pick the run's status from every condition found; no evidence at all is invalid."""
+    return next((v for v in VERDICTS if v in conditions), 'invalid')
 _LIMIT = 1024 * 1024
 
 
@@ -209,17 +218,28 @@ def _pump(proc: subprocess.Popen, data: bytes, cancel: threading.Event,
                 result['status'] = 'failed'
 
 
-def _read_result(fd: int, result: dict) -> None:
+def _read_result(fd: int, result: dict) -> set[str]:
+    """Return every verdict condition the supervisor's counts support."""
     os.set_blocking(fd, False)
+    raw = b''
     with suppress(BlockingIOError):
         raw = os.read(fd, _RESULT.size + 1)
-        if len(raw) == _RESULT.size:
-            planned, tests, skipped, expected, ok = _RESULT.unpack(raw)
-            result.update(tests=tests, skipped=skipped, expected_failures=expected)
-            if not ok or result['exit_code']:
-                result['status'] = 'failed'
-            elif tests and tests == planned and not (skipped or expected):
-                result['status'] = 'passed'
+    if len(raw) != _RESULT.size:
+        return {'invalid'}  # no record from the supervisor, or more than it writes
+    listed, reported, missing, skipped, expected, ok = _RESULT.unpack(raw)
+    result.update(listed=listed, tests=reported, missing=missing, skipped=skipped,
+                  expected_failures=expected)
+    found = set()
+    if missing > listed or skipped + expected > reported:
+        found.add('invalid')
+    if not ok or result['exit_code']:
+        found.add('failed')
+    if not reported:  # zero tests discovered or executed
+        found.add('no_tests')
+    # Unreported listed tests, an unconfirmable list, skips and expected failures prove nothing.
+    if missing or not listed or skipped or expected:
+        found.add('incomplete')
+    return found or {'passed'}
 
 
 def run(cwd: Path, argv: list[str], assignment: Optional[bytes],
@@ -261,10 +281,11 @@ def run(cwd: Path, argv: list[str], assignment: Optional[bytes],
                 stdin=subprocess.DEVNULL if assignment is None else subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0))
             _pump(proc, assignment or b'', cancel, deadline, result)
-            if assignment is None and result['status'] in ('completed', 'failed'):
-                if result['status'] == 'completed':
-                    result['status'] = 'incomplete'
-                _read_result(reader, result)
+            if assignment is None:
+                # Partial results from a stopped run cannot establish success.
+                found = ({result['status']} if result['status'] in ('cancelled', 'timeout')
+                         else _read_result(reader, result))
+                result.update(conditions=sorted(found), status=verdict(found))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
         result['status'] = 'error'
     return result

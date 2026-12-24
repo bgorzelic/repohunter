@@ -198,6 +198,7 @@ class Panel:
         folder, _, (_, _, _, assignment) = self.jobs[task]
         tests = preview['agent'] == 'Tests'
         result = dict(run, status='error')
+        found = set()  # Tests verdict conditions; execution.verdict picks the status
         try:
             # The approval-time rescan may have taken seconds. Revalidate after it,
             # immediately before starting the process, including ignored test files.
@@ -209,12 +210,14 @@ class Panel:
                 raise Rejected('Checkout or executable changed after approval.')
             result.update(execution.run(folder / 'checkout', preview['argv'],
                                         None if tests else assignment, cancel))
+            found |= set(result.get('conditions') or [result['status']])
             self._original()
             head, after = self._inspect(task, rescan=True)
             if self._inspect(task)[0] != head:
                 raise Rejected('Checkout changed during the final rescan.')
             if tests and head != preview['head']:
                 result['status'] = 'stale'
+                found.add('stale')
             else:
                 result.update(head=head, after=after)
                 if (not tests and result['status'] == 'completed'
@@ -222,21 +225,27 @@ class Panel:
                     result['status'] = 'incomplete'
         except ERRORS:
             result['status'] = 'error'
+            found.add('error')
         finally:
             with self.lock:
                 with self.stop_lock:
                     del self.stops[task, run['id']]
                 if cancel.is_set():
                     result['status'] = 'cancelled'
+                    found.add('cancelled')
+                if tests:
+                    result.update(conditions=sorted(found), status=execution.verdict(found))
                 result['finished'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
                 try:
                     if folder.resolve(strict=True) != folder:
                         raise Rejected('Task directory changed.')
                     bench._private(folder)
                     bench._write(folder / ('run-' + run['id'] + '.json'),
-                                 json.dumps(dict(result, schema='repohunter.run.v1'), indent=2).encode())
+                                 json.dumps(dict(result, schema='repohunter.run.v2'), indent=2).encode())
                 except ERRORS:
-                    result['status'] = 'error'
+                    result['status'] = 'error'  # the record is not durable
+                    if tests:
+                        result['conditions'] = sorted(found | {'error'})
                 self.runs[task] = result
                 del self.workers[task]
 
