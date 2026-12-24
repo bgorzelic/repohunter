@@ -1581,3 +1581,125 @@ button.diff-row:hover, button.diff-row:focus-visible { background: var(--well); 
   #workbench button, #workbench summary { min-height: 44px; }
 }
 @media print { #workbench { display: none; } }
+
+/* Map-first layout: one line says what the picture is, the map follows, notes come after it. */
+.masthead {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+main {
+  padding-top: 16px;
+}
+.intro {
+  margin-bottom: 12px;
+}
+.intro > div:first-child {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  align-items: center;
+}
+.intro > div:first-child > :is(h1, p) {
+  grid-column: 1;
+}
+.intro > div:first-child > button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.intro h1 {
+  font-size: clamp(24px, 2.2vw, 32px);
+  margin-bottom: 6px;
+}
+.intro p {
+  font-size: 15px;
+}
+.toolbar {
+  margin-bottom: 10px;
+}
+.toolbar-more {
+  flex-basis: auto;
+}
+.toolbar-more[open] {
+  flex-basis: 100%;
+}
+.toolbar-more > summary,
+.more-menu > summary {
+  display: block;
+  width: max-content;
+  list-style: none;
+  cursor: pointer;
+  background: #323842;
+  color: var(--text);
+  border: 1px solid #5f697a;
+  border-radius: 8px;
+  padding: 8px 13px;
+  line-height: 1.5;
+}
+.toolbar-more > summary::-webkit-details-marker,
+.more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.toolbar-more > summary:hover,
+.more-menu > summary:hover {
+  background: #414855;
+  border-color: #6e8bab;
+}
+.toolbar-more[open] > summary {
+  margin-bottom: 12px;
+}
+.role-summary {
+  margin: 0 0 10px;
+}
+.more-menu {
+  position: relative;
+}
+.more-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  display: grid;
+  gap: 6px;
+  min-width: 210px;
+  padding: 8px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+.more-list button {
+  width: 100%;
+  text-align: left;
+}
+.map-tools #orbit-toggle {
+  font-size: 14px;
+  padding: 4px 12px;
+}
+.workspace + .lens-status {
+  margin-top: 12px;
+}
+main > .snapshot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-items: start;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+@media (min-width: 1001px) {
+  .workspace {
+    min-height: 0;
+  }
+  .viewport,
+  .inspector {
+    height: clamp(380px, calc(100vh - 290px), 900px);
+    max-height: none;
+  }
+}
+@media print {
+  .more-menu,
+  #orbit-toggle {
+    display: none;
+  }
+}

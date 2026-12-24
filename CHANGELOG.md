@@ -5,6 +5,10 @@ All notable changes to RepoHunter are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- Explorer: the map comes first. Workbench, Improvements and Export evidence move into a **More** menu, file and color settings start closed, and snapshot notes sit below the map.
+- Explorer: **Orbit** turns the map steadily until stopped, a released drag glides to a stop, and reduced motion gets a single **Turn** step.
+
 ## [0.13.0] - 2026-12-22
 
 ### Added

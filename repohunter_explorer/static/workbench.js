@@ -184,7 +184,8 @@ function initWorkbench(map, issues, locate, download, demo, choices) {
   get("close").onclick = () => {
     panel.hidden = true;
     opener.setAttribute("aria-expanded", "false");
-    opener.focus();
+    // The opener sits in the header's More menu, which is closed by now.
+    (opener.closest("details:not([open])")?.querySelector("summary") ?? opener).focus();
   };
   get("filter").oninput = () => showQueue();
   get("suggest").onclick = suggest;
