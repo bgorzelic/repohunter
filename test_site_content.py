@@ -347,6 +347,124 @@ console.log(await response.text());
         self.assertEqual(report["verdict"], published[2], "Published verdict drifted")
 
 
+class OneLineInstaller(unittest.TestCase):
+    """site/install.sh is piped into a shell by strangers, so it stays small and predictable."""
+
+    def setUp(self):
+        self.root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
+        with open(os.path.join(self.root, "install.sh"), encoding="utf-8") as f:
+            self.script = f.read()
+
+    def test_parses_as_posix_sh(self):
+        done = subprocess.run(["sh", "-n", os.path.join(self.root, "install.sh")], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_runs_nothing_until_the_whole_file_arrived(self):
+        self.assertTrue(self.script.rstrip().endswith('main "$@"'))
+
+    def _run(self, *args, **env):
+        base = {k: v for k, v in os.environ.items() if not k.startswith("REPOHUNTER_")}
+        return subprocess.run(["sh", os.path.join(self.root, "install.sh"), *args], capture_output=True,
+                              text=True, stdin=subprocess.DEVNULL, env=dict(base, **env))
+
+    def test_reaches_only_known_hosts_and_asks_for_no_privileges(self):
+        hosts = set(re.findall(r"https?://([^/\s\"')]+)", self.script))
+        self.assertEqual(hosts, {"repohunter.dev", "docs.astral.sh", "astral.sh", "github.com",
+                                 "raw.githubusercontent.com"})
+        self.assertNotIn("sudo ", self.script.replace("no sudo", ""))
+        self.assertNotRegex(self.script, r"\brm\s+-")
+        self.assertNotIn("eval ", self.script)
+
+    def test_pins_no_release_so_it_never_goes_stale(self):
+        self.assertNotRegex(self.script, r"repohunter==\d")
+
+    def test_dry_run_prints_the_commands_and_runs_none(self):
+        done = self._run("--dry-run", "--method", "uv", "--version", "0.13.1")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("$ uv tool install --upgrade repohunter==0.13.1", done.stdout)
+        self.assertIn("First things to try", done.stdout)
+
+    def test_with_no_terminal_it_connects_no_agent_unless_told(self):
+        done = self._run("--dry-run", "--method", "uv")
+        self.assertNotIn("Connecting", done.stdout)
+        told = self._run("--dry-run", "--method", "uv", REPOHUNTER_CONNECT="all")
+        self.assertEqual(told.returncode, 0, told.stderr)
+
+    def test_bad_input_stops_before_anything_runs(self):
+        for args in (["--method", "brew"], ["--frob"], ["--version", "latest; rm"], ["--method"]):
+            done = self._run(*args)
+            self.assertEqual(done.returncode, 1, args)
+            self.assertNotIn("$ ", done.stdout)
+
+    def test_a_first_run_target_that_is_not_a_repo_is_skipped(self):
+        done = self._run("--dry-run", "--method", "uv", "--try", "x; touch /tmp/pwned")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("is not owner/repo", done.stdout)
+        good = self._run("--dry-run", "--method", "uv", "--try", "fastapi/fastapi")
+        self.assertRegex(good.stdout, r"\$ \S*repohunter fastapi/fastapi")
+
+    def test_help_lists_every_option_the_script_reads(self):
+        text = self._run("--help").stdout
+        for flag in set(re.findall(r"^\s+(--[a-z-]+)[)|=]", self.script, re.M)) - {"--help"}:
+            self.assertIn(flag, text)
+
+    def test_install_page_and_readme_show_the_same_command(self):
+        command = "curl -fsSL https://repohunter.dev/install.sh | sh"
+        with open(os.path.join(self.root, "install.html"), encoding="utf-8") as f:
+            self.assertIn(command, f.read())
+        with open(os.path.join(self.root, "..", "README.md"), encoding="utf-8") as f:
+            self.assertIn(command, f.read())
+        with open(os.path.join(self.root, "_headers"), encoding="utf-8") as f:
+            self.assertIn("/install.sh\n  Content-Type: text/plain", f.read())
+
+
+class WindowsInstaller(unittest.TestCase):
+    """site/install.ps1 mirrors install.sh. CI has no PowerShell, so these read the text."""
+
+    def setUp(self):
+        self.root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
+        with open(os.path.join(self.root, "install.ps1"), encoding="utf-8") as f:
+            self.script = f.read()
+        with open(os.path.join(self.root, "install.sh"), encoding="utf-8") as f:
+            self.shell = f.read()
+
+    def test_reaches_the_same_hosts_as_the_shell_installer(self):
+        hosts = lambda text: set(re.findall(r"https?://([^/\s\"')]+)", text))
+        self.assertEqual(hosts(self.script), hosts(self.shell))
+
+    def test_never_closes_the_terminal_it_was_piped_into(self):
+        exits = [line.strip() for line in self.script.splitlines()
+                 if re.search(r"\bexit\b", line) and not line.lstrip().startswith("#")]
+        self.assertEqual(exits, ["if ($MyInvocation.MyCommand.Path) { exit 1 }"])
+
+    def test_runs_on_windows_powershell_5(self):
+        code = "\n".join(line for line in self.script.splitlines() if not line.lstrip().startswith("#"))
+        for newer in ("&&", "||", "??", "?.", " ? "):
+            self.assertNotIn(newer, code, "%r needs PowerShell 7" % newer)
+
+    def test_pins_no_release_and_asks_for_no_privileges(self):
+        self.assertNotRegex(self.script, r"repohunter==\d")
+        for word in ("RunAs", "Set-ExecutionPolicy", "Remove-Item", "Start-Process"):
+            self.assertNotIn(word, self.script)
+
+    def test_offers_the_same_choices_and_commands_as_the_shell_installer(self):
+        for name in ("METHOD", "VERSION", "CONNECT", "TRY", "YES"):
+            self.assertIn("REPOHUNTER_" + name, self.script)
+            self.assertIn("REPOHUNTER_" + name, self.shell)
+        for words in (("mcp", "add", "repohunter"), ("extensions", "install"), ("tool", "install", "--upgrade"),
+                      ("scan", "--repo")):
+            self.assertRegex(self.shell, r"\W+".join(words))
+            self.assertRegex(self.script, r"\W+".join(words))
+
+    def test_install_page_and_readme_show_the_command(self):
+        command = "irm https://repohunter.dev/install.ps1 | iex"
+        for path in (os.path.join(self.root, "install.html"), os.path.join(self.root, "..", "README.md")):
+            with open(path, encoding="utf-8") as f:
+                self.assertIn(command, f.read())
+        with open(os.path.join(self.root, "_headers"), encoding="utf-8") as f:
+            self.assertIn("/install.ps1\n  Content-Type: text/plain", f.read())
+
+
 class PinnedInstallCommandsSurviveCloudflare(unittest.TestCase):
     """Cloudflare's email obfuscation reads `repohunter@v0.13.1` as an address and replaces it
     with a link that only JavaScript restores. Agents, crawlers and curl then see a broken
