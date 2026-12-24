@@ -14,6 +14,15 @@ All notable changes to RepoHunter are documented here. Format follows
 - `evaluate_repo` adds `resource_fit.accelerator` for ML repos: `mac-supported`, `cpu-fallback`, `cuda-required`, `unstated` or `not checked`, with the matched terms as evidence (never surrounding README text, which the repo's author controls). It reads the README's wording (MPS, Apple Silicon, Metal, MLX, Core ML, CPU, CUDA, NVIDIA), skips negated mentions, and never changes the verdict. Hardware notes kept outside the README read as `unstated`.
 - `evaluate_repo` flags ML repos whose README asks for a hosted-API key or names a hosted endpoint on a line that doesn't call it optional: `external-api-default`, informational, never caps. The excerpt names only the matched term (an env var name, "an API key", or a known API host), so no README text or key value is echoed.
 
+### Changed
+- Tests runs follow a verdict contract: stale, error, invalid, failed, cancelled, timeout, no tests, incomplete, passed, in that order of precedence. A suite with no tests now shows **No tests** instead of **Incomplete**, and a run with no supervisor record shows **Invalid**. Cancelling a run in progress gives **Cancelled**; a run that had already finished as **Failed** stays **Failed** if a cancel arrives late. A cancelled run whose checkout can no longer be checked shows **Error**. Run records move to schema `repohunter.run.v2` and list every condition that applied, with listed, reported and missing test counts. Passed results are still self-reported.
+
+### Security
+- The control panel opens through a private redirect file, so its access token no longer appears in the browser's command line, where other local users could read it. The file is deleted on the panel's first authenticated request, or after a minute if that never comes. With `--no-open`, or when no browser opens, the URL is still printed to the terminal.
+- A run is refused while a submodule folder in the task checkout has contents. Git's ignored-file check does not look inside submodules, so their files could reach test discovery unreviewed.
+- Test results carry `self_reported: true`, and the control panel labels them as self-reported by the repo's test process. The process that reports the count also runs the repo's code, which can forge a pass. Separating the two is not done yet.
+- Test runs are split into a supervisor and a worker. The supervisor never imports the checkout: it reads the committed test files to list the tests unittest must run, and a run passes only if every listed test reports ok. Listed tests that never report, or a suite with no test classes it can confirm from source (for example, classes built on a base imported from another module), leave the run incomplete rather than failed. Hiding a failing test through `load_tests`, deleting it at import or patching the loader no longer yields a pass, and neither does writing a fake count to the result pipe. Results remain self-reported: the worker runs the repo's code, which can still write the expected per-test results itself.
+
 ## [0.13.1] - 2026-12-23
 
 ### Added

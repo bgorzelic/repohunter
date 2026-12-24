@@ -549,9 +549,24 @@ Supported labels are Claude, Gemini, ChatGPT, Viktor, Codex and Local. Each is a
 1. Choose an agent in **Local runs**. Select **Review run**, check the assignment, working directory, command and commit, then **Approve and run**. The approval expires after two minutes and works once. Each task accepts one run at a time. Different tasks can run concurrently. Select the file to see it on the baseline map.
 2. **Cancel run** stops the local process group. Runs time out after five minutes. Detached processes or remote jobs may continue. Inspect the checkout and provider before retrying. Preserve partial edits and commit or set them aside yourself. Select another runner and review again to reassign. No retry happens automatically.
 3. Check the diff yourself. **Completed** indicates an agent exited successfully and a changed commit passed static checks. Choose **Tests** and approve a second launch for Python unittest discovery from the task root. A clean changed commit in scope is required. Untracked or ignored files, lost direct test links and incomplete rescans block verification.
-4. **Passed** requires a nonempty suite with no skipped tests, expected failures, failures or errors and the same clean revision before and after. Test counts come from the runner separately from console output. This assumes trustworthy tests and tooling. A passing suite cannot establish coverage, correctness or improvement. The map stays at the baseline. Later checkout drift makes the displayed result stale.
+4. **Passed** requires a nonempty suite with no skipped tests, expected failures, failures or errors and the same clean revision before and after. Test counts come from the runner separately from console output. A supervisor that does not import the checkout lists the test methods in the committed `test*.py` files, and every listed test must report a pass. Tests it cannot confirm from source, such as classes built on a base imported from another module, leave the run **Incomplete**. Results are labelled self-reported: the tests run the repository's code, which can still fake a pass. This assumes trustworthy tests and tooling. A passing suite cannot establish coverage, correctness or improvement. The map stays at the baseline. Later checkout drift makes the displayed result stale.
 
-Each run produces a private `task-N/run-ID.json` with timestamps, starting and resulting revision evidence, exit status, counts, command and executable digests, and a SHA-256 digest of up to the first MiB of combined output. The truncation flag reports the limit. Raw output, arguments and assignment text are omitted from this record. These editable records are separate from review receipts. The panel shows the latest attempt per task for this session. Review each commit and run combined integration tests before deciding whether to merge.
+   A Tests run ends with one verdict. When several apply, the one listed first wins:
+
+   | Verdict | When |
+   |---|---|
+   | **Stale** | The commit changed during or after the run. |
+   | **Error** | RepoHunter could not check the checkout or save the run record. |
+   | **Invalid** | The supervisor left no result record, or its counts are impossible. |
+   | **Failed** | A test failed or errored, an expected failure passed, a test file did not import, or the process exited nonzero. |
+   | **Cancelled** / **Timeout** | The run was stopped. Its partial counts are not read. |
+   | **No tests** | No test reported a result, whether or not the source lists any. |
+   | **Incomplete** | A listed test never reported, or tests were skipped, expected to fail, or could not be confirmed from source. |
+   | **Passed** | Every listed test reported a pass and nothing above applies. |
+
+   The supervisor writes its counts only when it exits, so cancelling a run in progress always gives **Cancelled**, even if a test had already failed. A run that had already finished as **Failed** stays **Failed** if a cancel arrives late. Console output never decides a verdict; only its digest is recorded.
+
+Each run produces a private `task-N/run-ID.json` (schema `repohunter.run.v2`) with its run ID, the verdict conditions that applied, timestamps, starting and resulting revision evidence, exit status, counts, command and executable digests, and a SHA-256 digest of up to the first MiB of combined output. The truncation flag reports the limit. Raw output, arguments and assignment text are omitted from this record. These editable records are separate from review receipts. The panel shows the latest attempt per task for this session. Review each commit and run combined integration tests before deciding whether to merge.
 
 The [hosted example](https://repohunter.dev/explorer/?workbench=demo) uses fixed sample data. Choose **Try a simulated run**. No local execution service is contacted.
 

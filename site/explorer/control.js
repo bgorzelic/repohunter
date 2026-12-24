@@ -78,7 +78,8 @@
           if (row.run !== run || run.status !== "running") return;
           row.status = "ready";
           run.status = agent === "Tests" ? "passed" : "completed";
-          if (agent === "Tests") Object.assign(run, { tests: 3, skipped: 0 });
+          if (agent === "Tests")
+            Object.assign(run, { tests: 3, skipped: 0, self_reported: true });
         }, 4000);
       }
       return { ok: true };
@@ -250,13 +251,17 @@
             " · Assigned to " +
             task.agent,
         );
-        const parts = run ? [run.agent, result] : [state];
+        const parts = run ? [run.agent, result.replace("_", " ")] : [state];
         if (run && state !== "ready" && state !== result) parts.push(state);
         if (run?.agent === "Tests" && !running && run.tests != null)
           parts.push(
             run.tests + (run.tests === 1 ? " test" : " tests"),
             run.skipped + " skipped",
           );
+        if (run?.missing) parts.push(run.missing + " listed but not reported");
+        // The result comes from the process that ran the repo's own code, which could forge it.
+        if (run?.self_reported && !running)
+          parts.push("self-reported by the repo's test process");
         if (run?.exit_code != null) parts.push("exit " + run.exit_code);
         update(status, parts.join(" · "));
         update(
@@ -265,11 +270,15 @@
             ? "Revision changed. Recheck the task before continuing."
             : state === "blocked"
               ? "Check the task checkout and scope before continuing."
-              : ["failed", "incomplete", "timeout", "error"].includes(result)
-                ? "Inspect the result or choose another agent. No automatic retry."
-                : result === "completed"
-                  ? "Agent finished. Review the diff and run tests separately."
-                  : "",
+              : result === "no_tests"
+                ? "No tests were found or run. Add tests before relying on this check."
+                : result === "invalid"
+                  ? "The run left no usable result record. Do not rely on it."
+                  : ["failed", "incomplete", "timeout", "error"].includes(result)
+                    ? "Inspect the result or choose another agent. No automatic retry."
+                    : result === "completed"
+                      ? "Agent finished. Review the diff and run tests separately."
+                      : "",
         );
         evidence.hidden = !run?.head || running;
         if (run && !running) {

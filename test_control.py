@@ -108,6 +108,45 @@ class Control(unittest.TestCase):
         self.assertFalse(marker.exists())
         self.assertEqual(self.panel.runs['task-1']['status'], 'error')
 
+    def test_test_results_reach_the_panel_marked_self_reported(self):
+        self.commit()
+        self.launch(self.preview(agent='Tests'))
+        self.panel.workers['task-1'][0].join(30)
+        run = self.panel.request({'action': 'state'})['tasks'][0]['run']
+        self.assertIs(True, json.loads(json.dumps(run))['self_reported'])
+
+    def test_a_failure_outranks_a_later_cancel_and_the_record_keeps_both(self):
+        self.commit()
+
+        def failing(cwd, argv, assignment, cancel, *args):
+            cancel.set()
+            return dict(status='failed', conditions=['failed'], tests=1)
+        with patch.object(control.execution, 'run', failing):
+            self.launch(self.preview(agent='Tests'))
+            self.panel.workers['task-1'][0].join(20)
+        run = self.panel.runs['task-1']
+        self.assertEqual(('failed', ['cancelled', 'failed']), (run['status'], run['conditions']))
+        record = json.loads((self.panel.jobs['task-1'][0] / ('run-' + run['id'] + '.json')).read_text())
+        self.assertEqual(('repohunter.run.v2', 'failed', run['id']),
+                         (record['schema'], record['status'], record['id']))
+
+    def test_an_unverifiable_checkout_outranks_a_cancel(self):
+        self.commit()
+
+        def rejected():
+            raise control.Rejected('checkout moved')
+
+        def cancelled(cwd, argv, assignment, cancel, *args):
+            cancel.set()
+            self.panel._original = rejected
+            return dict(status='cancelled', conditions=['cancelled'])
+        self.addCleanup(lambda: self.panel.__dict__.pop('_original', None))
+        with patch.object(control.execution, 'run', cancelled):
+            self.launch(self.preview(agent='Tests'))
+            self.panel.workers['task-1'][0].join(20)
+        run = self.panel.runs['task-1']
+        self.assertEqual(('error', ['cancelled', 'error']), (run['status'], run['conditions']))
+
     def test_revision_change_during_tests(self):
         self.commit()
 
@@ -118,6 +157,7 @@ class Control(unittest.TestCase):
             self.launch(self.preview(agent='Tests'))
             self.panel.workers['task-1'][0].join(20)
         self.assertEqual(self.panel.runs['task-1']['status'], 'stale')
+        self.assertEqual(['passed', 'stale'], self.panel.runs['task-1']['conditions'])
 
     def test_exact_origin_capability_and_no_arbitrary_command(self):
         server = control.make_server({}, control=self.panel)

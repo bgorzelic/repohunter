@@ -1,11 +1,15 @@
 """Per-launch authorization for a single, prepared local workbench."""
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
+import html
 import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import signal
+import tempfile
 import threading
 import time
 import webbrowser
@@ -22,6 +26,47 @@ def _digest(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b''):
             digest.update(block)
     return digest.hexdigest()
+
+
+def _gitlink_contents(child: Path) -> bool:
+    """True when a submodule (gitlink) directory has contents. `ls-files --others` does not look inside
+    gitlinks, so files there would reach test discovery unreviewed."""
+    for entry in _git(child, 'ls-files', '-s', '-z').split(b'\0'):
+        if entry.startswith(b'160000 '):
+            path = child / os.fsdecode(entry.split(b'\t', 1)[1])
+            if path.is_symlink() or (path.is_dir() and any(path.iterdir())) or path.is_file():
+                return True
+    return False
+
+
+@contextmanager
+def _panel_opener(url: str, *, no_open: bool, ttl: float = 60):
+    """Open the panel without putting its token in a process argument, which other local users can read.
+    The browser gets a file:// redirect page in a private temporary folder. Yields (print_url, discard):
+    print_url is True when the caller should print the URL itself (--no-open, or no browser);
+    call discard once the panel is in use. The page is also removed after ttl seconds and on exit."""
+    if no_open:
+        yield True, lambda: None
+        return
+    folder = Path(tempfile.mkdtemp(prefix='repohunter-panel-'))  # mode 0700
+
+    def discard():
+        shutil.rmtree(folder, ignore_errors=True)
+
+    timer = threading.Timer(ttl, discard)
+    timer.daemon = True
+    try:
+        page = folder / 'open.html'
+        target = html.escape(url, quote=True)
+        bench._write(page, ('<!doctype html><meta name="referrer" content="no-referrer">'
+                            '<meta http-equiv="refresh" content="0;url=%s">'
+                            '<a href="%s">Open the RepoHunter control panel</a>\n' % (target, target)).encode())
+        opened = webbrowser.open(page.as_uri())
+        timer.start()
+        yield not opened, discard
+    finally:
+        timer.cancel()
+        discard()
 
 
 def _agents(path, roots: tuple) -> dict:
@@ -62,6 +107,7 @@ class Panel:
         self.runs = {}
         self.workers = {}
         self.closed = False
+        self.on_first_use = None  # removes the browser redirect page once the panel is in use
         self._original()
 
     def _original(self):
@@ -78,6 +124,8 @@ class Panel:
         # Ignored modules and cached bytecode could replace tracked tests during discovery.
         if _git(child, 'ls-files', '--others', '--ignored', '--exclude-standard', '-z'):
             raise Rejected('Inspect ignored files in the task checkout before running.')
+        if _gitlink_contents(child):
+            raise Rejected('Remove submodule contents from the task checkout before running.')
         after = None
         if head != self.base and rescan:
             raw = (json.dumps(plan, ensure_ascii=False, indent=2) + '\n').encode()
@@ -150,6 +198,7 @@ class Panel:
         folder, _, (_, _, _, assignment) = self.jobs[task]
         tests = preview['agent'] == 'Tests'
         result = dict(run, status='error')
+        found = set()  # Tests verdict conditions; execution.verdict picks the status
         try:
             # The approval-time rescan may have taken seconds. Revalidate after it,
             # immediately before starting the process, including ignored test files.
@@ -161,12 +210,14 @@ class Panel:
                 raise Rejected('Checkout or executable changed after approval.')
             result.update(execution.run(folder / 'checkout', preview['argv'],
                                         None if tests else assignment, cancel))
+            found |= set(result.get('conditions') or [result['status']])
             self._original()
             head, after = self._inspect(task, rescan=True)
             if self._inspect(task)[0] != head:
                 raise Rejected('Checkout changed during the final rescan.')
             if tests and head != preview['head']:
                 result['status'] = 'stale'
+                found.add('stale')
             else:
                 result.update(head=head, after=after)
                 if (not tests and result['status'] == 'completed'
@@ -174,21 +225,27 @@ class Panel:
                     result['status'] = 'incomplete'
         except ERRORS:
             result['status'] = 'error'
+            found.add('error')
         finally:
             with self.lock:
                 with self.stop_lock:
                     del self.stops[task, run['id']]
                 if cancel.is_set():
                     result['status'] = 'cancelled'
+                    found.add('cancelled')
+                if tests:
+                    result.update(conditions=sorted(found), status=execution.verdict(found))
                 result['finished'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
                 try:
                     if folder.resolve(strict=True) != folder:
                         raise Rejected('Task directory changed.')
                     bench._private(folder)
                     bench._write(folder / ('run-' + run['id'] + '.json'),
-                                 json.dumps(dict(result, schema='repohunter.run.v1'), indent=2).encode())
+                                 json.dumps(dict(result, schema='repohunter.run.v2'), indent=2).encode())
                 except ERRORS:
-                    result['status'] = 'error'
+                    result['status'] = 'error'  # the record is not durable
+                    if tests:
+                        result['conditions'] = sorted(found | {'error'})
                 self.runs[task] = result
                 del self.workers[task]
 
@@ -231,6 +288,9 @@ class Panel:
                 or headers.get('Transfer-Encoding') or len(headers.get_all('Content-Length', [])) != 1
                 or not secrets.compare_digest(headers.get('X-RepoHunter', '').encode(), self.token.encode())):
             return handler.reply(403)
+        first_use, self.on_first_use = self.on_first_use, None
+        if first_use:
+            first_use()
         try:
             length = int(headers['Content-Length'])
             if not 0 < length <= 2048:
@@ -273,9 +333,14 @@ def serve(args, graph, root, common, jobs, pin):
             try:
                 url = f'http://127.0.0.1:{server.server_port}/#control={panel.token}'
                 print('Private local control panel. Keep this session private. Stop with Ctrl+C.', flush=True)
-                if args.no_open or not webbrowser.open(url):
-                    print(url, flush=True)
-                server.serve_forever()
+                with _panel_opener(url, no_open=args.no_open) as (show, discard):
+                    if show:
+                        print(url, flush=True)
+                    else:
+                        panel.on_first_use = discard
+                        print('Opening the panel in your browser. If no tab opens within a minute, '
+                              'stop and rerun with --no-open to print its address.', flush=True)
+                    server.serve_forever()
             finally:
                 signal.signal(signal.SIGTERM, previous)
                 panel.close()
