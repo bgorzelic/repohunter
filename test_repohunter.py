@@ -101,6 +101,44 @@ class EaseOfUse(unittest.TestCase):
             self.assertIn("repohunter " + name, rh.USAGE + "repohunter help")
 
 
+class VersionAndCommandHelp(unittest.TestCase):
+    """`--version` answers, and `--help` on a plain command explains it instead of running it."""
+
+    def _run(self, argv):
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = rh.main(argv)
+        return code, out.getvalue()
+
+    def test_version_matches_pyproject_and_the_mcp_server(self):
+        import repohunter_mcp
+        for flag in ("--version", "-V", "version"):
+            code, out = self._run([flag])
+            self.assertEqual((code, out.strip()), (0, "repohunter " + repohunter_mcp.__version__))
+
+    def test_help_on_a_plain_command_prints_its_usage_and_does_nothing_else(self):
+        from unittest import mock
+        for name in rh._PLAIN_COMMANDS:
+            with mock.patch.object(rh, "serve", side_effect=AssertionError("ran serve")), \
+                    mock.patch.object(rh, "refresh", side_effect=AssertionError("ran refresh")), \
+                    mock.patch.object(rh, "evaluate", side_effect=AssertionError("ran evaluate")):
+                code, out = self._run([name, "--help"])
+            self.assertEqual(code, 0, name)
+            self.assertIn("repohunter " + name, out)
+            self.assertLess(len(out.splitlines()), 6, name)
+
+    def test_every_flag_a_subcommand_accepts_is_in_the_help(self):
+        import re, subprocess, sys
+        here = os.path.dirname(os.path.abspath(__file__))
+        for name in ("badge", "investigate", "diligence", "explore", "workbench", "recheck",
+                     "verify-scope", "scan", "report", "trending"):
+            text = subprocess.run([sys.executable, os.path.join(here, "repohunter.py"), name, "--help"],
+                                  capture_output=True, text=True, cwd=here).stdout
+            for flag in set(re.findall(r"(?<![\w-])(--[a-z][a-z-]+)", text)) - {"--help"}:
+                self.assertIn(flag, rh.USAGE, "%s %s is missing from `repohunter help`" % (name, flag))
+
+
 class Manual(unittest.TestCase):
     """The man page and the slash commands are generated from, or checked against, the CLI."""
 

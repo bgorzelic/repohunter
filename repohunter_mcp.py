@@ -12,7 +12,7 @@ Skills:
 
 MIT (c) 2026 Brian Gorzelic.
 """
-__version__ = "0.13.0"  # keep in step with pyproject.toml (test_versions_match)
+__version__ = "0.13.1"  # keep in step with pyproject.toml (test_versions_match)
 
 import json
 import math
@@ -1098,6 +1098,10 @@ def main():
                         "capabilities": {"tools": {}}})
         elif method == "notifications/initialized":
             continue
+        elif method == "ping":
+            # Clients ping to check the server is alive; the spec's answer is an empty result.
+            if mid is not None:
+                _send(mid, {})
         elif method == "tools/list":
             _send(mid, {"tools": [{"name": n, "description": d, "inputSchema": s} for n, (f, d, s) in skills.items()]})
         elif method == "tools/call":

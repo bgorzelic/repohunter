@@ -90,6 +90,24 @@ class StoreApproval(unittest.TestCase):
         self.assertNotIn(sensitive, output.getvalue() + self.out.read_text())
         self.assertEqual("PLANNER_FAILED", self.read()["integration"]["error_code"])
 
+    def test_refresh_with_an_empty_seed_keeps_hand_checked_repos(self):
+        self.plan()
+        rh.decide_mode("a/b", "approve")
+        output = io.StringIO()
+        with patch.object(rh, "CFG", {"seed": []}), \
+             patch.object(rh, "machine_specs", return_value={"chip": "test"}), redirect_stdout(output):
+            rh.refresh()
+        self.assertEqual("approved", self.read()["integration"]["status"])
+        self.assertIn("Kept the 1 repo", output.getvalue())
+
+    def test_reject_says_rejected(self):
+        self.plan()
+        output = io.StringIO()
+        with redirect_stdout(output):
+            rh.decide_mode("a/b", "reject")
+        self.assertIn("rejected", output.getvalue())
+        self.assertEqual("evaluated", self.read()["integration"]["status"])
+
     def test_refresh_invalidates_changed_approval(self):
         self.plan()
         rh.decide_mode("a/b", "approve")

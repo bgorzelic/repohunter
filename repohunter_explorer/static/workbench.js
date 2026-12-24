@@ -223,7 +223,7 @@ function initWorkbench(map, issues, locate, download, demo, choices) {
     try {
       if (demo) {
         get("instructions").textContent =
-          "Example only. Start your own queue with RepoHunter 0.13.0 in a clean local checkout. Open baseline.html, choose Back to map, then Workbench.";
+          "Example only. Start your own queue with RepoHunter 0.13.1 in a clean local checkout. Open baseline.html, choose Back to map, then Workbench.";
         get("commands").textContent =
           selected
             .map(
