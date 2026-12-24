@@ -418,6 +418,37 @@ class OneLineInstaller(unittest.TestCase):
             self.assertIn("/install.sh\n  Content-Type: text/plain", f.read())
 
 
+class SiteDeploy(unittest.TestCase):
+    """The site only reaches repohunter.dev through this workflow, so its order is pinned."""
+
+    def setUp(self):
+        root = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(root, ".github", "workflows", "deploy-site.yml"), encoding="utf-8") as f:
+            self.workflow = f.read()
+        sys.path.insert(0, os.path.join(root, "scripts"))
+        import smoke_check_site
+        self.smoke = smoke_check_site
+
+    def test_release_check_runs_before_the_deploy_and_smoke_check_after(self):
+        order = [self.workflow.index(text) for text in (
+            "Check the deploy secrets exist", "smoke_check_site.py --release-published",
+            "pages deploy site --project-name=repohunter", "smoke_check_site.py --wait")]
+        self.assertEqual(order, sorted(order))
+
+    def test_deploys_after_the_pypi_workflow_by_its_real_name(self):
+        root = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(root, ".github", "workflows", "publish.yml"), encoding="utf-8") as f:
+            name = re.search(r"^name:\s*(.+)$", f.read(), re.M).group(1).strip()
+        self.assertIn('workflows: ["%s"]' % name, self.workflow)
+
+    def test_smoke_check_reads_the_version_the_package_ships(self):
+        import repohunter_mcp
+        self.assertEqual(self.smoke.pinned_version(), repohunter_mcp.__version__)
+
+    def test_smoke_check_covers_both_installers(self):
+        self.assertEqual([path for path, _ in self.smoke.FILES], ["/install.sh", "/install.ps1"])
+
+
 class WindowsInstaller(unittest.TestCase):
     """site/install.ps1 mirrors install.sh. CI has no PowerShell, so these read the text."""
 
