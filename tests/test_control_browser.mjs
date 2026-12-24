@@ -216,6 +216,7 @@ git -c user.name=Fixture -c user.email=fixture@example.invalid -c core.hooksPath
       await status.filter({ hasText: /\bpassed\b/i }).waitFor();
       assert.equal(launches, 2);
       assert.match(await status.innerText(), /\b1 tests?\b.*\b0 skipped\b/i);
+      assert.match(await status.innerText(), /self-reported/i);
       assert.ok(existsSync(tested));
       assert.equal(git(checkout, "status", "--porcelain"), "");
       assert.equal(git(checkout, "rev-parse", "HEAD"), head);

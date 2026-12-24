@@ -10,6 +10,11 @@ All notable changes to RepoHunter are documented here. Format follows
 - The same installer for Windows PowerShell: `irm https://repohunter.dev/install.ps1 | iex`.
 - The site deploys from `main` again: a workflow publishes `site/` to Cloudflare Pages when it changes and after each PyPI release. It refuses to deploy while the pinned version is not on PyPI, then checks the live pages and both installers.
 
+### Security
+- The control panel opens through a private redirect file, so its access token no longer appears in the browser's command line, where other local users could read it. The file is deleted on the panel's first authenticated request, or after a minute if that never comes. With `--no-open`, or when no browser opens, the URL is still printed to the terminal.
+- A run is refused while a submodule folder in the task checkout has contents. Git's ignored-file check does not look inside submodules, so their files could reach test discovery unreviewed.
+- Test results carry `self_reported: true`, and the control panel labels them as self-reported by the repo's test process. The process that reports the count also runs the repo's code, which can forge a pass. Separating the two is not done yet.
+
 ## [0.13.1] - 2026-12-23
 
 ### Added
