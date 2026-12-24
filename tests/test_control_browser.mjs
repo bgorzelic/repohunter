@@ -121,6 +121,7 @@ git -c user.name=Fixture -c user.email=fixture@example.invalid -c core.hooksPath
       });
       await page.goto(pathToFileURL(join(dir, "before.html")).href);
       await page.click("#dd-back");
+      await page.click("#more-menu > summary");
       await page.click("#work-open");
       await page.selectOption("#work-tasks select", "Claude");
       await page.check("#work-approve");
