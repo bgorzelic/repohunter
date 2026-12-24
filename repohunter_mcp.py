@@ -183,6 +183,60 @@ def resource_fit(m):
     return {"verdict": "runs easily", "note": "ordinary app resources"}
 
 
+def _word(alts):
+    return re.compile(r"(?<![a-z0-9])(?:%s)(?![a-z0-9])" % alts)
+
+
+_MAC_RE = _word(r"mps|apple silicon|m[1-4] (?:macs?|chips?)|metal|mlx|core ?ml")
+_CUDA_RE = _word(r"cuda|nvidia")
+_CPU_RE = _word(r"cpu")
+_NEGATED_BEFORE = re.compile(r"(?<![a-z0-9])(?:no|not|without)\s+(?:\(?\s*)?$")
+_NEGATED_AFTER = re.compile(r"^[^.\n]{0,25}?(?:not supported|unsupported|not work|isn't supported|is not available)")
+
+
+def accelerator_fit(readme):
+    """Apple Silicon fit from what the README says. Wording only, never a test run.
+    mac-supported: names MPS / Apple Silicon / Metal / MLX / Core ML. cpu-fallback: names a CPU path.
+    cuda-required: names CUDA or NVIDIA and neither of the others. unstated: names none of them."""
+    if not readme:
+        return {"checked": False, "apple_silicon": "not checked", "evidence": []}
+    text = readme.lower()
+
+    def hits(rx):
+        # Drop a mention that is negated nearby ("MPS is not supported", "no Apple Silicon support").
+        return [m for m in rx.finditer(text)
+                if not _NEGATED_BEFORE.search(text[max(0, m.start() - 12):m.start()])
+                and not _NEGATED_AFTER.search(text[m.end():m.end() + 40])]
+    for state, rx in (("mac-supported", _MAC_RE), ("cpu-fallback", _CPU_RE), ("cuda-required", _CUDA_RE)):
+        found = hits(rx)
+        if found:
+            # Evidence is the matched term only (fixed vocabulary), never surrounding README text, which the
+            # repo's author controls and agents read.
+            terms = list(dict.fromkeys(re.sub(r"\s+", " ", m.group(0)) for m in found))
+            return {"checked": True, "apple_silicon": state, "evidence": terms[:2]}
+    return {"checked": True, "apple_silicon": "unstated", "evidence": []}
+
+
+_API_KEY_ENV = re.compile(r"\b[A-Z][A-Z0-9]*_(?:API_KEY|API_TOKEN|SECRET_KEY|ACCESS_TOKEN)\b")
+_API_KEY_PHRASE = re.compile(r"\b(?:an?|your)\s+api[ -]?key\b", re.I)
+_HOSTED_API = re.compile(r"\bapi\.(?:openai|anthropic|elevenlabs|replicate|cohere|mistral|groq|together)"
+                         r"\.(?:com|ai|io|xyz)\b", re.I)
+_OPTIONAL_USE = re.compile(r"\b(?:optional(?:ly)?|if you (?:want|prefer)|alternatively)\b", re.I)
+
+
+def external_api_signal(readme):
+    """README asks for a hosted-API key or names a hosted endpoint on a line that does not call it optional.
+    Informational: a local-first adopter should know before installing. Never caps a verdict."""
+    for line in (readme or "").splitlines():
+        m = _API_KEY_ENV.search(line) or _API_KEY_PHRASE.search(line) or _HOSTED_API.search(line)
+        if not m or _OPTIONAL_USE.search(line):
+            continue
+        # Name the matched term only: the rest of the line is author-written and may hold a key value.
+        return {"kind": "external-api-default", "caps_verdict": False,
+                "excerpt": "README asks for a hosted API by default (%s)." % m.group(0)}
+    return None
+
+
 _STOP = {"the", "and", "for", "with", "from", "into", "that", "this", "tool", "tools", "library", "app", "using", "based", "open", "source"}
 
 # Generic words that match nearly every repo and so carry no relevance signal.
@@ -638,6 +692,41 @@ def _gitlab_releases(path):
     return _release_scan(GITLAB.releases(path), None, ["/projects/%s/releases?per_page=30" % pid])
 
 
+_WEIGHTS_TEXT = re.compile(r"\b(pre-?trained|(?:model|open)[- ]weights?|(?:model|diffusion)[- ]checkpoints?|"
+                           r"foundation models?|voice[- ]clon\w*|text[- ]to[- ](speech|image|video)|tts|"
+                           r"speech recognition|diffusion models?|model zoo)\b", re.I)
+_WEIGHTS_TOPICS = {"text-to-speech", "tts", "voice-cloning", "speech-synthesis", "speech-recognition", "asr",
+                   "pretrained-models", "model-weights", "stable-diffusion", "diffusion-models", "foundation-models"}
+
+
+def model_weights_signal(d):
+    """A repo that ships or points to model weights: its code license says nothing about the weights.
+    Frameworks (no weights of their own) are not matched; their descriptions rarely use these terms."""
+    topics = {str(t).lower() for t in (d.get("topics") or [])}
+    if not (_WEIGHTS_TEXT.search(d.get("description") or "") or topics & _WEIGHTS_TOPICS):
+        return None
+    return {"kind": "model-weights-license-unverified", "caps_verdict": True,
+            "excerpt": "This looks like a model repository. Its weights may carry a different license from its "
+                       "code (some restrict commercial use); read the model card before adopting."}
+
+
+_LIKENESS_TEXT = re.compile(r"\b(voice[- ]clon\w*|voice conversion|face[- ]?swap\w*|deep[- ]?fakes?|"
+                            r"face reenactment|lip[- ]?sync\w*)\b", re.I)
+_LIKENESS_TOPICS = {"voice-cloning", "voice-conversion", "face-swap", "faceswap", "deepfake", "deepfakes",
+                    "lip-sync"}
+
+
+def consent_signal(d):
+    """A repo that clones a real person's voice or face. Says nothing about quality, so it never caps a verdict;
+    it tells the adopter that use needs the cloned person's recorded consent."""
+    topics = {str(t).lower() for t in (d.get("topics") or [])}
+    if not (_LIKENESS_TEXT.search(d.get("description") or "") or topics & _LIKENESS_TOPICS):
+        return None
+    return {"kind": "likeness-consent-required", "caps_verdict": False,
+            "excerpt": "This clones a person's voice or face. Using it on a real person needs their recorded "
+                       "consent; laws on voice and likeness vary by jurisdiction."}
+
+
 def skill_evaluate_repo(args):
     gl_path = _gitlab_path(args.get("repo"))
     requested = gl_path or _repo_slug(args.get("repo"))
@@ -671,6 +760,24 @@ def skill_evaluate_repo(args):
         sig["flags"].append({"kind": "archived-status-unknown", "caps_verdict": True,
                              "excerpt": "The host did not say whether this project is archived; set %s to read it."
                              % provider.token_env})
+    weights_flag = model_weights_signal(d)
+    if weights_flag:
+        sig["flags"].append(weights_flag)
+    consent_flag = consent_signal(d)
+    if consent_flag:
+        sig["flags"].append(consent_flag)
+    fit = resource_fit(d)
+    if weights_flag or fit["verdict"] in ("heavy", "runs with headroom"):
+        hw_readme = readme
+        if not hw_readme:
+            if gl_path:
+                hw_readme = GITLAB.file_text(requested, d["readme_path"], limit=20000) if d.get("readme_path") else ""
+            else:
+                hw_readme = gh_text(endpoint + "/readme", limit=20000)
+        fit["accelerator"] = accelerator_fit(hw_readme)
+        api_flag = external_api_signal(hw_readme)
+        if api_flag:
+            sig["flags"].append(api_flag)
     capping = [f for group in (sig, adopt, card, maint) for f in group["flags"] if f.get("caps_verdict")]
     capped = bool(capping) and s["verdict"] == "GO"
     if capped:
@@ -698,12 +805,18 @@ def skill_evaluate_repo(args):
                         "(%d/%d days); a clean result is not a security review." % (INCIDENT_WINDOW_DAYS, ADVISORY_WINDOW_DAYS))
     ev["limits"].append("Adoption, Scorecard and maintainer signals come from third-party public data that can lag "
                         "or be missing; a missing record is reported as not checked or not published, never as clean.")
+    if weights_flag:
+        ev["limits"].append("The license reported is the repository's code license. Model weights are not read; "
+                            "their license is set by the model card or hosting page and can differ.")
+    if "accelerator" in fit:
+        ev["limits"].append("Apple Silicon fit is read from the README's wording (MPS, Metal, MLX, CPU, CUDA); "
+                            "nothing was installed or run.")
     out = {"repo": d.get("full_name"), "url": d.get("html_url"), "description": _desc(d.get("description")),
            "stars": d.get("stargazers_count"), "language": d.get("language"),
            "license": (d.get("license") or {}).get("spdx_id"), "last_push": (d.get("pushed_at") or "")[:10],
            "archived": None if d.get("archived") is None else bool(d.get("archived")),
            "verdict": s["verdict"], "scores": s,
-           "resource_fit": resource_fit(d), "signals": sig,
+           "resource_fit": fit, "signals": sig,
            "adoption": adopt, "maintainers": maint, "scorecard": card}
     full = d.get("full_name") or ""
     if full and full.lower() != requested.lower():
