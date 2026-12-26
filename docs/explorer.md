@@ -629,6 +629,7 @@ Add `--live` to serve this snapshot on 127.0.0.1 until Ctrl-C. Other local proce
 
 - Architecture ranks up to eight files by distinct direct importing files and highlights the first three. Test evidence selects up to three with no direct test imports. Neither measures runtime use or test coverage.
 - Security applies scan rules to tracked top-level scan candidates and agent instructions within the map's text scope and an 8 MB aggregate budget. Excluded files stay excluded. It groups literal installer examples and omits excerpts. No script runs. Use `scan --full` separately for broader remote checks.
+- "Which model wrote the lines" counts surviving lines per model named in `Co-Authored-By` lines (git blame joined to each commit; a squash merge's body counts when its own trailer names no model). Files take the color of their top model. Names are self-reported; a shallow clone leaves older lines unknown, and a published map saved before this view says to rebuild.
 - Provenance surfaces declared license signals, commit markers and matching nonempty source file hashes within this checkout. Markers can be missing or misleading. Matching bytes cannot establish copying, authorship or rights.
 - Challenge rechecks citations, counts and allowed statements for ranked findings. It reports excluded paths and unresolved imports. Verify the underlying snapshot and conclusions independently.
 - Reviewer failures produce a partial report and exit code 1. A completed review offers questions for people to investigate, never a safety or investment verdict.

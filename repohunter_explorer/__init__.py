@@ -192,10 +192,18 @@ def _classify_commits(root):
             if email and not BOT_AUTHOR.search(author):
                 recent[email] += 1
         declaration = parse_declarations(trailers)
-        if any(declaration.values()):
-            declarations[sha] = declaration
         marked = [line for line in body.splitlines()
                   if line.lower().startswith('co-authored-by:') or 'generated with' in line.lower()]
+        if declaration['tools'] and not declaration['models']:
+            # A GitHub squash merge keeps each squashed commit's trailers as body lines and ends with a
+            # bare "Co-authored-by: Claude". Those body lines still name the model; read them for the
+            # per-model line count only, so the declaration summary stays trailer-only.
+            squashed = sorted({m for line in marked if line.lower().startswith('co-authored-by:')
+                               for m in parse_declarations(line.strip())['models']})
+            if squashed:
+                declaration = {**declaration, 'squashed_models': squashed}
+        if any(declaration.values()):
+            declarations[sha] = declaration
         is_ai = bool(declaration['tools'] or declaration['models'] or AI_MARKER.search(author)
                      or any(AI_MARKER.search(line) for line in marked))
         parsed.append((sha, int(when), is_ai, bool(BOT_AUTHOR.search(author)) and not is_ai))
@@ -209,6 +217,20 @@ def _classify_commits(root):
                   'largest_share_pct': round(100 * max(recent.values()) / sample) if sample >= 5 else None,
                   'latest_author_time': latest}
     return classes, era_start, declarations, continuity
+
+
+UNDECLARED_MODEL = 'AI, model not declared'
+
+
+def model_label(declaration):
+    """Who a commit says wrote it: one declared model, several joined with ' + ', or undeclared.
+
+    Trailer models win; a squash merge's body lines are used only when the trailers name no model.
+
+    A label is self-reported in the commit trailer. It does not prove which model wrote a line."""
+    declaration = declaration or {}
+    models = declaration.get('models') or declaration.get('squashed_models') or []
+    return ' + '.join(models) if models else UNDECLARED_MODEL
 
 
 def _summary(records):
@@ -264,6 +286,7 @@ def _authorship(root, nodes):
             return None
 
     unattributed = 0
+    totals, model_totals = Counter(), Counter()
     with ThreadPoolExecutor(max_workers=BLAME_WORKERS) as pool:  # git blame is a subprocess: threads suffice
         for node, result in zip(targets, pool.map(blame, targets)):
             if result is None:
@@ -271,10 +294,18 @@ def _authorship(root, nodes):
                 continue
             counts, boundary = result
             lines = dict.fromkeys(('ai', 'human', 'unmarked', 'bot', 'unknown'), 0)
+            by_model = Counter()
             for sha, n in counts.items():
                 kind = classes.get(sha)  # None: uncommitted or beyond the commit cap
-                lines['unknown' if kind is None or (shallow and sha in boundary) else kind] += n
+                kind = 'unknown' if kind is None or (shallow and sha in boundary) else kind
+                lines[kind] += n
+                if kind == 'ai':
+                    by_model[model_label(declarations.get(sha))] += n
             node['authorship'] = lines
+            if by_model:
+                node['model_lines'] = dict(by_model)
+            totals.update(lines)
+            model_totals.update(by_model)
             retained = [declarations[sha] for sha in counts
                         if sha in declarations and not (shallow and sha in boundary)]
             if retained:
@@ -284,6 +315,8 @@ def _authorship(root, nodes):
     if shallow:
         continuity['largest_share_pct'] = None
     return {'available': True, 'continuity': continuity, 'ai_commits': ai, 'commits_scanned': len(classes), 'shallow': shallow,
+            'lines': {k: totals[k] for k in ('ai', 'human', 'unmarked', 'bot', 'unknown')},
+            'model_lines': dict(model_totals.most_common()),
             'unattributed_files': unattributed, 'declarations': _summary(declarations.values()),
             'era_start': datetime.fromtimestamp(era_start, timezone.utc).date().isoformat()
             if era_start is not None else None,

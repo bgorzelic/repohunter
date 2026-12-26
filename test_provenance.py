@@ -26,6 +26,11 @@ class CoauthorLabels(unittest.TestCase):
         self.assertEqual(result, {"tools": ["Claude"], "models": ["Claude Opus 4.8"],
                                   "human": False, "conflict": False})
 
+    def test_fable_family_is_a_model(self):
+        self.assertEqual(parse_declarations("Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>")["models"],
+                         ["Claude Fable 5.2"])
+        self.assertEqual(parse_declarations("AI-Model: claude-fable-5-2")["models"], ["claude-fable-5-2"])
+
     def test_label_case_is_canonical(self):
         result = parse_declarations("co-authored-by: claude sonnet 4.5 <NoReply@Anthropic.com>")
         self.assertEqual(result["models"], ["Claude Sonnet 4.5"])
