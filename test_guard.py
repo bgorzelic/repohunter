@@ -19,8 +19,31 @@ def pypi_doc(name, days_ago=4000, wheel=True):
 
 
 def npm_doc(name, days_ago=4000, scripts=None, versions=True):
-    return {"name": name, "dist-tags": {"latest": "1.0.0"}, "time": {"created": iso(days_ago)},
+    return {"name": name, "dist-tags": {"latest": "1.0.0"},
+            "time": {"created": iso(days_ago), "1.0.0": iso(days_ago)},
             "versions": {"1.0.0": {"scripts": scripts or {}}} if versions else {}}
+
+
+def npm_history(name, releases):
+    """releases: [(version, days_ago, scripts, publisher)], oldest first; the last is latest."""
+    doc = {"name": name, "dist-tags": {"latest": releases[-1][0]}, "versions": {},
+           "time": {"created": iso(releases[0][1])}}
+    for version, days_ago, scripts, who in releases:
+        doc["time"][version] = iso(days_ago)
+        doc["versions"][version] = {"scripts": scripts or {}, "_npmUser": {"name": who}}
+    return doc
+
+
+def pypi_history(name, releases):
+    """releases: [(version, days_ago, wheel)], oldest first; the last is latest."""
+    doc = {"info": {"name": name, "version": releases[-1][0]}, "releases": {}}
+    for version, days_ago, wheel in releases:
+        files = [{"upload_time_iso_8601": iso(days_ago), "packagetype": "sdist"}]
+        if wheel:
+            files.append({"upload_time_iso_8601": iso(days_ago), "packagetype": "bdist_wheel"})
+        doc["releases"][version] = files
+    doc["urls"] = doc["releases"][releases[-1][0]]
+    return doc
 
 
 def registry(docs, fail=()):
@@ -75,6 +98,74 @@ class Verdicts(unittest.TestCase):
     def test_bad_name_and_bad_registry(self):
         self.assertEqual(guard.check_package("pypi", "a; rm -rf /", registry({}))["verdict"], "SKIP")
         self.assertFalse(guard.check_package("cargo", "serde", registry({}))["checked"])
+
+
+class ReleaseAge(unittest.TestCase):
+    """The latest release, not the package: hijacked accounts publish poisoned releases of real ones."""
+
+    def check(self, eco, doc):
+        return guard.check_package(eco, doc["name"] if eco == "npm" else doc["info"]["name"],
+                                   registry({doc["name"] if eco == "npm" else doc["info"]["name"]: doc}))
+
+    def test_settled_latest_release_is_go_and_says_when(self):
+        r = self.check("npm", npm_history("settled", [("1.0.0", 900, None, "ann"), ("1.1.0", 30, None, "ann")]))
+        self.assertEqual(r["verdict"], "GO")
+        self.assertEqual((r["previous_version"], r["latest_age_days"]), ("1.0.0", 30))
+        self.assertIn("latest version 1.1.0 published", r["reasons"][-1])
+
+    def test_days_old_release_is_maybe_and_names_the_version_to_pin(self):
+        r = self.check("pypi", pypi_history("fresh", [("2.0", 900, True), ("2.1", 2, True)]))
+        self.assertEqual(r["verdict"], "MAYBE")
+        self.assertEqual(r["latest_age_days"], 2)
+        self.assertIn("pin 2.0 until this one is 7 days old", " ".join(r["reasons"]))
+
+    def test_days_old_release_adding_an_install_script_is_skip(self):
+        r = self.check("npm", npm_history("wormed", [("4.0.0", 900, None, "ann"),
+                                                     ("4.0.1", 0, {"preinstall": "node setup.mjs"}, "ann")]))
+        self.assertEqual(r["verdict"], "SKIP")
+        self.assertEqual(r["new_install_code"], ["preinstall"])
+        self.assertIn("Install 4.0.0 instead", " ".join(r["reasons"]))
+
+    def test_old_release_that_added_an_install_script_is_maybe(self):
+        r = self.check("npm", npm_history("hooked", [("1.0.0", 900, None, "ann"),
+                                                     ("1.1.0", 60, {"postinstall": "x"}, "ann")]))
+        self.assertEqual(r["verdict"], "MAYBE")
+        self.assertIn("adds install-time code that 1.0.0 did not run: postinstall", " ".join(r["reasons"]))
+
+    def test_script_already_present_before_is_not_new(self):
+        r = self.check("npm", npm_history("steady", [("1.0.0", 900, {"postinstall": "x"}, "ann"),
+                                                     ("1.1.0", 60, {"postinstall": "x"}, "ann")]))
+        self.assertEqual(r["new_install_code"], [])
+
+    def test_new_publishing_account_is_maybe(self):
+        r = self.check("npm", npm_history("handover", [("1.0.0", 900, None, "ann"), ("1.1.0", 60, None, "bob")]))
+        self.assertEqual(r["verdict"], "MAYBE")
+        self.assertEqual(r["publisher_change"], {"from": "ann", "to": "bob"})
+
+    def test_pypi_release_that_dropped_its_wheel_is_new_install_code(self):
+        r = self.check("pypi", pypi_history("nowheel", [("1.0", 900, True), ("1.1", 60, False)]))
+        self.assertEqual(r["verdict"], "MAYBE")
+        self.assertTrue(r["new_install_code"][0].startswith("build script"))
+        self.assertIsNone(r["publisher_change"])
+
+    def test_yanked_release_is_not_the_previous_one(self):
+        doc = pypi_history("yank", [("1.0", 900, True), ("1.1", 400, True), ("1.2", 60, True)])
+        for f in doc["releases"]["1.1"]:
+            f["yanked"] = True
+        self.assertEqual(self.check("pypi", doc)["previous_version"], "1.0")
+
+    def test_missing_release_date_is_not_checked_never_go(self):
+        doc = npm_history("nodate", [("1.0.0", 900, None, "ann")])
+        del doc["time"]["1.0.0"]
+        r = self.check("npm", doc)
+        self.assertEqual(r["verdict"], "MAYBE")
+        self.assertIn("release age is not checked", " ".join(r["reasons"]))
+
+    def test_first_release_has_no_previous_and_says_wait(self):
+        r = self.check("npm", npm_history("solo", [("1.0.0", 40, None, "ann")]))
+        self.assertIsNone(r["previous_version"])
+        r = self.check("npm", npm_history("solo2", [("0.1.0", 400, None, "ann"), ("1.0.0", 1, None, "ann")]))
+        self.assertIn("pin 0.1.0", " ".join(r["reasons"]))
 
 
 class Lookalikes(unittest.TestCase):

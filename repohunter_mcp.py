@@ -983,7 +983,7 @@ def skill_research_book(args):
 
 
 def skill_check_package(args):
-    """Package-name guard: exists, lookalike, age, install-time code. Reads the registry only."""
+    """Package-name guard: exists, lookalike, age, release age, install-time code. Reads the registry only."""
     import repohunter_guard
     name = str((args or {}).get("name") or "").strip()
     eco = str((args or {}).get("ecosystem") or "").strip().lower()
@@ -996,7 +996,9 @@ SKILLS = {
     "check_package": (skill_check_package,
         "Check a package NAME before installing it (pip/npm). Reads the registry and reports: does it "
         "exist, is the name a near-copy of a popular package, was it first published days ago, does "
-        "installing it run code. GO / MAYBE / SKIP. Call this before every install of a package you "
+        "installing it run code, is its latest release under 7 days old (and which version to pin "
+        "instead), does that release add install-time code or (npm) come from a different publishing "
+        "account. GO / MAYBE / SKIP. Call this before every install of a package you "
         "have not already checked in this session. A package that does not exist may be an invented name.",
         {"type": "object", "properties": {
             "name": {"type": "string", "description": "the package name exactly as it would be installed"},

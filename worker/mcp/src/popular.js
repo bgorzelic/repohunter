@@ -399,5 +399,6 @@ export default {
    "dnspython",
    "sentry-sdk"
   ]
- }
+ },
+ "releaseCooldownDays": 7
 };

@@ -4,7 +4,7 @@
 import DATA from "./popular.js";
 
 const { popular: POPULAR, affixes: AFFIXES, newDays: NEW_DAYS, lookalikeNewDays: LOOKALIKE_NEW_DAYS,
-  minLookalikeLen: MIN_LOOKALIKE_LEN } = DATA;
+  minLookalikeLen: MIN_LOOKALIKE_LEN, releaseCooldownDays: RELEASE_COOLDOWN_DAYS } = DATA;
 
 export class NotFound extends Error {}
 export class TooLarge extends Error {}
@@ -58,6 +58,17 @@ function daysSince(iso, now) {
   return isFinite(t) ? Math.max(0, Math.floor((now - t) / 86400000)) : null;
 }
 
+// Python sorts (time, version) tuples; compare the same way so both pick the same release.
+const byTimeThenVersion = (x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0);
+
+function releaseFacts(previous, newCode, publisherChange, latestWhen, now) {
+  return {
+    latest_published: latestWhen ? latestWhen.slice(0, 10) : null,
+    latest_age_days: latestWhen ? daysSince(latestWhen, now) : null,
+    previous_version: previous, new_install_code: newCode, publisher_change: publisherChange,
+  };
+}
+
 async function pypiFacts(name, fetchJSON, now) {
   const doc = await fetchJSON(PYPI(name));
   const info = doc.info || {};
@@ -71,15 +82,33 @@ async function pypiFacts(name, fetchJSON, now) {
   const latest = doc.urls || [];
   const sourceOnly = latest.length > 0 && !latest.some((f) => f.packagetype === "bdist_wheel");
   const shown = info.name || name;
+  // Each release: when its first file was uploaded, and whether it has a wheel. Fully yanked
+  // releases are skipped: pip will not pick them.
+  const when = {};
+  for (const [version, files] of Object.entries(doc.releases || {})) {
+    const live = (files || []).filter((f) => !f.yanked);
+    const times = live.map((f) => f.upload_time_iso_8601 || f.upload_time || "").filter((t) => t).sort();
+    if (times.length) when[version] = [times[0], live.some((f) => f.packagetype === "bdist_wheel")];
+  }
+  const current = info.version == null ? null : info.version;
+  const latestWhen = (when[current] || [null])[0];
+  const earlier = Object.entries(when).filter(([, [t]]) => latestWhen && t < latestWhen)
+    .map(([v, [t]]) => [t, v]).sort(byTimeThenVersion);
+  const previous = earlier.length ? earlier[earlier.length - 1][1] : null;
+  const newCode = previous && latest.length && sourceOnly && when[previous][1]
+    ? ["build script (the release has no wheel; " + previous + " had one)"] : [];
   return {
-    registry_name: shown, latest_version: info.version == null ? null : info.version,
+    registry_name: shown, latest_version: current,
     first_published: uploads.length ? uploads[0].slice(0, 10) : null,
     age_days: uploads.length ? daysSince(uploads[0], now) : null,
     runs_code_on_install: sourceOnly,
     install_detail: sourceOnly ? "latest release has no wheel, so installing runs its build script" : null,
     url: "https://pypi.org/project/" + shown + "/",
+    ...releaseFacts(previous, newCode, null, latestWhen, now),
   };
 }
+
+const npmHooks = (manifest) => ["preinstall", "install", "postinstall"].filter((h) => (manifest.scripts || {})[h]);
 
 async function npmFacts(name, fetchJSON, now) {
   const doc = await fetchJSON(NPM(name));
@@ -87,8 +116,18 @@ async function npmFacts(name, fetchJSON, now) {
   if (!Object.keys(versions).length) throw new NotFound(name); // unpublished: nothing can be installed
   const latest = (doc["dist-tags"] || {}).latest;
   const manifest = versions[latest] || {};
-  const hooks = ["preinstall", "install", "postinstall"].filter((h) => (manifest.scripts || {})[h]);
-  const created = (doc.time || {}).created;
+  const hooks = npmHooks(manifest);
+  const times = doc.time || {};
+  const created = times.created;
+  const latestWhen = times[latest];
+  const earlier = Object.entries(times)
+    .filter(([v, t]) => Object.prototype.hasOwnProperty.call(versions, v) && v !== latest && t && latestWhen && t < latestWhen)
+    .map(([v, t]) => [t, v]).sort(byTimeThenVersion);
+  const previous = earlier.length ? earlier[earlier.length - 1][1] : null;
+  const before = hooksOf(versions, previous);
+  const newCode = previous ? hooks.filter((h) => !before.includes(h)) : [];
+  const who = [previous, latest].map((v) => ((versions[v] || {})._npmUser || {}).name);
+  const change = previous && who.every((w) => w) && who[0] !== who[1] ? { from: who[0], to: who[1] } : null;
   const shown = doc.name || name;
   return {
     registry_name: shown, latest_version: latest == null ? null : latest,
@@ -97,9 +136,12 @@ async function npmFacts(name, fetchJSON, now) {
     runs_code_on_install: hooks.length > 0,
     install_detail: hooks.length ? "runs " + hooks.join(", ") + " script on install" : null,
     url: "https://www.npmjs.com/package/" + shown,
+    ...releaseFacts(previous, newCode, change, latestWhen, now),
     age_unread: !!doc.repohunter_too_large,
   };
 }
+
+const hooksOf = (versions, v) => (v ? npmHooks(versions[v] || {}) : []);
 
 // One package, one registry. `checked` is false when the registry could not be read; never a GO.
 export async function checkPackage(ecosystem, name, fetchJSON, now = Date.now()) {
@@ -131,25 +173,51 @@ export async function checkPackage(ecosystem, name, fetchJSON, now = Date.now())
   const unread = facts.age_unread;
   delete facts.age_unread;
   Object.assign(out, facts, { checked: true, exists: true });
-  const age = facts.age_days;
+  [out.reasons, out.verdict] = judge(facts, like, unread);
+  return out;
+}
+
+// Reasons and verdict for a package that exists. Same wording as _judge in repohunter_guard.py.
+function judge(facts, like, unread) {
+  const reasons = [];
+  const age = facts.age_days, freshAge = facts.latest_age_days;
   const young = age !== null && age < NEW_DAYS;
-  if (like) out.reasons.push("Name is close to the popular package '" + like.of + "' (" + like.how + ").");
-  if (young) out.reasons.push("First published " + age + " day(s) ago (" + facts.first_published + ").");
-  if (facts.runs_code_on_install) out.reasons.push("Installing it runs code: " + facts.install_detail + ".");
+  const fresh = freshAge !== null && freshAge < RELEASE_COOLDOWN_DAYS;
+  const latest = facts.latest_version, previous = facts.previous_version;
+  const newCode = facts.new_install_code, change = facts.publisher_change;
+  if (like) reasons.push("Name is close to the popular package '" + like.of + "' (" + like.how + ").");
+  if (young) reasons.push("First published " + age + " day(s) ago (" + facts.first_published + ").");
+  if (facts.runs_code_on_install) reasons.push("Installing it runs code: " + facts.install_detail + ".");
+  if (fresh && !young)
+    reasons.push("Latest version " + latest + " was published " + freshAge + " day(s) ago (" + facts.latest_published +
+      "). Hijacked maintainer accounts publish poisoned releases of real packages; " +
+      (previous ? "pin " + previous + " until this one is " + RELEASE_COOLDOWN_DAYS + " days old"
+        : "wait until it is " + RELEASE_COOLDOWN_DAYS + " days old") + ".");
+  if (newCode.length)
+    reasons.push("Version " + latest + " adds install-time code that " + previous + " did not run: " + newCode.join(", ") + ".");
+  if (change)
+    reasons.push("Version " + latest + " was published by the npm account '" + change.to + "'; " + previous +
+      " was published by '" + change.from + "'.");
   if (age === null)
-    out.reasons.push(unread
+    reasons.push(unread
       ? "The registry record is too large to read here, so its age is not checked."
       : "The registry gave no first-publish date, so its age is not checked.");
+  else if (freshAge === null)
+    reasons.push("The registry gave no publish date for version " + latest + ", so its release age is not checked.");
   if (like && age !== null && age < LOOKALIKE_NEW_DAYS) {
-    out.verdict = "SKIP";
-    out.reasons.push("A young package with a near-copy name is the typosquat pattern.");
-  } else if (like || young || facts.runs_code_on_install || age === null) {
-    out.verdict = "MAYBE";
-  } else {
-    out.verdict = "GO";
-    out.reasons.push("Exists, first published " + facts.first_published + ", no near-copy name, no install-time code.");
+    reasons.push("A young package with a near-copy name is the typosquat pattern.");
+    return [reasons, "SKIP"];
   }
-  return out;
+  if (fresh && newCode.length && previous) {
+    reasons.push("A days-old release that adds install-time code is how hijacked-account releases spread. Install " +
+      previous + " instead, or wait.");
+    return [reasons, "SKIP"];
+  }
+  if (like || young || fresh || newCode.length || change || facts.runs_code_on_install || age === null || freshAge === null)
+    return [reasons, "MAYBE"];
+  reasons.push("Exists, first published " + facts.first_published + ", latest version " + latest + " published " +
+    facts.latest_published + ", no near-copy name, no install-time code.");
+  return [reasons, "GO"];
 }
 
 // No registry named: check both and report where the name exists (or both misses), as the CLI does.
