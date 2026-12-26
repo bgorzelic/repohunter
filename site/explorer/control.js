@@ -240,6 +240,9 @@
       return ({ run, head, branch: name, status: state }) => {
         const running = run?.status === "running";
         const result = run?.status || state;
+        // The result comes from the process that ran the repo's own code, which could forge it.
+        // A forged pass looks the same as an honest one, so no such pass is shown as verified.
+        const reported = result === "passed" && run?.self_reported;
         card.dataset.state = state === "ready" ? result : state;
         update(
           branch,
@@ -251,7 +254,9 @@
             " · Assigned to " +
             task.agent,
         );
-        const parts = run ? [run.agent, result.replace("_", " ")] : [state];
+        const parts = run
+          ? [run.agent, reported ? "reported passed" : result.replace("_", " ")]
+          : [state];
         if (run && state !== "ready" && state !== result) parts.push(state);
         if (run?.agent === "Tests" && !running && run.tests != null)
           parts.push(
@@ -259,7 +264,6 @@
             run.skipped + " skipped",
           );
         if (run?.missing) parts.push(run.missing + " listed but not reported");
-        // The result comes from the process that ran the repo's own code, which could forge it.
         if (run?.self_reported && !running)
           parts.push("self-reported by the repo's test process");
         if (run?.exit_code != null) parts.push("exit " + run.exit_code);
@@ -278,7 +282,9 @@
                     ? "Inspect the result or choose another agent. No automatic retry."
                     : result === "completed"
                       ? "Agent finished. Review the diff and run tests separately."
-                      : "",
+                      : reported
+                        ? "The repo's own code reported this pass and could fake it. Review the diff before relying on it."
+                        : "",
         );
         evidence.hidden = !run?.head || running;
         if (run && !running) {
@@ -295,6 +301,7 @@
                 before,
                 after,
                 expected_failures,
+                self_reported: run.self_reported,
               },
               null,
               2,

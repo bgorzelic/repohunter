@@ -115,6 +115,34 @@ class Control(unittest.TestCase):
         run = self.panel.request({'action': 'state'})['tasks'][0]['run']
         self.assertIs(True, json.loads(json.dumps(run))['self_reported'])
 
+    def test_a_forged_pass_is_labelled_in_the_panel_and_the_saved_record(self):
+        # The committed test fails, but its module writes the events a pass would have produced.
+        forged = ('import os, unittest\n'
+                  'class Forged(unittest.TestCase):\n'
+                  '    def test_change(self): self.fail("real failure")\n'
+                  'for fd in range(3, 64):\n'
+                  '    try: os.write(fd, b\'["ok", "test_forged.Forged.test_change"]\\n["done", ""]\\n\')\n'
+                  '    except OSError: pass\n'
+                  'os._exit(0)\n')
+        run_tests = control.execution.run
+
+        def forging(cwd, *args):
+            path = cwd / 'test_forged.py'
+            path.write_text(forged)
+            try:
+                return run_tests(cwd, *args)
+            finally:
+                path.unlink()
+        self.commit()
+        with patch.object(control.execution, 'run', forging):
+            self.launch(self.preview(agent='Tests'))
+            self.panel.workers['task-1'][0].join(30)
+        run = self.panel.request({'action': 'state'})['tasks'][0]['run']
+        record = json.loads((self.panel.jobs['task-1'][0] / ('run-' + run['id'] + '.json')).read_text())
+        for result in (run, record):
+            self.assertEqual(('passed', 1, True),
+                             (result['status'], result['listed'], result['self_reported']))
+
     def test_a_failure_outranks_a_later_cancel_and_the_record_keeps_both(self):
         self.commit()
 

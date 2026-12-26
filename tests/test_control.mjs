@@ -81,7 +81,7 @@ test(
       await page.locator("#control-approve").press("Enter");
       const other = page.locator("#control article").last().locator("select");
       await other.focus();
-      await status.filter({ hasText: "passed" }).waitFor();
+      await status.filter({ hasText: "reported passed" }).waitFor();
       assert.ok(await other.evaluate((n) => document.activeElement === n));
       await card.locator(".control-map").press("Enter");
       assert.ok(
