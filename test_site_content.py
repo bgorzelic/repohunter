@@ -419,27 +419,30 @@ class OneLineInstaller(unittest.TestCase):
 
 
 class SiteDeploy(unittest.TestCase):
-    """The site only reaches repohunter.dev through this workflow, so its order is pinned."""
+    """Cloudflare Pages deploys site/ from main by itself; the workflow only checks it landed."""
 
     def setUp(self):
         root = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(root, ".github", "workflows", "deploy-site.yml"), encoding="utf-8") as f:
+        self.workflows = os.path.join(root, ".github", "workflows")
+        with open(os.path.join(self.workflows, "check-site.yml"), encoding="utf-8") as f:
             self.workflow = f.read()
         sys.path.insert(0, os.path.join(root, "scripts"))
         import smoke_check_site
         self.smoke = smoke_check_site
 
-    def test_release_check_runs_before_the_deploy_and_smoke_check_after(self):
-        order = [self.workflow.index(text) for text in (
-            "Check the deploy secrets exist", "smoke_check_site.py --release-published",
-            "pages deploy site --project-name=repohunter", "smoke_check_site.py --wait")]
-        self.assertEqual(order, sorted(order))
+    def test_no_workflow_needs_a_cloudflare_secret(self):
+        for name in os.listdir(self.workflows):
+            with open(os.path.join(self.workflows, name), encoding="utf-8") as f:
+                self.assertNotIn("CLOUDFLARE_API_TOKEN", f.read(), name)
 
-    def test_deploys_after_the_pypi_workflow_by_its_real_name(self):
-        root = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(root, ".github", "workflows", "publish.yml"), encoding="utf-8") as f:
-            name = re.search(r"^name:\s*(.+)$", f.read(), re.M).group(1).strip()
-        self.assertIn('workflows: ["%s"]' % name, self.workflow)
+    def test_check_runs_for_everything_pages_deploys(self):
+        for path in ('"site/**"', '"functions/**"'):
+            self.assertIn(path, self.workflow)
+        self.assertIn("smoke_check_site.py --wait", self.workflow)
+
+    def test_smoke_check_proves_the_push_is_live(self):
+        import inspect
+        self.assertIn("check_matches_checkout()", inspect.getsource(self.smoke.run_checks))
 
     def test_smoke_check_reads_the_version_the_package_ships(self):
         import repohunter_mcp

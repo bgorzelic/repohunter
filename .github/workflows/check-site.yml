@@ -1,0 +1,33 @@
+name: Check live site
+
+# repohunter.dev deploys on its own: the Cloudflare Pages project "repohunter-site" is connected to
+# this repository and publishes site/ (with functions/) on every push to main that touches them.
+# No secret or token is involved. This workflow only confirms the push went live: it waits for the
+# live site to serve this commit's files, then checks the pages, both installers and the pinned
+# version. A red run here means the deploy did not land or the site is wrong.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "functions/**"
+      - "scripts/smoke_check_site.py"
+      - ".github/workflows/check-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-site
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Live site matches main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the deploy, then smoke check
+        run: python3 scripts/smoke_check_site.py --wait 600
