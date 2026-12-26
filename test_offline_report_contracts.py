@@ -52,7 +52,8 @@ class OfflineReport(unittest.TestCase):
         names = re.findall(r'<script src="\./([^"]+)" defer></script>', template)
         # Offline HTML omits the live control interface and retains all other scripts.
         names.remove('control.js')
-        self.assertNotIn('control.css', report_html(graph))
+        # The map may list control.css as a file, so check for the stylesheet link, not the name.
+        self.assertNotIn('href="./control.css"', report_html(graph))
         self.assertTrue(names)
         scripts = []
         data = {}

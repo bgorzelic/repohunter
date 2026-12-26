@@ -1,0 +1,49 @@
+name: Refresh explorer demo
+
+# After each GitHub Release, rebuild the public demo maps so the homepage and /explorer/ compare the
+# latest two releases. Commits to main only if the suite passes on the new maps; Cloudflare Pages
+# deploys that push like any other.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-demo
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0  # tags and blame need full history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pin TypeScript for script analysis (same as CI)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ts" --ignore-scripts --no-audit --no-fund typescript@5.9.3
+          echo "REPOHUNTER_TYPESCRIPT=$RUNNER_TEMP/ts/node_modules/typescript/lib/typescript.js" >> "$GITHUB_ENV"
+          npm ci --prefix worker/mcp --ignore-scripts --no-audit --no-fund
+      - name: Rebuild demo maps from the latest two release tags
+        run: python3 scripts/refresh_demo_map.py
+      - name: Run the suite against the new maps
+        run: |
+          cp config.example.json config.json
+          python -m unittest
+          rm -f config.json
+      - name: Commit if the maps changed
+        run: |
+          git diff --quiet -- site/explorer/api && { echo "Demo already current."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/explorer/api/map.json site/explorer/api/baseline.json
+          git commit -m "chore(site): refresh explorer demo to the latest two releases"
+          git push origin HEAD:main

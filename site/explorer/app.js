@@ -1672,7 +1672,9 @@ async function loadReleaseDiff(explicitView) {
     if (request !== comparisonId) return;
     if (earlier.schema !== graph.schema || earlier.repository !== graph.repository)
       throw new Error("Different map");
-    const diff = preview ? compareSnapshots(graph, earlier) : showComparison(earlier, "v0.7.0");
+    const from = releaseName(earlier), to = releaseName(graph);
+    if ($("release-label")) $("release-label").textContent = from + " → " + to;
+    const diff = preview ? compareSnapshots(graph, earlier) : showComparison(earlier, from);
     if (preview) changes = changeIndex(diff, earlier);
     const paths = [...diff.changed, ...diff.added];
     const first = paths.includes("repohunter_explorer/report.py")
@@ -1697,6 +1699,14 @@ async function loadReleaseDiff(explicitView) {
     strip.hidden = true;
     if (!preview) clearComparison("Release comparison unavailable. Choose an earlier map to compare.");
   }
+}
+
+// The demo maps carry the release tag they were built from; older maps fall back to the commit.
+function releaseName(map) {
+  const tag = map.snapshot?.release;
+  if (typeof tag === "string" && /^v[0-9]+\.[0-9]+\.[0-9]+$/.test(tag)) return tag;
+  const head = map.snapshot?.head;
+  return typeof head === "string" && /^[0-9a-f]{7,64}$/.test(head) ? head.slice(0, 7) : "earlier map";
 }
 
 function changeIndex(diff, earlier) {
