@@ -53,6 +53,7 @@ test(
       join(repo, "test_rate.py"),
       `from pathlib import Path
 import unittest
+import cart
 
 class RateTest(unittest.TestCase):
     def test_change(self):
@@ -201,6 +202,8 @@ git -c user.name=Fixture -c user.email=fixture@example.invalid -c core.hooksPath
       await page.click("#control-approve");
       await status.filter({ hasText: /completed/i }).waitFor();
       assert.doesNotMatch(await status.innerText(), /\bpassed\b/i);
+      const color = () => status.evaluate((n) => getComputedStyle(n).color);
+      const plain = await color();
       assert.equal(readFileSync(received, "utf8"), tasks[0].assignment);
       const head = git(checkout, "rev-parse", "HEAD");
       assert.notEqual(head, base);
@@ -217,12 +220,41 @@ git -c user.name=Fixture -c user.email=fixture@example.invalid -c core.hooksPath
       await status.filter({ hasText: /\bpassed\b/i }).waitFor();
       assert.equal(launches, 2);
       assert.match(await status.innerText(), /\b1 tests?\b.*\b0 skipped\b/i);
+      assert.match(await status.innerText(), /\breported passed\b/i);
       assert.match(await status.innerText(), /self-reported/i);
       assert.ok(existsSync(tested));
       assert.equal(git(checkout, "status", "--porcelain"), "");
       assert.equal(git(checkout, "rev-parse", "HEAD"), head);
       writeFileSync(join(checkout, "price.py"), "rate = 3\n");
       await status.filter({ hasText: /stale/i }).waitFor();
+
+      // Forge a pass: the changed module writes the events its failing test should have earned.
+      writeFileSync(
+        join(checkout, "price.py"),
+        `rate = 3
+import os
+for fd in range(3, 64):
+    try: os.write(fd, b'["ok", "test_rate.RateTest.test_change"]\\n["done", ""]\\n')
+    except OSError: pass
+os._exit(0)
+`,
+      );
+      git(checkout, "commit", "-qm", "forge a pass", "--", "price.py");
+      await status.filter({ hasText: /ready|stale/i }).waitFor();
+      await review("Tests");
+      await page.click("#control-approve");
+      await status.filter({ hasText: /\bpassed\b/i }).waitFor();
+      // Nothing can tell this from an honest pass, so no pass may look verified.
+      assert.equal(await color(), plain);
+      assert.match(await status.innerText(), /\breported passed\b/i);
+      assert.match(
+        await card.locator(".control-advice").innerText(),
+        /repo's own code reported this pass and could fake it/i,
+      );
+      assert.match(
+        await card.locator("details pre").textContent(),
+        /"self_reported": true/,
+      );
       assert.equal(git(repo, "status", "--porcelain"), "");
       assert.equal(git(repo, "rev-parse", "HEAD"), base);
       assert.deepEqual(errors, []);

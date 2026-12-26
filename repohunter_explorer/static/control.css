@@ -93,9 +93,6 @@
 #control .control-bar span {
   color: var(--cyan);
 }
-#control [data-state="passed"] .control-status {
-  color: var(--lime);
-}
 #control summary {
   cursor: pointer;
   color: var(--soft);
