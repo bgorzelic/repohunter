@@ -248,7 +248,10 @@ the full list. A repo on its own is enough — `repohunter fastapi/fastapi` runs
   `/repohunter:find <need>`, `/repohunter:guard <packages>`.
 - **Package-name guard:** `repohunter guard pip install <name>` (or `npm install <name>`) reads the
   registry before anything installs: does the package exist, is the name a near-copy of a popular
-  one, is it days old, does installing it run code. Exit code 0 / 1 / 2 for GO / MAYBE / SKIP, so
+  one, is it days old, does installing it run code. It also reads the latest release: under 7 days
+  old is a MAYBE that names the version to pin instead, and a days-old release that adds install-time
+  code the previous one did not run is a SKIP, the pattern of 2026's hijacked-account npm worms.
+  Exit code 0 / 1 / 2 for GO / MAYBE / SKIP, so
   it drops into a hook. Agents get the same check as the `check_package` MCP tool.
 - **Not working?** `repohunter doctor` checks Python, git, your GitHub token and network, and
   says how to fix what is missing.

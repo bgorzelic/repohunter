@@ -24,7 +24,9 @@ RepoHunter ships as an **MCP server** (`repohunter-mcp`). If it's connected, cal
 
 - `check_package(name, ecosystem)` → **before every `pip install` / `npm install` of a package you have
   not checked this session**: does the name exist on the registry, is it a near-copy of a popular
-  package, was it first published days ago, does installing it run code. SKIP means do not install;
+  package, was it first published days ago, does installing it run code, is its latest release under
+  7 days old (pin the previous version it names), does that release add install-time code or come
+  from a different npm publishing account. SKIP means do not install;
   a name that does not exist may be one you invented. CLI: `repohunter guard pip install <name>`.
 - `evaluate_repo(repo, project?)` → real stars/license/last-push + RepoHunter's labeled scores
   (popularity/freshness/health/maturity), a **resource-fit** read (runs easily / needs RAM / wants a GPU),

@@ -1910,7 +1910,8 @@ CHECK A REPO
 CHECK A PACKAGE NAME
   repohunter guard [--pypi | --npm] <package> [more...] [--json]
                                          does it exist, is the name a near-copy of a popular
-                                         one, is it days old, does installing it run code
+                                         one, is it days old, does installing it run code,
+                                         is its latest release days old or newly running code
   repohunter guard pip install requests  paste the install line as it is
 
 SEE THE CODE

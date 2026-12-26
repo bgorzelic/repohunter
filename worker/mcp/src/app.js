@@ -7,7 +7,7 @@
  *
  *   check_repo      verdict and score for one public GitHub repository
  *   compare_repos   the same for two or three, side by side
- *   check_package   does a PyPI or npm package name exist, is it a near-copy, is it brand new
+ *   check_package   does a PyPI or npm package name exist, is it a near-copy, is it or its latest release brand new
  *
  * Read-only, no sign-in, no state: each request builds its own server. Nothing about the caller is
  * stored. Optional GITHUB_TOKEN secret raises GitHub's rate limit. MIT (c) 2026 Brian Gorzelic.
@@ -82,6 +82,9 @@ const PACKAGE = z.object({
   registry_name: z.string().optional(), latest_version: z.string().nullable().optional(),
   first_published: z.string().nullable().optional(), age_days: z.number().nullable().optional(),
   runs_code_on_install: z.boolean().optional(), install_detail: z.string().nullable().optional(), url: z.string().optional(),
+  latest_published: z.string().nullable().optional(), latest_age_days: z.number().nullable().optional(),
+  previous_version: z.string().nullable().optional(), new_install_code: z.array(z.string()).optional(),
+  publisher_change: z.object({ from: z.string(), to: z.string() }).nullable().optional(),
 });
 
 export function buildServer(env, fetchImpl = fetch) {
@@ -116,7 +119,9 @@ export function buildServer(env, fetchImpl = fetch) {
     title: "Check a package name",
     description: "Use this before suggesting a pip or npm install command. Reads the registry only and never installs. " +
       "Says whether the package exists (an invented name is SKIP), whether its name is a near-copy of a well-known " +
-      "package, whether it was first published in the last 30 days, and whether installing it runs code.",
+      "package, whether it was first published in the last 30 days, whether installing it runs code, whether its latest " +
+      "release is under 7 days old (and which version to pin instead), and whether that release adds install-time code " +
+      "or comes from a different npm publishing account than the one before.",
     inputSchema: {
       name: z.string().min(1).max(214).describe("The package name exactly as it would be installed"),
       registry: z.enum(["pypi", "npm"]).optional().describe("Leave out to check both registries"),

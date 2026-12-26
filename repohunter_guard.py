@@ -3,12 +3,16 @@
 
 AI coding agents sometimes invent package names, and attackers register the names they invent, or
 names one keystroke away from a popular package. This reads the registry itself (PyPI or npm) and
-answers four questions, each from a fact you can check by hand:
+answers these questions, each from a fact you can check by hand:
 
   1. Does the package exist?
   2. Is its name a near-copy of a much better known package?
   3. Was it first published only days ago?
   4. Does installing it run code (npm install scripts, or a PyPI release with no wheel)?
+  5. Is its latest release only days old? Hijacked maintainer accounts publish poisoned releases
+     of real packages; a short wait lets registries and scanners catch them.
+  6. Does the latest release add install-time code the previous release did not run, or (npm)
+     come from a different publishing account?
 
 It never installs or downloads the package. A failed lookup is "not checked", never "clean".
 Stdlib only.
@@ -30,6 +34,7 @@ LIMIT = 64000000            # bytes; npm's full document for a long-lived packag
 NEW_DAYS = 30               # first published this recently is worth a second look
 LOOKALIKE_NEW_DAYS = 365    # a near-copy of a popular name that is also this young is a SKIP
 MIN_LOOKALIKE_LEN = 5       # shorter names collide by accident too often to mean anything
+RELEASE_COOLDOWN_DAYS = 7   # a latest release younger than this is worth waiting out
 
 # Well-known names per registry. Used only as the "much better known package" side of the
 # lookalike check, so a missing entry costs a missed warning, never a false one.
@@ -155,6 +160,13 @@ def _days_since(iso):
     return max(0, int((time.time() - time.mktime(t) + time.timezone) // 86400))
 
 
+def _release_facts(latest, previous, new_code, publisher_change, latest_when):
+    return {"latest_published": latest_when[:10] if latest_when else None,
+            "latest_age_days": _days_since(latest_when) if latest_when else None,
+            "previous_version": previous, "new_install_code": new_code,
+            "publisher_change": publisher_change}
+
+
 def _pypi_facts(name, fetch):
     doc = fetch(PYPI % urllib.parse.quote(name, safe=""))
     info = doc.get("info") or {}
@@ -163,13 +175,34 @@ def _pypi_facts(name, fetch):
     uploads = sorted(u for u in uploads if u)
     latest = doc.get("urls") or []
     kinds = {f.get("packagetype") for f in latest}
-    return {"registry_name": info.get("name") or name, "latest_version": info.get("version"),
-            "first_published": uploads[0][:10] if uploads else None,
-            "age_days": _days_since(uploads[0]) if uploads else None,
-            "runs_code_on_install": bool(latest) and "bdist_wheel" not in kinds,
-            "install_detail": "latest release has no wheel, so installing runs its build script"
-            if latest and "bdist_wheel" not in kinds else None,
-            "url": "https://pypi.org/project/%s/" % (info.get("name") or name)}
+    # Each release: when its first file was uploaded, and whether it has a wheel. Fully yanked
+    # releases are skipped: pip will not pick them.
+    when = {}
+    for version, files in (doc.get("releases") or {}).items():
+        live = [f for f in (files or []) if not f.get("yanked")]
+        times = sorted(f.get("upload_time_iso_8601") or f.get("upload_time") or "" for f in live)
+        times = [t for t in times if t]
+        if times:
+            when[version] = (times[0], any(f.get("packagetype") == "bdist_wheel" for f in live))
+    current = info.get("version")
+    latest_when = when.get(current, (None, None))[0]
+    earlier = sorted((t, v) for v, (t, _) in when.items() if latest_when and t < latest_when)
+    previous = earlier[-1][1] if earlier else None
+    new_code = (["build script (the release has no wheel; %s had one)" % previous]
+                if previous and latest and "bdist_wheel" not in kinds and when[previous][1] else [])
+    facts = {"registry_name": info.get("name") or name, "latest_version": current,
+             "first_published": uploads[0][:10] if uploads else None,
+             "age_days": _days_since(uploads[0]) if uploads else None,
+             "runs_code_on_install": bool(latest) and "bdist_wheel" not in kinds,
+             "install_detail": "latest release has no wheel, so installing runs its build script"
+             if latest and "bdist_wheel" not in kinds else None,
+             "url": "https://pypi.org/project/%s/" % (info.get("name") or name)}
+    facts.update(_release_facts(current, previous, new_code, None, latest_when))
+    return facts
+
+
+def _npm_hooks(manifest):
+    return [h for h in ("preinstall", "install", "postinstall") if (manifest.get("scripts") or {}).get(h)]
 
 
 def _npm_facts(name, fetch):
@@ -179,14 +212,25 @@ def _npm_facts(name, fetch):
         raise NotFound(name)  # unpublished: the name is listed but nothing can be installed
     latest = (doc.get("dist-tags") or {}).get("latest")
     manifest = versions.get(latest) or {}
-    hooks = [h for h in ("preinstall", "install", "postinstall") if (manifest.get("scripts") or {}).get(h)]
-    created = (doc.get("time") or {}).get("created")
-    return {"registry_name": doc.get("name") or name, "latest_version": latest,
-            "first_published": created[:10] if created else None,
-            "age_days": _days_since(created) if created else None,
-            "runs_code_on_install": bool(hooks),
-            "install_detail": "runs %s script on install" % ", ".join(hooks) if hooks else None,
-            "url": "https://www.npmjs.com/package/%s" % (doc.get("name") or name)}
+    hooks = _npm_hooks(manifest)
+    times = doc.get("time") or {}
+    created = times.get("created")
+    latest_when = times.get(latest)
+    earlier = sorted((t, v) for v, t in times.items()
+                     if v in versions and v != latest and t and latest_when and t < latest_when)
+    previous = earlier[-1][1] if earlier else None
+    before = versions.get(previous) or {}
+    new_code = [h for h in hooks if h not in _npm_hooks(before)] if previous else []
+    who = [((versions.get(v) or {}).get("_npmUser") or {}).get("name") for v in (previous, latest)]
+    change = {"from": who[0], "to": who[1]} if previous and all(who) and who[0] != who[1] else None
+    facts = {"registry_name": doc.get("name") or name, "latest_version": latest,
+             "first_published": created[:10] if created else None,
+             "age_days": _days_since(created) if created else None,
+             "runs_code_on_install": bool(hooks),
+             "install_detail": "runs %s script on install" % ", ".join(hooks) if hooks else None,
+             "url": "https://www.npmjs.com/package/%s" % (doc.get("name") or name)}
+    facts.update(_release_facts(latest, previous, new_code, change, latest_when))
+    return facts
 
 
 def check_package(ecosystem, name, fetch=fetch_json):
@@ -215,26 +259,54 @@ def check_package(ecosystem, name, fetch=fetch_json):
                               % type(e).__name__)
         return out
     out.update(facts, checked=True, exists=True)
-    age = facts["age_days"]
-    young = age is not None and age < NEW_DAYS
-    if like:
-        out["reasons"].append("Name is close to the popular package '%s' (%s)." % (like["of"], like["how"]))
-    if young:
-        out["reasons"].append("First published %d day(s) ago (%s)." % (age, facts["first_published"]))
-    if facts["runs_code_on_install"]:
-        out["reasons"].append("Installing it runs code: %s." % facts["install_detail"])
-    if age is None:
-        out["reasons"].append("The registry gave no first-publish date, so its age is not checked.")
-    if like and age is not None and age < LOOKALIKE_NEW_DAYS:
-        out["verdict"] = "SKIP"
-        out["reasons"].append("A young package with a near-copy name is the typosquat pattern.")
-    elif like or young or facts["runs_code_on_install"] or age is None:
-        out["verdict"] = "MAYBE"
-    else:
-        out["verdict"] = "GO"
-        out["reasons"].append("Exists, first published %s, no near-copy name, no install-time code."
-                              % facts["first_published"])
+    out["reasons"], out["verdict"] = _judge(facts, like)
     return out
+
+
+def _judge(facts, like):
+    """Reasons and verdict for a package that exists. Shared wording with the worker's port."""
+    reasons = []
+    age, fresh_age = facts["age_days"], facts["latest_age_days"]
+    young = age is not None and age < NEW_DAYS
+    fresh = fresh_age is not None and fresh_age < RELEASE_COOLDOWN_DAYS
+    latest, previous = facts["latest_version"], facts["previous_version"]
+    new_code, change = facts["new_install_code"], facts["publisher_change"]
+    if like:
+        reasons.append("Name is close to the popular package '%s' (%s)." % (like["of"], like["how"]))
+    if young:
+        reasons.append("First published %d day(s) ago (%s)." % (age, facts["first_published"]))
+    if facts["runs_code_on_install"]:
+        reasons.append("Installing it runs code: %s." % facts["install_detail"])
+    if fresh and not young:
+        reasons.append("Latest version %s was published %d day(s) ago (%s). Hijacked maintainer "
+                       "accounts publish poisoned releases of real packages; %s."
+                       % (latest, fresh_age, facts["latest_published"],
+                          "pin %s until this one is %d days old" % (previous, RELEASE_COOLDOWN_DAYS)
+                          if previous else "wait until it is %d days old" % RELEASE_COOLDOWN_DAYS))
+    if new_code:
+        reasons.append("Version %s adds install-time code that %s did not run: %s."
+                       % (latest, previous, ", ".join(new_code)))
+    if change:
+        reasons.append("Version %s was published by the npm account '%s'; %s was published by '%s'."
+                       % (latest, change["to"], previous, change["from"]))
+    if age is None:
+        reasons.append("The registry gave no first-publish date, so its age is not checked.")
+    elif fresh_age is None:
+        reasons.append("The registry gave no publish date for version %s, so its release age is not "
+                       "checked." % latest)
+    if like and age is not None and age < LOOKALIKE_NEW_DAYS:
+        reasons.append("A young package with a near-copy name is the typosquat pattern.")
+        return reasons, "SKIP"
+    if fresh and new_code and previous:
+        reasons.append("A days-old release that adds install-time code is how hijacked-account "
+                       "releases spread. Install %s instead, or wait." % previous)
+        return reasons, "SKIP"
+    if like or young or fresh or new_code or change or facts["runs_code_on_install"] \
+            or age is None or fresh_age is None:
+        return reasons, "MAYBE"
+    reasons.append("Exists, first published %s, latest version %s published %s, no near-copy name, "
+                   "no install-time code." % (facts["first_published"], latest, facts["latest_published"]))
+    return reasons, "GO"
 
 
 INSTALLERS = {"pip": "pypi", "pip3": "pypi", "uv": "pypi", "pipx": "pypi", "poetry": "pypi",

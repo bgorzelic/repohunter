@@ -27,7 +27,26 @@ def pypi(name, days_ago, wheel=True):
 
 def npm(name, days_ago, scripts=None, created=True):
     doc = {"name": name, "dist-tags": {"latest": "1.0.0"}, "versions": {"1.0.0": {"scripts": scripts or {}}}}
-    doc["time"] = {"created": iso(days_ago)} if created else {}
+    doc["time"] = {"created": iso(days_ago), "1.0.0": iso(days_ago)} if created else {}
+    return doc
+
+
+def history(name, releases):
+    """npm record with several releases: [(version, days_ago, scripts, publisher)], latest last."""
+    doc = {"name": name, "dist-tags": {"latest": releases[-1][0]}, "versions": {},
+           "time": {"created": iso(releases[0][1])}}
+    for version, days_ago, scripts, who in releases:
+        doc["time"][version] = iso(days_ago)
+        doc["versions"][version] = {"scripts": scripts or {}, "_npmUser": {"name": who}}
+    return doc
+
+
+def pypi_history(name, releases):
+    doc = {"info": {"name": name, "version": releases[-1][0]}, "releases": {}}
+    for version, days_ago, wheel in releases:
+        doc["releases"][version] = [{"upload_time_iso_8601": iso(days_ago),
+                                     "packagetype": "bdist_wheel" if wheel else "sdist"}]
+    doc["urls"] = doc["releases"][releases[-1][0]]
     return doc
 
 
@@ -51,6 +70,15 @@ CASES = [
     {"ecosystem": "npm", "name": "dateless", "doc": npm("dateless", 0, created=False)},
     {"ecosystem": "npm", "name": "zzz-invented", "doc": None},
     {"ecosystem": "cargo", "name": "serde", "doc": None},
+    {"ecosystem": "npm", "name": "settled", "doc": history("settled", [("1.0.0", 900, None, "ann"), ("1.1.0", 30, None, "ann")])},
+    {"ecosystem": "npm", "name": "fresh", "doc": history("fresh", [("1.0.0", 900, None, "ann"), ("1.1.0", 2, None, "ann")])},
+    {"ecosystem": "npm", "name": "wormed", "doc": history("wormed", [("4.0.0", 900, None, "ann"),
+                                                                    ("4.0.1", 0, {"preinstall": "node s.mjs"}, "ann")])},
+    {"ecosystem": "npm", "name": "hooked", "doc": history("hooked", [("1.0.0", 900, None, "ann"),
+                                                                    ("1.1.0", 60, {"postinstall": "x"}, "ann")])},
+    {"ecosystem": "npm", "name": "handover", "doc": history("handover", [("1.0.0", 900, None, "ann"), ("1.1.0", 60, None, "bob")])},
+    {"ecosystem": "pypi", "name": "nowheel", "doc": pypi_history("nowheel", [("1.0", 900, True), ("1.1", 60, False)])},
+    {"ecosystem": "pypi", "name": "freshpy", "doc": pypi_history("freshpy", [("1.0", 900, True), ("1.1", 1, True)])},
 ]
 
 
