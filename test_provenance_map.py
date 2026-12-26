@@ -49,6 +49,47 @@ class ProvenanceMap(unittest.TestCase):
             self.assertEqual(graph['scope']['authorship']['ai_commits'], 1)
             self.assertEqual(graph['nodes'][0]['declarations']['tools'], {'AI (tool unspecified)': 1})
 
+    def test_lines_are_split_by_declared_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def git(*args):
+                subprocess.run(['git', '-C', str(root), '-c', 'user.email=fixture@example.invalid',
+                                '-c', 'user.name=Fixture', '-c', 'commit.gpgsign=false', *args], check=True)
+
+            clock = iter(range(1700000000, 1800000000, 3600))
+
+            def commit(lines, message):
+                with (root / 'app.py').open('a') as f:
+                    f.write(''.join(f'v_{len(message)}_{i} = {i}\n' for i in range(lines)))
+                git('add', 'app.py')
+                # Distinct author times: "unmarked" means at or after the first AI marker.
+                git('commit', '-qm', message, '--date', f'{next(clock)} +0000')
+
+            git('init', '-q')
+            commit(2, 'human start')
+            commit(3, 'a\n\nCo-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>')
+            commit(4, 'bb\n\nCo-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>')
+            commit(5, 'ccc\n\nCo-authored-by: Claude <noreply@anthropic.com>')
+            commit(1, 'dddd no marker after markers began')
+            commit(6, 'squash (#9)\n\n* part one\n\nCo-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>\n\n'
+                      '* part two\n\nCo-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>\n\n'
+                      'Co-authored-by: Claude <noreply@anthropic.com>')
+            graph = build_map(root)
+            node = graph['nodes'][0]
+            # The squash merge's body names the model; its own trailer does not.
+            self.assertEqual(node['model_lines'], {'Claude Opus 4.8': 9, 'Claude Fable 5.2': 4,
+                                                   'AI, model not declared': 5})
+            self.assertEqual(node['authorship'], {'ai': 18, 'human': 2, 'unmarked': 1, 'bot': 0, 'unknown': 0})
+            # The declaration summary still reads trailers only.
+            self.assertEqual(graph['scope']['authorship']['declarations']['models'],
+                             {'Claude Opus 4.8': 1, 'Claude Fable 5.2': 1})
+            meta = graph['scope']['authorship']
+            self.assertEqual(meta['lines'], node['authorship'])
+            self.assertEqual(list(meta['model_lines']), ['Claude Opus 4.8', 'AI, model not declared',
+                                                         'Claude Fable 5.2'])
+            self.assertNotIn('fixture@example.invalid', json.dumps(graph))
+
     def test_incomplete_report_is_rejected(self):
         with self.assertRaises(ValueError):
             generate_report({'schema': 'repohunter.map.v1', 'scope': {}, 'nodes': [],

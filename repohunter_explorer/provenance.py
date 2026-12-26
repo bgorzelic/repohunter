@@ -34,14 +34,14 @@ _FLAGS = re.IGNORECASE | re.ASCII
 _VERSION = r"[0-9]{1,3}(?:\.[0-9]{1,3}){0,2}"
 # Display name and bot address must both match exactly; extra words or another address never count.
 CLAUDE_COAUTHOR = re.compile(
-    rf"Claude(?: (?:Code|(Opus|Sonnet|Haiku)))?(?: ({_VERSION}))?[ \t]+<noreply@anthropic\.com>",
+    rf"Claude(?: (?:Code|(Opus|Sonnet|Haiku|Fable)))?(?: ({_VERSION}))?[ \t]+<noreply@anthropic\.com>",
     _FLAGS)
 COPILOT_COAUTHOR = re.compile(
     r"Copilot[ \t]+<(?:[0-9]+\+)?Copilot@users\.noreply\.github\.com>", _FLAGS)
-CLAUDE_LABEL = re.compile(rf"Claude (Opus|Sonnet|Haiku) ({_VERSION})", _FLAGS)
+CLAUDE_LABEL = re.compile(rf"Claude (Opus|Sonnet|Haiku|Fable) ({_VERSION})", _FLAGS)
 MODEL_IDS = re.compile(
-    r"claude-(?:opus|sonnet|haiku)-[0-9]{1,2}(?:-[0-9]{1,2})?(?:-[0-9]{8})?"
-    r"|claude-[0-9](?:-[0-9])?-(?:opus|sonnet|haiku)(?:-[0-9]{8})?"
+    r"claude-(?:opus|sonnet|haiku|fable)-[0-9]{1,2}(?:-[0-9]{1,2})?(?:-[0-9]{8})?"
+    r"|claude-[0-9](?:-[0-9])?-(?:opus|sonnet|haiku|fable)(?:-[0-9]{8})?"
     r"|gpt-[0-9](?:\.[0-9]{1,2})?o?(?:-(?:mini|nano|turbo|pro|codex))?"
     r"|o[0-9](?:-(?:mini|pro))?"
     r"|gemini-[0-9](?:\.[0-9])?-(?:pro|flash|flash-lite|ultra)",

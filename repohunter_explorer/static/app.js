@@ -338,7 +338,62 @@ function lensStyle(node) {
       ? { color: "#c4a6ff", alpha: 1, label: `Mostly AI-marked · ${counts}` }
       : { color: "#f1bd57", alpha: 1, label: `Some AI-marked · ${counts}` };
   }
+  if (lens === "models") {
+    const lines = node.model_lines,
+      a = node.authorship;
+    if (!a) return { color: "#8293a6", alpha: 0.25, label: "No authorship evidence" };
+    const total = a.ai + a.human + a.unmarked + a.bot + a.unknown;
+    if (!lines) {
+      const rest = `${a.human} before any marker · ${a.unmarked} unmarked · ${a.unknown} unknown`;
+      return a.ai === 0 && a.unmarked === 0 && a.human > 0
+        ? { color: "#55d5ee", alpha: 0.55, label: `No AI-marked lines · ${rest}` }
+        : { color: "#6f8294", alpha: 0.4, label: `No AI-marked lines · ${rest}` };
+    }
+    const [top, count] = Object.entries(lines).sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))[0];
+    const tone = modelTone(top);
+    return { color: tone.color, alpha: 1,
+      label: `Most lines: ${top} · ${count} of ${total} lines (self-reported in commit trailers)` };
+  }
   return { color: colors[node.role], alpha: 1, label: names[node.role] };
+}
+
+// One color per declared model, in the order of most lines across the map. Labels come from commit
+// trailers: what a commit says, not proof of which model wrote a line.
+const MODEL_TONES = [
+  ["#c4a6ff", "Purple"], ["#f1bd57", "Amber"], ["#5fd0b5", "Teal"], ["#f29abd", "Pink"],
+  ["#8fd16a", "Green"], ["#f49770", "Coral"], ["#7fb2ff", "Sky"], ["#e0e070", "Lemon"],
+];
+const UNDECLARED_MODEL = "AI, model not declared";
+
+function modelTone(name) {
+  if (name === UNDECLARED_MODEL) return { color: "#9a86c0", name: "Dusk" };
+  const order = Object.keys(graph.scope?.authorship?.model_lines || {}).filter((m) => m !== UNDECLARED_MODEL);
+  const at = order.indexOf(name);
+  const [color, label] = at >= 0 && at < MODEL_TONES.length ? MODEL_TONES[at] : ["#b9c3cf", "Silver"];
+  return { color, name: label };
+}
+
+function modelsStatus() {
+  const meta = graph.scope?.authorship;
+  if (!meta?.available)
+    return "No Git history was readable, so there is no authorship evidence.";
+  if (!meta.model_lines)
+    return "This map was saved before RepoHunter counted lines per model. Build it again with repohunter explore to see the split.";
+  const t = meta.lines,
+    all = t.ai + t.human + t.unmarked + t.bot + t.unknown;
+  const pct = (n) => (all ? Math.round((100 * n) / all) : 0) + "%";
+  const rows = Object.entries(meta.model_lines).map(([name, n]) =>
+    `${modelTone(name).name} · ${name} ${n.toLocaleString()} lines (${pct(n)})`);
+  const rest = [
+    `Blue · before any AI marker ${t.human.toLocaleString()} (${pct(t.human)})`,
+    `Slate · unmarked since markers began ${t.unmarked.toLocaleString()} (${pct(t.unmarked)})`,
+    t.bot ? `bots ${t.bot.toLocaleString()}` : "",
+    t.unknown ? `unknown ${t.unknown.toLocaleString()} (${pct(t.unknown)})` : "",
+  ].filter(Boolean);
+  return `Lines in mapped files, by the model each commit declares: ${rows.length ? rows.join(" / ") : "no AI-marked lines"}` +
+    ` / ${rest.join(" / ")}. Each file takes the color of the model with the most lines. Model names are self-reported in Co-Authored-By lines` +
+    ` (a squash merge's body counts when its own trailer names no model); they do not prove which model wrote a line, and unmarked lines are not proven human.` +
+    (meta.shallow ? " Shallow clone: older lines are unknown." : "");
 }
 
 function connectionVisible(edge) {
@@ -705,6 +760,7 @@ function draw() {
     diff: `${graph.nodes.filter((n) => n.decisions?.changed).length} files had Git changes when this picture was saved. Coral: edited files. Green: new files. Amber: files that name a changed file. Deleted files are not shown. This is not a live view.`,
     hotspots: `${graph.nodes.filter((n) => n.decisions?.untested_hotspot === true).length} files need a closer look at testing: other code names them, but no test file directly names them in the relationships we found. Pink highlights these files; gray means we could not check. This does not mean they have no tests.`,
     authorship: authorshipStatus(),
+    models: modelsStatus(),
     changes: changes ? "Teal · " + changes.added.size + " added. Amber · " + changes.changed.size +
       " changed. Gray · unchanged or skipped. " + changes.removed + " removed paths listed under Compare." : "",
     reuse: reuse ? `Teal · ${reuse.identical} exact file matches. ` +
@@ -796,6 +852,16 @@ function showEvidence(box, node) {
         ? "Same SHA-256 in the comparison map." + (matched.others ? " Other matches: " + matched.others : "")
         : matched.count + " shared five-line windows in the best match. Windows may overlap."),
       element("small", "Templates and common dependencies can match. Origin and direction are unknown."));
+    box.append(panel);
+  }
+  if (node.model_lines && (lens === "authorship" || lens === "models")) {
+    const panel = element("div", undefined, "source-proof");
+    const rows = Object.entries(node.model_lines).sort((x, y) => y[1] - x[1])
+      .map(([name, n]) => name + " · " + n + (n === 1 ? " line" : " lines")).join(" / ");
+    const a = node.authorship;
+    panel.append(element("strong", "Lines by declared model"),
+      element("p", rows + ` / before any marker · ${a.human} / unmarked · ${a.unmarked} / unknown · ${a.unknown}`),
+      element("small", "From git blame of the saved file and each commit's Co-Authored-By lines (a squash merge's body counts). Self-reported, not proof of authorship."));
     box.append(panel);
   }
   const text = declarationsText(node.declarations);
@@ -1971,8 +2037,9 @@ async function boot() {
     renderFiles();
     const requested = preview ? "repohunter_explorer/__init__.py" : new URLSearchParams(location.search).get("file");
     if (preview) zoom = window.innerWidth > 760 ? 1.24 : 1.08;
-    if (!preview && new URLSearchParams(location.search).get("lens") === "authorship") {
-      $("lens").value = lens = "authorship";
+    const askedLens = new URLSearchParams(location.search).get("lens");
+    if (!preview && (askedLens === "authorship" || askedLens === "models")) {
+      $("lens").value = lens = askedLens;
     } else if (requested && !preview) {
       lens = "blast";
       $("lens").value = lens;
