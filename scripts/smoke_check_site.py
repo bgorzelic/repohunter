@@ -70,6 +70,21 @@ def check_version_is_live():
     return True, "pins %s" % version
 
 
+def check_matches_checkout():
+    """The live installer is byte-for-byte this checkout's, so the latest push has deployed.
+
+    install.sh is served with no-transform, so Cloudflare does not rewrite it the way it does HTML."""
+    with open(os.path.join(HERE, "site", "install.sh"), encoding="utf-8") as f:
+        local = f.read()
+    try:
+        status, body = fetch(BASE + "/install.sh")
+    except Exception as e:
+        return False, "request failed: %s" % e
+    if body != local:
+        return False, "live install.sh differs from this checkout (deploy not landed yet?)"
+    return True, "matches this checkout"
+
+
 def release_published(tries=6, pause=20):
     """True once the version in pyproject.toml is on PyPI. A release takes a moment to appear."""
     version = pinned_version()
@@ -92,6 +107,7 @@ def run_checks():
     results = [(path, check(path, title)) for path, title in CHECKS]
     results += [(path, check(path, text, in_title=False)) for path, text in FILES]
     results.append(("/install (version)", check_version_is_live()))
+    results.append(("/install.sh (current)", check_matches_checkout()))
     return results
 
 
